@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { fetchCruxHistory, rate, summarizeCrux } from './crux.mjs'
 import { renderReport } from './report.mjs'
 import { findSeoProblems, inspectPage } from './seo.mjs'
 import { toSentryProblems } from './sentry.mjs'
@@ -85,6 +86,46 @@ test('the report counts only items missing from the previous run as fresh', () =
   assert.equal(report.actionable, 2)
   assert.equal(report.fresh, 1)
   assert.match(report.body, /<!-- monitor-keys: sentry:JIHOON-BLOG-A seo:description-too-short:https:\/\/hooninedev.com\/a -->/u)
+})
+
+const period = day => ({ firstDate: { year: 2026, month: 11, day: 1 }, lastDate: { year: 2026, month: 11, day } })
+const history = {
+  collectionPeriods: [21, 22, 23, 24, 25, 28].map(period),
+  metrics: {
+    largest_contentful_paint: { percentilesTimeseries: { p75s: [1500, 1550, 1560, 1570, 1580, 2600] } },
+    interaction_to_next_paint: { percentilesTimeseries: { p75s: [null, 90, 90, 88, 87, 87] } },
+    cumulative_layout_shift: { percentilesTimeseries: { p75s: ['0.03', '0.03', '0.02', '0.02', '0.02', '0.3'] } },
+  },
+}
+
+test('rates p75 against the Core Web Vitals thresholds, boundaries included in the better bucket', () => {
+  assert.equal(rate('largest_contentful_paint', 2500), 'good')
+  assert.equal(rate('largest_contentful_paint', 2501), 'needs-improvement')
+  assert.equal(rate('interaction_to_next_paint', 501), 'poor')
+  assert.equal(rate('cumulative_layout_shift', 0.1), 'good')
+})
+
+test('summarizes the latest week against four weeks earlier and parses string CLS', () => {
+  const summary = summarizeCrux('https://toss.im', history)
+  assert.equal(summary.lastDate, '2026-11-28')
+  assert.deepEqual(
+    summary.metrics.map(({ label, latest, before, rating }) => [label, latest, before, rating]),
+    [['LCP', 2600, 1550, 'needs-improvement'], ['INP', 87, 90, 'good'], ['CLS', 0.3, 0.03, 'poor']],
+  )
+})
+
+test('an origin without CrUX data is kept as an empty row, not an error', async () => {
+  const fetchImpl = async () => ({ status: 404, ok: false })
+  assert.equal(await fetchCruxHistory({ origin: 'https://hooninedev.com', key: 'k', fetchImpl }), null)
+  const report = renderReport({ problems: [], checkedAt: 'now', pageCount: 1, crux: [summarizeCrux('https://hooninedev.com', null)] })
+  assert.equal(report.actionable, 0)
+  assert.match(report.body, /\| https:\/\/hooninedev.com \| 데이터 없음 \|/u)
+})
+
+test('field metrics render as a table and never count as actionable', () => {
+  const report = renderReport({ problems: [], checkedAt: 'now', pageCount: 1, crux: [summarizeCrux('https://toss.im', history)] })
+  assert.equal(report.actionable, 0)
+  assert.match(report.body, /\| https:\/\/toss.im \| 2026-11-28 \| 2,600 ms \(1,550 ms\) 개선 필요 \| 87 ms \(90 ms\) 좋음 \| 0.3 \(0.03\) 나쁨 \|/u)
 })
 
 test('an empty run says so instead of rendering nothing', () => {
