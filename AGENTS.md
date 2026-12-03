@@ -184,6 +184,7 @@ Sentry 와 Ahrefs 에서 오는 문제를 GitHub 이슈 하나(`monitor` 라벨)
 | 프로덕션 크롤 검사 | `scripts/monitor/seo.mjs` |
 | Sentry 조회 | `scripts/monitor/sentry.mjs` |
 | 실제 사용자 성능 (CrUX) | `scripts/monitor/crux.mjs` |
+| 이 블로그의 실제 사용자 성능 (GA4 BigQuery) | `scripts/monitor/ga4-vitals.mjs` |
 | 매주 실행 | `.github/workflows/monitor.yml` (월요일 10:00 KST) |
 
 **Ahrefs 는 직접 읽지 않는다.** 브라우저 접근은 조직 정책으로 막혀 있고 API 는 유료다. 그래서 Ahrefs 가 경고하는 항목을 프로덕션 크롤로 다시 잰다. 2026-10-27 크롤의 "Meta description too short" 79개를 그대로 재현했다. Ahrefs 메일은 이 크롤이 놓친 항목이 있는지 대조하는 데 쓴다.
@@ -193,6 +194,8 @@ Sentry 와 Ahrefs 에서 오는 문제를 GitHub 이슈 하나(`monitor` 라벨)
 **Secrets 가 셋 필요하다.** `SENTRY_READ_TOKEN`(읽기 전용, 소스맵 업로드 토큰과 분리), `CRUX_API_KEY`(Google Cloud `jihoonblog` 프로젝트의 `crux` 키, Chrome UX Report API 로만 제한), `CLAUDE_CODE_OAUTH_TOKEN`(`/install-github-app`). 앞의 둘이 없으면 그 칸만 비고, 마지막 것이 없으면 고치는 단계만 건너뛴다.
 
 **CrUX 표는 고칠 항목으로 세지 않는다.** 비교 기준으로 `toss.im` 을 같이 보기 때문이다. 고칠 항목으로 넘기면 수정 단계가 남의 사이트를 고치려 든다. 이 블로그와 `nuridanews.com` 은 2026-12-02 조회에서 둘 다 데이터가 없었다. CrUX 는 Chrome 방문자가 일정 수 이상인 origin 만 공개한다. History API 가 주 단위 25점을 돌려주므로 4주 전 값과 바로 비교한다.
+
+**이 블로그의 값은 GA4 의 BigQuery 내보내기에서 계산한다.** `WebVitalsReporter` 가 보내는 `web_vitals` 이벤트를 원본으로 읽어 28일 p75 를 낸다. GA4 화면과 Data API 는 평균만 주고 백분위를 주지 않기 때문이다. 내보내기는 2026-12-03 에 켰다(프로젝트 `jihoonblog`, 데이터 세트 `analytics_427941084`, 서울, 매일). 결제 계정이 없는 sandbox 라 테이블이 60일 뒤 사라지므로 4주 전 비교는 56일치가 쌓인 뒤에야 나온다. 서비스 계정은 GSC 수집과 같은 것이고 BigQuery 데이터 뷰어와 작업 사용자 역할을 받았다. `monitor.yml` 은 패키지를 설치하지 않으므로 인증 토큰은 `node:crypto` 로 직접 서명한다. 쿼리 모양은 Google 의 공개 GA4 샘플 데이터 세트로 확인했다.
 
 **크롤은 4분 남짓 걸린다.** 392페이지를 동시 8개로 받는다(2026-10-28 실측).
 
