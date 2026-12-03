@@ -56,6 +56,8 @@ jobs:
         env:
           SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
           CRUX_API_KEY: ${{ secrets.CRUX_API_KEY }}
+          GOOGLE_SERVICE_ACCOUNT_EMAIL: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_EMAIL }}
+          GOOGLE_PRIVATE_KEY: ${{ secrets.GOOGLE_PRIVATE_KEY }}
         run: node scripts/monitor/report.mjs --previous previous.md | tee -a "$GITHUB_OUTPUT"
 
       - name: Update the tracking issue

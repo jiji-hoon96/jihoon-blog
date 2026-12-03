@@ -12,6 +12,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 
 import { DEFAULT_CRUX_ORIGINS, fetchCruxHistory, renderCrux, summarizeCrux } from './crux.mjs'
+import { getAccessToken, queryVitals, summarizeVitals, yesterdayInSeoul } from './ga4-vitals.mjs'
 import { crawlSite, fetchSitemapUrls, findSeoProblems } from './seo.mjs'
 import { fetchSentryIssues, toSentryProblems } from './sentry.mjs'
 
@@ -102,6 +103,21 @@ async function main() {
     }
   } else {
     notes.push('CRUX_API_KEY 가 없어 실제 사용자 성능은 보지 않았다. 리포 Secrets 에 CRUX_API_KEY 를 넣는다.')
+  }
+
+  const gaEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL
+  const gaKey = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n')
+  if (gaEmail && gaKey) {
+    try {
+      const token = await getAccessToken({ email: gaEmail, privateKey: gaKey })
+      const rows = await queryVitals({ token, endDay: yesterdayInSeoul() })
+      const blog = summarizeVitals(ORIGIN, rows)
+      crux = [blog, ...(crux ?? [])]
+    } catch (error) {
+      notes.push(`GA4 BigQuery 조회 실패: ${error.message}`)
+    }
+  } else {
+    notes.push('GOOGLE_SERVICE_ACCOUNT_EMAIL 과 GOOGLE_PRIVATE_KEY 가 없어 이 블로그의 GA4 값은 보지 않았다.')
   }
 
   const [pages, sitemapUrls] = await Promise.all([crawlSite(ORIGIN), fetchSitemapUrls(ORIGIN)])

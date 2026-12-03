@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { createVerify, generateKeyPairSync } from 'node:crypto'
+
 import { fetchCruxHistory, rate, summarizeCrux } from './crux.mjs'
+import { getAccessToken, queryVitals, summarizeVitals, yesterdayInSeoul } from './ga4-vitals.mjs'
 import { renderReport } from './report.mjs'
 import { findSeoProblems, inspectPage } from './seo.mjs'
 import { toSentryProblems } from './sentry.mjs'
@@ -119,13 +122,68 @@ test('an origin without CrUX data is kept as an empty row, not an error', async 
   assert.equal(await fetchCruxHistory({ origin: 'https://hooninedev.com', key: 'k', fetchImpl }), null)
   const report = renderReport({ problems: [], checkedAt: 'now', pageCount: 1, crux: [summarizeCrux('https://hooninedev.com', null)] })
   assert.equal(report.actionable, 0)
-  assert.match(report.body, /\| https:\/\/hooninedev.com \| 데이터 없음 \|/u)
+  assert.match(report.body, /\| https:\/\/hooninedev.com \| CrUX \| 데이터 없음 \|/u)
 })
 
 test('field metrics render as a table and never count as actionable', () => {
   const report = renderReport({ problems: [], checkedAt: 'now', pageCount: 1, crux: [summarizeCrux('https://toss.im', history)] })
   assert.equal(report.actionable, 0)
-  assert.match(report.body, /\| https:\/\/toss.im \| 2026-11-28 \| 2,600 ms \(1,550 ms\) 개선 필요 \| 87 ms \(90 ms\) 좋음 \| 0.3 \(0.03\) 나쁨 \|/u)
+  assert.match(report.body, /\| https:\/\/toss.im \| CrUX \| 2026-11-28 \| 2,600 ms \(1,550 ms\) 개선 필요 \| 87 ms \(90 ms\) 좋음 \| 0.3 \(0.03\) 나쁨 \|/u)
+})
+
+test('GA4 rows become the same row shape, with CLS scaled back and sample counts kept', () => {
+  const rows = [
+    { metric: 'LCP', win: 'latest', n: 40, p75: 1800, lastDay: '2026-12-03' },
+    { metric: 'LCP', win: 'before', n: 35, p75: 2600, lastDay: '2026-11-05' },
+    { metric: 'CLS', win: 'latest', n: 38, p75: 120, lastDay: '2026-12-02' },
+  ]
+  const summary = summarizeVitals('https://hooninedev.com', rows)
+  assert.equal(summary.source, 'GA4')
+  assert.equal(summary.lastDate, '2026-12-03')
+  assert.deepEqual(
+    summary.metrics.map(({ label, latest, before, rating, samples }) => [label, latest, before, rating, samples]),
+    [['LCP', 1800, 2600, 'good', 40], ['CLS', 0.12, null, 'needs-improvement', 38]],
+  )
+  const report = renderReport({ problems: [], checkedAt: 'now', pageCount: 1, crux: [summary] })
+  assert.match(report.body, /\| https:\/\/hooninedev.com \| GA4 \| 2026-12-03 \| 1,800 ms \(2,600 ms\) 좋음 n=40 \| 없음 \| 0.12 개선 필요 n=38 \|/u)
+  assert.equal(report.actionable, 0)
+})
+
+test('before the first export the dataset is missing and the row says no data', async () => {
+  const fetchImpl = async () => ({ status: 404, ok: false })
+  assert.equal(await queryVitals({ token: 't', endDay: '2026-12-03', fetchImpl }), null)
+  assert.equal(summarizeVitals('https://hooninedev.com', null).lastDate, null)
+})
+
+test('the BigQuery query runs in Seoul with the end day as a DATE parameter', async () => {
+  let sent
+  const fetchImpl = async (url, init) => {
+    sent = JSON.parse(init.body)
+    return { status: 200, ok: true, json: async () => ({ jobComplete: true, rows: [{ f: [{ v: 'INP' }, { v: 'latest' }, { v: '12' }, { v: '96' }, { v: '2026-12-03' }] }] }) }
+  }
+  const rows = await queryVitals({ token: 't', endDay: '2026-12-03', fetchImpl })
+  assert.equal(sent.location, 'asia-northeast3')
+  assert.deepEqual(sent.queryParameters[0].parameterValue, { value: '2026-12-03' })
+  assert.deepEqual(rows, [{ metric: 'INP', win: 'latest', n: 12, p75: 96, lastDay: '2026-12-03' }])
+})
+
+test('yesterday is computed in Seoul time, not UTC', () => {
+  assert.equal(yesterdayInSeoul(new Date('2026-12-03T15:30:00Z')), '2026-12-03')
+  assert.equal(yesterdayInSeoul(new Date('2026-12-03T14:30:00Z')), '2026-12-02')
+})
+
+test('the token request carries a JWT the service account key actually signed', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  let assertion
+  const fetchImpl = async (url, init) => {
+    assertion = new URLSearchParams(init.body.toString()).get('assertion')
+    return { ok: true, json: async () => ({ access_token: 'tok' }) }
+  }
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' })
+  assert.equal(await getAccessToken({ email: 'sa@x.iam', privateKey: pem, fetchImpl, now: 0 }), 'tok')
+  const [header, claims, signature] = assertion.split('.')
+  assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).iss, 'sa@x.iam')
+  assert.ok(createVerify('RSA-SHA256').update(`${header}.${claims}`).verify(publicKey, signature, 'base64url'))
 })
 
 test('an empty run says so instead of rendering nothing', () => {

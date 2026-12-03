@@ -50,7 +50,7 @@ export function rate(metric, value) {
 
 /** 기록이 없으면(404) 값 없이 origin 만 남긴다 */
 export function summarizeCrux(origin, record) {
-  if (!record) return { origin, lastDate: null, metrics: [] }
+  if (!record) return { origin, source: 'CrUX', lastDate: null, metrics: [] }
   const periods = record.collectionPeriods
   const metrics = []
   for (const [metric, spec] of Object.entries(CRUX_METRICS)) {
@@ -62,7 +62,7 @@ export function summarizeCrux(origin, record) {
     const before = values.at(-1 - WEEKS_BACK) ?? null
     metrics.push({ metric, label: spec.label, unit: spec.unit, latest, before, rating: rate(metric, latest) })
   }
-  return { origin, lastDate: toDate(periods.at(-1).lastDate), metrics }
+  return { origin, source: 'CrUX', lastDate: toDate(periods.at(-1).lastDate), metrics }
 }
 
 const RATING_LABEL = { good: '좋음', 'needs-improvement': '개선 필요', poor: '나쁨' }
@@ -71,25 +71,27 @@ const format = (value, unit) => (unit ? `${Math.round(value).toLocaleString('en-
 
 export function renderCrux(summaries) {
   const lines = [
-    `## 실제 사용자 성능 (CrUX p75)`,
+    `## 실제 사용자 성능 (p75)`,
     '',
-    '28일 이동 창의 75번째 백분위다. 괄호 안은 4주 전 값이다. 고칠 항목 수에는 세지 않는다.',
+    '28일 창의 75번째 백분위다. 괄호 안은 4주 전 값이다. CrUX 는 Google 이 공개하는 Chrome 사용자 값이고,',
+    'GA4 는 이 블로그가 직접 모은 값이고 n 은 표본 수다. 고칠 항목 수에는 세지 않는다.',
     '',
-    '| origin | 기준일 | LCP | INP | CLS |',
-    '|---|---|---|---|---|',
+    '| origin | 출처 | 기준일 | LCP | INP | CLS |',
+    '|---|---|---|---|---|---|',
   ]
-  for (const { origin, lastDate, metrics } of summaries) {
+  for (const { origin, source = 'CrUX', lastDate, metrics } of summaries) {
     if (!lastDate) {
-      lines.push(`| ${origin} | 데이터 없음 | | | |`)
+      lines.push(`| ${origin} | ${source} | 데이터 없음 | | | |`)
       continue
     }
     const cells = Object.values(CRUX_METRICS).map(spec => {
       const item = metrics.find(m => m.label === spec.label)
       if (!item) return '없음'
       const before = item.before == null ? '' : ` (${format(item.before, item.unit)})`
-      return `${format(item.latest, item.unit)}${before} ${RATING_LABEL[item.rating]}`
+      const samples = item.samples == null ? '' : ` n=${item.samples}`
+      return `${format(item.latest, item.unit)}${before} ${RATING_LABEL[item.rating]}${samples}`
     })
-    lines.push(`| ${origin} | ${lastDate} | ${cells.join(' | ')} |`)
+    lines.push(`| ${origin} | ${source} | ${lastDate} | ${cells.join(' | ')} |`)
   }
   lines.push('')
   return lines.join('\n')
