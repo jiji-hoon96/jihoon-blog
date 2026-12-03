@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * Sentry 와 SEO 크롤 결과를 GitHub 이슈 본문 하나로 묶는다.
+ * Sentry 와 SEO 크롤 결과, CrUX 실제 사용자 성능을 GitHub 이슈 본문 하나로 묶는다.
  *
  *   pnpm monitor                         결과를 monitor-report.md / .json 에 쓴다
  *   pnpm monitor --previous body.md      지난 본문과 비교해 새로 생긴 항목을 센다
  *
  * Sentry 토큰(SENTRY_READ_TOKEN, 없으면 SENTRY_AUTH_TOKEN)이 없으면 Sentry 칸만 비우고 계속한다.
+ * CRUX_API_KEY 도 같다. 볼 origin 은 MONITOR_CRUX_ORIGINS(쉼표 구분)로 바꾼다.
  * 이슈를 만들고 고치는 일은 .github/workflows/monitor.yml 이 한다.
  */
 import { readFile, writeFile } from 'node:fs/promises'
 
+import { DEFAULT_CRUX_ORIGINS, fetchCruxHistory, renderCrux, summarizeCrux } from './crux.mjs'
 import { crawlSite, fetchSitemapUrls, findSeoProblems } from './seo.mjs'
 import { fetchSentryIssues, toSentryProblems } from './sentry.mjs'
 
@@ -33,7 +35,7 @@ const CODE_LABELS = {
   'sitemap-orphan': '사이트맵에만 있는 URL',
 }
 
-export function renderReport({ problems, previousKeys = [], notes = [], checkedAt, pageCount }) {
+export function renderReport({ problems, previousKeys = [], notes = [], checkedAt, pageCount, crux = null }) {
   const actionable = problems.filter(item => item.severity !== 'ignored')
   const previous = new Set(previousKeys)
   const fresh = actionable.filter(item => !previous.has(item.key))
@@ -58,6 +60,8 @@ export function renderReport({ problems, previousKeys = [], notes = [], checkedA
     if (items.length > shown.length) lines.push(`- 외 ${items.length - shown.length}건은 monitor-report.json 아티팩트에 있다`)
     lines.push('')
   }
+
+  if (crux?.length) lines.push(renderCrux(crux))
 
   lines.push(`<!-- monitor-keys: ${actionable.map(item => item.key).join(' ')} -->`)
   return { body: lines.join('\n'), actionable: actionable.length, fresh: fresh.length }
@@ -85,6 +89,21 @@ async function main() {
     notes.push('Sentry 토큰이 없어 Sentry 는 보지 않았다. 리포 Secrets 에 SENTRY_READ_TOKEN 을 넣는다.')
   }
 
+  let crux = null
+  const cruxKey = process.env.CRUX_API_KEY
+  if (cruxKey) {
+    const origins = process.env.MONITOR_CRUX_ORIGINS?.split(',').filter(Boolean) ?? DEFAULT_CRUX_ORIGINS
+    try {
+      crux = await Promise.all(
+        origins.map(async origin => summarizeCrux(origin, await fetchCruxHistory({ origin, key: cruxKey }))),
+      )
+    } catch (error) {
+      notes.push(`CrUX 조회 실패: ${error.message}`)
+    }
+  } else {
+    notes.push('CRUX_API_KEY 가 없어 실제 사용자 성능은 보지 않았다. 리포 Secrets 에 CRUX_API_KEY 를 넣는다.')
+  }
+
   const [pages, sitemapUrls] = await Promise.all([crawlSite(ORIGIN), fetchSitemapUrls(ORIGIN)])
   problems.push(...findSeoProblems({ pages, sitemapUrls, origin: ORIGIN }))
 
@@ -92,6 +111,7 @@ async function main() {
     problems,
     previousKeys,
     notes,
+    crux,
     checkedAt: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
     pageCount: pages.length,
   })

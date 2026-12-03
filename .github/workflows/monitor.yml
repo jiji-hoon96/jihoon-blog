@@ -51,10 +51,11 @@ jobs:
           echo "number=$number" >> "$GITHUB_OUTPUT"
           if [ -n "$number" ]; then gh issue view "$number" --json body -q .body > previous.md; fi
 
-      - name: Collect Sentry and crawl production
+      - name: Collect Sentry, CrUX and crawl production
         id: run
         env:
           SENTRY_READ_TOKEN: ${{ secrets.SENTRY_READ_TOKEN }}
+          CRUX_API_KEY: ${{ secrets.CRUX_API_KEY }}
         run: node scripts/monitor/report.mjs --previous previous.md | tee -a "$GITHUB_OUTPUT"
 
       - name: Update the tracking issue
