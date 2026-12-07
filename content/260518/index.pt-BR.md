@@ -8,7 +8,7 @@ description: "Gerenciamento de estado no frontend em sete categorias (local, glo
 keywords: "gerenciamento de estado no frontend, gerenciamento de estado React, TanStack Query, Server State Client State, State Colocation, Single Source of Truth"
 locale: pt-BR
 translationOf: '260518'
-sourceHash: cd8bb54c337a3270b9e34d1f8074545d5504928f12179aaf454970ff781cdb4f
+sourceHash: 41e9cbe9c246567576313cfac23a1c3cd4335806304160c6d89d4629f9ecf7b6
 ---
 
 Neste post, quero falar sobre **gerenciamento de estado (State Management)**. Não se trata de uma comparação entre bibliotecas. Mais importante do que decidir qual ferramenta é melhor é desenvolver uma percepção sobre **como enxergar** o estado e onde **traçar seus limites**.
@@ -28,11 +28,13 @@ Antes de entrar no assunto propriamente dito, vamos começar pela pergunta mais 
 
 Enquanto estudava desenvolvimento frontend, eu lia com frequência os textos de [hoseung.me](https://blog.hoseung.me/2021-12-05-state-management). Ali, estado é definido como **“todo dado capaz de afetar a UI”**. Número de curtidas, itens do carrinho, modal aberto ou fechado, valores digitados, informações do usuário autenticado, aba selecionada, resultados de busca, estado de carregamento: tudo isso é estado.
 
-A documentação oficial do React oferece uma definição mais formal. O próprio título da página é [“State: A Component's Memory”](https://react.dev/learn/state-a-components-memory); em outras palavras, trata-se de **“um mecanismo que permite ao componente reter dados entre renderizações e acionar uma nova renderização no React quando esses dados são atualizados”**. Ou seja, são dados que não desaparecem com o tempo, mudam em resposta a algum evento e fazem a UI ser renderizada novamente quando mudam. Há ainda outro ponto importante: o estado é **isolado por instância do componente**. Mesmo que o mesmo componente apareça dez vezes em uma página, cada instância terá seu próprio estado independente. Esse fato se conecta diretamente à discussão posterior sobre “onde o estado deve ficar”.
+A documentação oficial do React oferece uma definição mais formal. O próprio título da página é [“State: A Component's Memory”](https://react.dev/learn/state-a-components-memory); em outras palavras, trata-se de **“um mecanismo que permite ao componente reter dados entre renderizações e acionar uma nova renderização no React quando esses dados são atualizados”**. Ou seja, são dados que não desaparecem com o tempo, mudam em resposta a algum evento e fazem a UI ser renderizada novamente quando mudam.
+
+Há ainda outro ponto importante: o estado é **isolado por instância do componente**. Mesmo que o mesmo componente apareça dez vezes em uma página, cada instância terá seu próprio estado independente. Esse fato se conecta diretamente à discussão posterior sobre “onde o estado deve ficar”.
 
 As duas definições apontam para o mesmo lugar: estado é **“um valor que muda ao longo do tempo e afeta a renderização”**. Uma constante que não muda não é estado. Um design token primitivo fixado no build time não é estado, mas um dark mode que o usuário pode alternar é. (A rigor, o valor em si é resolvido conforme o estado do tema, dark ou light; portanto, é mais preciso dizer que a “seleção do tema” é o estado e que o token é o espelho no qual esse estado se reflete.)
 
-Há um aspecto que vale destacar: **nem todo estado vive em um componente**. Alguns estados vivem em cookies; outros, em localStorage, sessionStorage ou IndexedDB; outros ainda, na URL. Quando trazemos dados do servidor para o cliente e os armazenamos em cache, eles também se tornam uma forma de estado. Até a posição de scroll e a pilha de histórico mantidas pelo próprio navegador às vezes precisam ser tratadas como estado, pois determinam o comportamento da aplicação.
+**Nem todo estado vive em um componente.** Alguns estados vivem em cookies; outros, em localStorage, sessionStorage ou IndexedDB; outros ainda, na URL. Quando trazemos dados do servidor para o cliente e os armazenamos em cache, eles também se tornam uma forma de estado. Até a posição de scroll e a pilha de histórico mantidas pelo próprio navegador às vezes precisam ser tratadas como estado, pois determinam o comportamento da aplicação.
 
 
 ## Por que é tão difícil?
@@ -43,20 +45,22 @@ Com essa pergunta em mente, abra uma página do serviço em que você trabalha h
 
 Quantos componentes existem nessa página? Mesmo em uma página simples, provavelmente há de dezenas a centenas de componentes formando uma árvore. Cada componente pode manter seu próprio estado, compartilhá-lo com componentes irmãos ou recebê-lo do pai. O estado também transita entre páginas; alguns valores precisam sobreviver a um refresh, enquanto outros devem desaparecer quando a aba é fechada.
 
-O verdadeiro motivo de ser tão difícil gerenciar estado é este: **não conseguimos visualizar de imediato onde os inúmeros estados são declarados, como são atualizados e quando deixam de existir**. Conforme aumenta o número de componentes com papéis semelhantes, torna-se mais difícil tanto nomear estados quanto rastrear o código que os altera.
+Por isso, **não conseguimos visualizar de imediato onde os inúmeros estados são declarados, como são atualizados e quando deixam de existir**. Conforme aumenta o número de componentes com papéis semelhantes, torna-se mais difícil tanto nomear estados quanto rastrear o código que os altera.
 
 É assim que surge uma teia invisível. Um clique no componente A invalida os dados de B; a invalidação de B fecha a UI de C; ao fechar C, os dados digitados no formulário desaparecem. Se essa cadeia não estiver explicitada em nenhum lugar do código, teremos de reconstruir mentalmente toda a teia ao depurar um bug.
 
 Como, então, organizar essa teia? Para mim, o primeiro passo é reconhecer que **“existem diferentes tipos de estado”**.
 
 
-## Nem todo estado é igual
+## Tipos de estado
 
 [Kent C. Dodds](https://kentcdodds.com/blog/application-state-management-with-react) divide o estado em **Server Cache** (informações que existem no servidor e são mantidas pelo cliente para acesso rápido) e **UI State** (informações que existem apenas na UI para controlar o comportamento da interface). Muitas vezes erramos justamente ao agrupar os dois.
 
 A [documentação oficial do TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/does-this-replace-client-state) define a ferramenta como uma biblioteca de Server State, responsável por gerenciar operações assíncronas entre servidor e cliente, enquanto Redux, MobX e Zustand são definidos como bibliotecas de Client State. (É possível armazenar dados assíncronos nelas, mas isso é ineficiente.)
 
-O ponto central é claro: **Server State e Client State são problemas diferentes**. Server State é assíncrono, pode ser alterado por outros usuários e se torna stale com o tempo. Client State é síncrono, está sob nosso controle e desaparece com um refresh. (Mais precisamente, quando a página é descarregada, **o runtime JavaScript é reiniciado, e a árvore de componentes mantida na memória heap, junto com seus estados, é coletada.** Por isso, na próxima montagem, tudo recomeça pelo valor inicial de `useState`.) Se tentarmos tratar os dois com a mesma ferramenta, teremos de implementar por conta própria padrões como invalidação de cache, atualização em background e optimistic updates.
+**Server State e Client State são problemas diferentes**. Server State é assíncrono, pode ser alterado por outros usuários e se torna stale com o tempo. Client State é síncrono, está sob nosso controle e desaparece com um refresh. (Mais precisamente, quando a página é descarregada, **o runtime JavaScript é reiniciado, e a árvore de componentes mantida na memória heap, junto com seus estados, é coletada.** Por isso, na próxima montagem, tudo recomeça pelo valor inicial de `useState`.)
+
+Se tentarmos tratar os dois com a mesma ferramenta, teremos de implementar por conta própria padrões como invalidação de cache, atualização em background e optimistic updates.
 
 Vou um passo além e divido o estado do frontend em **sete categorias**. Vale esclarecer desde já que essas categorias não se separam perfeitamente em um único eixo. Local de armazenamento, origem, ciclo de vida e função se misturam, de modo que um mesmo estado pode pertencer a mais de uma categoria. Em vez de uma taxonomia perfeita, encare-as como **perguntas que ajudam a decidir como gerenciar um estado**.
 
@@ -99,7 +103,7 @@ Por isso, o primeiro princípio do estado local é: **para tornar o código mais
 
 Estado global é aquele que precisa estar acessível de qualquer ponto da aplicação. Informações de login, tema, idioma e notificações (toasts) são possíveis candidatos.
 
-A diferença entre estado local e global não se resume a “onde ele vive”. O que muda é o **contrato de referência**. O estado local assume o compromisso de que **“isso só tem significado dentro deste componente”**; já o estado global publica para todo o código o compromisso de que **“esse valor pode ser acessado por esse nome em qualquer lugar da aplicação”**. A essência do estado global está no custo desse compromisso.
+Estado local e estado global diferem no **contrato de referência**. O estado local assume o compromisso de que **“isso só tem significado dentro deste componente”**; já o estado global publica para todo o código o compromisso de que **“esse valor pode ser acessado por esse nome em qualquer lugar da aplicação”**. O compromisso do estado global é caro.
 
 Criar um estado global significa, na prática, adicionar **uma dependência implícita em toda a aplicação**.
 
@@ -114,7 +118,7 @@ A dificuldade do Server State não decorre das ferramentas, mas da **natureza do
 
 Os dados que o cliente exibe pertencem ao servidor. Aquilo que o cliente possui é apenas **um snapshot de determinado momento**. Com o passar do tempo, esses dados ficam stale. Além disso, são assíncronos, podem falhar e passam por estados como pending, error e success.
 
-A característica mais importante é que **não existe garantia de que as respostas retornarão na ordem em que as requisições foram enviadas**. Imagine digitar rapidamente “react” em uma caixa de busca. As requisições r → re → rea → reac → react são enviadas nessa ordem; porém, se a resposta de “react” chegar primeiro e a de “rea” chegar depois, a tela exibirá os resultados de “rea”. Para evitar esse problema, é preciso lidar com **riscos de concorrência (race conditions)** que exigiriam implementar manualmente, a cada vez, um AbortController ou o rastreamento de IDs das requisições.
+Acima de tudo, **não existe garantia de que as respostas retornarão na ordem em que as requisições foram enviadas**. Imagine digitar rapidamente “react” em uma caixa de busca. As requisições r → re → rea → reac → react são enviadas nessa ordem; porém, se a resposta de “react” chegar primeiro e a de “rea” chegar depois, a tela exibirá os resultados de “rea”. Para evitar esse problema, é preciso lidar com **riscos de concorrência (race conditions)** que exigiriam implementar manualmente, a cada vez, um AbortController ou o rastreamento de IDs das requisições.
 
 
 ## Estado de formulário (Form State)
@@ -142,7 +146,9 @@ Para resolver esses problemas, **é natural colocar o estado na URL**. A própri
 
 Essa única URL contém o estado completo de **“página 2 da categoria de calçados, ordenada por preço decrescente”**. Não é necessário mantê-lo separadamente com useState.
 
-Quando, então, é apropriado tratar estado na URL? **A URL é uma interface pública.** Senhas, tokens de autenticação e anotações temporárias que o usuário não queira mostrar a outras pessoas não devem estar na URL. Além disso, inserir diretamente na URL valores que mudam com muita frequência — como uma busca atualizada a cada tecla — enche a pilha de histórico de lixo. Nesses casos, devemos aplicar a alteração após um debounce, reservar `push` para quando fizer sentido e usar `replace` nas atualizações que não devem adicionar uma entrada ao histórico.
+Quando, então, é apropriado tratar estado na URL? **A URL é uma interface pública.** Senhas, tokens de autenticação e anotações temporárias que o usuário não queira mostrar a outras pessoas não devem estar na URL.
+
+Além disso, inserir diretamente na URL valores que mudam com muita frequência — como uma busca atualizada a cada tecla — enche a pilha de histórico de lixo. Nesses casos, devemos aplicar a alteração após um debounce, reservar `push` para quando fizer sentido e usar `replace` nas atualizações que não devem adicionar uma entrada ao histórico.
 
 Os valores da URL são **sempre strings**. Números, booleanos, arrays e objetos precisam passar por serialização e desserialização. Além disso, a URL precisa seguir as regras de [percent-encoding](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams), que dão tratamento especial a `&`, `=`, caracteres coreanos, espaços e outros elementos. Implementar tudo isso manualmente a cada vez logo se transforma em uma fonte de bugs.
 
@@ -158,7 +164,9 @@ const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(1));
 Bibliotecas como [nuqs](https://nuqs.dev/) resolvem os dois problemas por meio do conceito de **parser**. Parsers como `parseAsInteger`, `parseAsBoolean` e `parseAsJson` cuidam de uma só vez da serialização, da desserialização e dos tipos. A biblioteca oferece suporte à maioria dos ambientes, incluindo Next.js (App Router e Pages Router), React Router v6/v7, TanStack Router e Remix.
 
 
-Isso significa que podemos colocar qualquer quantidade de estado na URL? Além dos problemas de serialização e tipos, ainda existe uma última restrição a considerar. A [RFC 7230](https://datatracker.ietf.org/doc/html/rfc7230) não define um limite exato, mas recomenda que “o servidor ofereça suporte a pelo menos 8.000 octetos” (octeto é a unidade usada em redes e comunicação de dados para designar, sem ambiguidade, um conjunto de 8 bits, isto é, 1 byte). Os limites também variam entre navegadores: browsers modernos geralmente aceitam de 8 KB a dezenas de milhares de caracteres, mas **mecanismos de busca, o processamento de OG/compartilhamento em redes sociais e alguns gateways podem truncar a URL por volta de 2 KB**. Portanto, não devemos inserir dados indefinidamente na URL. É mais seguro manter nela apenas os **principais filtros compartilháveis** e deixar o restante a cargo do sessionStorage ou de um armazenamento no servidor.
+Isso significa que podemos colocar qualquer quantidade de estado na URL? Além dos problemas de serialização e tipos, ainda existe uma última restrição a considerar. A [RFC 7230](https://datatracker.ietf.org/doc/html/rfc7230) não define um limite exato, mas recomenda que “o servidor ofereça suporte a pelo menos 8.000 octetos” (octeto é a unidade usada em redes e comunicação de dados para designar, sem ambiguidade, um conjunto de 8 bits, isto é, 1 byte). Os limites também variam entre navegadores: browsers modernos geralmente aceitam de 8 KB a dezenas de milhares de caracteres, mas **mecanismos de busca, o processamento de OG/compartilhamento em redes sociais e alguns gateways podem truncar a URL por volta de 2 KB**.
+
+Portanto, não devemos inserir dados indefinidamente na URL. É mais seguro manter nela apenas os **principais filtros compartilháveis** e deixar o restante a cargo do sessionStorage ou de um armazenamento no servidor.
 
 
 ## Estado externo (External State)
@@ -167,7 +175,9 @@ O React conhece apenas o estado dentro dele próprio. Nossa aplicação, porém,
 
 Como escolher o armazenamento adequado? Costumo pensar em quatro perspectivas: **duração, capacidade, sincronicidade e segurança**.
 
-Para **tokens de autenticação**, a [recomendação da OWASP](https://owasp.org/www-community/HttpOnly) prioriza **cookies HttpOnly + Secure**. Como o localStorage é acessível via JavaScript, **basta uma exposição a XSS para que o token seja roubado diretamente**. Alguns guias de segurança recomendam um padrão híbrido: **access token na memória e refresh token em um cookie HttpOnly**. Para dados persistentes, não sensíveis e que mudam pouco, usa-se localStorage; para dados que devem desaparecer com a aba, sessionStorage. IndexedDB costuma ser usado para cache offline, grandes volumes de dados e arquivos.
+Para **tokens de autenticação**, a [recomendação da OWASP](https://owasp.org/www-community/HttpOnly) prioriza **cookies HttpOnly + Secure**. Como o localStorage é acessível via JavaScript, **basta uma exposição a XSS para que o token seja roubado diretamente**. Alguns guias de segurança recomendam um padrão híbrido: **access token na memória e refresh token em um cookie HttpOnly**.
+
+Para dados persistentes, não sensíveis e que mudam pouco, usa-se localStorage; para dados que devem desaparecer com a aba, sessionStorage. IndexedDB costuma ser usado para cache offline, grandes volumes de dados e arquivos.
 
 Cookies e Web Storage (local/session) **armazenam apenas strings**. Por isso, inserir um objeto exige passar por `JSON.stringify`/`JSON.parse`. O JSON, contudo, tem limitações.
 
@@ -184,7 +194,7 @@ JSON.stringify({ value: undefined });
 
 `Date` se torna string em um round trip por JSON, enquanto `Map`, `Set` e `undefined` podem perder dados. No comportamento padrão, `BigInt` faz `JSON.stringify` lançar um `TypeError`, portanto a serialização falha por completo. Ao armazenar objetos fora do React, devemos sempre ter consciência de **quais tipos podem desaparecer, ser alterados ou fazer a serialização falhar** e, se necessário, criar um adapter.
 
-A verdadeira dificuldade do External State é que **o React não detecta suas mudanças automaticamente**. Gravar um valor no localStorage não faz um componente React renderizar novamente. Em geral, há três padrões para resolver isso.
+Com o External State, acima de tudo, **o React não detecta suas mudanças automaticamente**. Gravar um valor no localStorage não faz um componente React renderizar novamente. Em geral, há três padrões para resolver isso.
 
 - **Encapsular o armazenamento em um hook customizado (useLocalStorage) e sincronizar o External State com o estado do React.** É uma solução leve, mas, quando implementada do zero, exige lidar com casos extremos como múltiplas abas, SSR e tearing.
 - Usar o hook `useSyncExternalStore`, introduzido no React 18, para **“sincronizar o React com estados externos”**. Com isso, **é possível garantir que não ocorra tearing durante a renderização concorrente**. É a ferramenta padrão para integrar localStorage, APIs do navegador e stores externos.
@@ -227,7 +237,7 @@ Um bom guard **verifica apenas uma coisa**. A combinação é feita por Composit
 
 Cada guard toma apenas uma decisão, e a estrutura em árvore é responsável pela composição. Para adicionar um novo guard, não é necessário alterar os existentes.
 
-Ao trabalhar com guards, há algo que exige ainda mais reflexão do que decidir o que bloquear: **definir para onde encaminhar o usuário e como tratar o fluxo depois disso**. Um guard que apenas bloqueia, sem fallback, termina em uma tela branca ou em um spinner infinito.
+Ao trabalhar com guards, é preciso pensar mais em **para onde encaminhar o usuário e como tratar o fluxo depois disso** do que no bloqueio em si. Um guard que apenas bloqueia, sem fallback, termina em uma tela branca ou em um spinner infinito.
 
 O bug mais comum ocorre quando **“o conteúdo protegido pisca brevemente antes de a verificação assíncrona do guard terminar”**. A validação do token de autenticação e a consulta de permissões quase sempre são assíncronas; nesse intervalo, `isAuthenticated` pode ficar temporariamente como `undefined` ou `false`. **Se o estado de loading não for tratado explicitamente, a tela protegida pode ser exposta nesse intervalo ou o usuário pode ser redirecionado por engano para a página de login.**
 
@@ -246,16 +256,16 @@ Dois modelos são usados com frequência na implementação de guards de autoriz
 - **RBAC (Role-Based Access Control)**: concede permissões por papel. Por exemplo: “admin pode ver as informações de todos os usuários”. É simples e rápido, mas o número de papéis explode à medida que eles se tornam mais granulares
 - **ABAC (Attribute-Based Access Control)**: determina permissões a partir de uma combinação de atributos. Por exemplo: “se o usuário for o autor do post, pertencer à mesma equipe ou for admin”. Tem grande poder de expressão, mas é difícil de implementar e depurar
 
-Como mostra o [guia de RBAC do TanStack Router](https://tanstack.com/router/v1/docs/framework/react/how-to/setup-rbac), recomenda-se o padrão de inserir o guard em `beforeLoad`, no nível do router. O ponto central é que **as verificações de permissão devem poder ser representadas como dados — uma lista de papéis ou permissões — em vez de ficarem espalhadas pelo código**. Assim, uma mudança na política de acesso se resume a uma **mudança de dados**.
+Como mostra o [guia de RBAC do TanStack Router](https://tanstack.com/router/v1/docs/framework/react/how-to/setup-rbac), recomenda-se o padrão de inserir o guard em `beforeLoad`, no nível do router. **As verificações de permissão não devem ficar espalhadas pelo código e devem poder ser representadas como dados (uma lista de papéis ou permissões)**. Assim, uma mudança na política de acesso se resume a uma **mudança de dados**.
 
 
 ## Conclusão
 
-Vamos recapitular. O gerenciamento de estado não é difícil porque as bibliotecas são difíceis. Ele é difícil porque **frequentemente esquecemos que existem diferentes tipos de estado** e deixamos passar o fato de que cada tipo exige ferramentas e formas de pensar distintas.
+O gerenciamento de estado não é difícil porque as bibliotecas são difíceis. Ele é difícil porque **frequentemente esquecemos que existem diferentes tipos de estado** e deixamos passar o fato de que cada tipo exige ferramentas e formas de pensar distintas.
 
 Mantenha o estado local o mais próximo possível; questione mais uma vez se o estado global é realmente global; trate Server State como cache; separe os formulários do domínio; use a URL de forma mais ativa; assuma conscientemente as responsabilidades envolvidas no armazenamento externo; e divida os guards em partes pequenas que possam ser compostas. Esses são os fundamentos para lidar com as sete categorias.
 
-Acima de tudo isso, o discernimento necessário se resume, no fim, a quatro perguntas.
+Acima de tudo isso, o discernimento necessário pode ser reduzido a quatro perguntas.
 
 - Onde está a Single Source of Truth destes dados?
 - Este valor pode ser calculado ou realmente precisa ser armazenado?

@@ -8,7 +8,7 @@ description: "A framework for frontend state management across seven categories 
 keywords: "frontend state management, React state management, TanStack Query, Server State vs Client State, State Colocation, Single Source of Truth"
 locale: en
 translationOf: '260518'
-sourceHash: cd8bb54c337a3270b9e34d1f8074545d5504928f12179aaf454970ff781cdb4f
+sourceHash: 41e9cbe9c246567576313cfac23a1c3cd4335806304160c6d89d4629f9ecf7b6
 ---
 
 In this post, I want to talk about **State Management**. This is not a library comparison. Rather than deciding which tool is better, the goal is to develop a feel for **how to think about** state and **where to draw its boundaries**.
@@ -28,11 +28,13 @@ Before getting into the main discussion, let us begin with the most fundamental 
 
 While studying frontend development, I often read articles by [hoseung.me](https://blog.hoseung.me/2021-12-05-state-management). There, state is described as **"any data that can affect the UI."** A like count, the contents of a shopping cart, whether a modal is open, an input value, information about the signed-in user, the currently selected tab, search results, and whether something is loading—all of these are state.
 
-The official React documentation defines it more formally. The page is titled ["State: A Component's Memory"](https://react.dev/learn/state-a-components-memory), which can be understood as **"the mechanism by which a component retains data between renders and tells React to trigger a re-render when that data is updated."** In other words, it is data that persists over time, changes in response to events, and causes the UI to be redrawn when it changes. One more important point: state is **isolated to each component instance.** Even if the same component appears ten times on a page, each instance has its own independent state. This fact connects directly to the later discussion of where state should live.
+The official React documentation defines it more formally. The page is titled ["State: A Component's Memory"](https://react.dev/learn/state-a-components-memory), which can be understood as **"the mechanism by which a component retains data between renders and tells React to trigger a re-render when that data is updated."** In other words, it is data that persists over time, changes in response to events, and causes the UI to be redrawn when it changes.
+
+One more important point: state is **isolated to each component instance.** Even if the same component appears ten times on a page, each instance has its own independent state. This fact connects directly to the later discussion of where state should live.
 
 Both definitions point to the same idea: state is **"a value that changes over time and affects rendering."** A constant that never changes is not state. Primitive design tokens fixed at build time are not state, but a dark mode setting that the user can toggle is. (Strictly speaking, the values themselves resolve according to the dark or light theme state. The "theme selection" is the state, while the tokens are more accurately understood as a mirror reflecting that state.)
 
-There is one important caveat: **not all state lives in components.** Some state lives in cookies; some in localStorage, sessionStorage, or IndexedDB; and some in the URL. When server-resident data is brought to the client and cached, that cache also becomes a form of state. Even browser-managed values such as scroll position and the history stack sometimes need to be treated as state because they determine how our application behaves.
+**Not all state lives in components.** Some state lives in cookies; some in localStorage, sessionStorage, or IndexedDB; and some in the URL. When server-resident data is brought to the client and cached, that cache also becomes a form of state. Even browser-managed values such as scroll position and the history stack sometimes need to be treated as state because they determine how our application behaves.
 
 
 ## Why Is It So Difficult?
@@ -43,20 +45,22 @@ Keep that question in mind and open a page from the service you are currently wo
 
 How many components does that page contain? Even a simple page may consist of dozens of components, while a complex one may contain hundreds arranged in a tree. Each component may hold its own state, share state with a sibling, or receive state from a parent. State can also carry across pages. Some state must survive a refresh, while other state should disappear when the tab closes.
 
-This is the real reason state is difficult to manage: **we cannot see at a glance where countless pieces of state are declared, how they are updated, or when they cease to exist.** As the number of components with similar roles grows, both naming state and tracing the code that changes it become increasingly difficult.
+As a result, **we cannot see at a glance where countless pieces of state are declared, how they are updated, or when they cease to exist.** As the number of components with similar roles grows, both naming state and tracing the code that changes it become increasingly difficult.
 
 An invisible web begins to form. A click in component A invalidates B's data; invalidating B closes C's UI; and closing C discards the form input. If that chain is not explicit anywhere in the code, we have to reconstruct the web in our heads whenever we debug a bug.
 
 How, then, should we untangle this web? I believe the first step is recognizing that **"state comes in different kinds."**
 
 
-## Not All State Is the Same
+## Kinds of State
 
 [Kent C. Dodds](https://kentcdodds.com/blog/application-state-management-with-react) divides state into **Server Cache** (information that exists on the server and is held by the client for fast access) and **UI State** (information that exists only in the UI to control interface behavior). We often make mistakes when we lump the two together.
 
 The [official TanStack Query documentation](https://tanstack.com/query/latest/docs/framework/react/guides/does-this-replace-client-state) defines TanStack Query as a server-state library that manages asynchronous work between the server and the client, while tools such as Redux, MobX, and Zustand are client-state libraries. (They can store asynchronous data, but doing so is inefficient.)
 
-The central point is clear: **Server State and Client State are different problems.** Server State is asynchronous, can be changed by other users, and becomes stale over time. Client State is synchronous, under our control, and disappears on refresh. (More precisely, when the page unloads, **the JavaScript runtime restarts, and the component tree and its state in heap memory are reclaimed together.** When the component mounts again, it starts over from the initial value of `useState`.) If we try to handle both with the same tool, we must implement patterns such as cache invalidation, background refetching, and optimistic updates ourselves.
+**Server State and Client State are different problems.** Server State is asynchronous, can be changed by other users, and becomes stale over time. Client State is synchronous, under our control, and disappears on refresh. (More precisely, when the page unloads, **the JavaScript runtime restarts, and the component tree and its state in heap memory are reclaimed together.** When the component mounts again, it starts over from the initial value of `useState`.)
+
+If we try to handle both with the same tool, we must implement patterns such as cache invalidation, background refetching, and optimistic updates ourselves.
 
 I take this one step further and divide frontend state into **seven categories**. To be clear, these seven categories do not separate neatly along a single axis. They mix storage location, source, lifecycle, and role, so a single piece of state may belong to several categories at once. Rather than treating this as a perfect taxonomy, think of the categories as **questions to ask when deciding how state should be managed**.
 
@@ -99,7 +103,7 @@ The first principle for Local State, then, is this: **to make the code faster an
 
 Global State must be accessible from anywhere in the application. Authentication information, theme, language, and notifications such as toasts are common candidates.
 
-The difference between Local State and Global State is not simply where they live. They make different **contracts about how they may be referenced**. Local State promises that **"this has meaning only inside this component,"** while Global State publishes a codebase-wide promise that **"this value can be referenced by this name from anywhere in the application."** The cost of that promise is the essence of Global State.
+Local State and Global State make different **contracts about how they may be referenced**. Local State promises that **"this has meaning only inside this component,"** while Global State publishes a codebase-wide promise that **"this value can be referenced by this name from anywhere in the application."** Global State's promise is the expensive one.
 
 Creating a piece of Global State is, in effect, adding another **implicit dependency across the entire application**.
 
@@ -114,7 +118,7 @@ What makes Server State difficult is not the tooling but **the nature of the dat
 
 The data the client displays belongs to the server. What the client holds is merely **a snapshot from a particular moment in time**. As time passes, this data becomes stale. It is also asynchronous, can fail, and moves through states such as pending, error, and success.
 
-The most important fact is that **responses are not guaranteed to arrive in the order requests were sent**. Imagine typing "react" quickly into a search box. Requests for r → re → rea → reac → react are sent in that order, but if the response for "react" arrives first and the response for "rea" arrives afterward, the UI will display the results for "rea". Preventing this requires accounting for **concurrency hazards (race conditions)** that would otherwise force us to implement AbortController logic or request ID tracking by hand every time.
+Above all, **responses are not guaranteed to arrive in the order requests were sent**. Imagine typing "react" quickly into a search box. Requests for r → re → rea → reac → react are sent in that order, but if the response for "react" arrives first and the response for "rea" arrives afterward, the UI will display the results for "rea". Preventing this requires accounting for **concurrency hazards (race conditions)** that would otherwise force us to implement AbortController logic or request ID tracking by hand every time.
 
 
 ## Form State
@@ -142,7 +146,9 @@ A natural solution is to **put the state in the URL.** The URL is effectively a 
 
 That single URL contains the complete state: **"page 2 of the shoes category, sorted by price in descending order."** There is no need to keep a separate copy in useState.
 
-When is the URL the right place for state? **A URL is a public interface.** Passwords, authentication tokens, and temporary notes that users would not want others to see must not go into it. Nor should values that change too frequently—such as a search term updated on every keystroke—be written directly to the URL, because they will fill the history stack with noise. In those cases, apply the change after a debounce or avoid polluting history by using `push` only when appropriate and choosing `replace` for updates that should not add an entry.
+When is the URL the right place for state? **A URL is a public interface.** Passwords, authentication tokens, and temporary notes that users would not want others to see must not go into it.
+
+Nor should values that change too frequently—such as a search term updated on every keystroke—be written directly to the URL, because they will fill the history stack with noise. In those cases, apply the change after a debounce or avoid polluting history by using `push` only when appropriate and choosing `replace` for updates that should not add an entry.
 
 Values in a URL are **always strings**. Numbers, booleans, arrays, and objects must be serialized and deserialized. URLs must also follow the rules of [percent encoding](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams), which gives characters such as `&`, `=`, Korean text, and spaces special handling. Implementing all of this by hand every time quickly becomes a breeding ground for bugs.
 
@@ -158,7 +164,9 @@ const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(1));
 Libraries such as [nuqs](https://nuqs.dev/) solve both problems through the concept of a **parser**. Parsers such as `parseAsInteger`, `parseAsBoolean`, and `parseAsJson` handle serialization, deserialization, and types together. The library supports most common environments, including both the App Router and Pages Router in Next.js, React Router v6/v7, TanStack Router, and Remix.
 
 
-Does that mean we can put unlimited amounts of state into a URL? Separate from serialization and typing concerns, one final constraint remains. [RFC 7230](https://datatracker.ietf.org/doc/html/rfc7230) does not set an exact limit, but recommends that servers support at least 8,000 octets (an octet is the term used in networking and data communications to refer unambiguously to a group of eight bits, or one byte). Browser limits also vary. Modern browsers generally permit anything from 8 KB to tens of thousands of characters, but **search engines, social media Open Graph and sharing pipelines, and some gateways may truncate URLs at around 2 KB**. So do not treat the URL as boundless storage. Keep only the **essential, shareable filters** there, and leave the rest to sessionStorage or server-side storage.
+Does that mean we can put unlimited amounts of state into a URL? Separate from serialization and typing concerns, one final constraint remains. [RFC 7230](https://datatracker.ietf.org/doc/html/rfc7230) does not set an exact limit, but recommends that servers support at least 8,000 octets (an octet is the term used in networking and data communications to refer unambiguously to a group of eight bits, or one byte). Browser limits also vary. Modern browsers generally permit anything from 8 KB to tens of thousands of characters, but **search engines, social media Open Graph and sharing pipelines, and some gateways may truncate URLs at around 2 KB**.
+
+So do not treat the URL as boundless storage. Keep only the **essential, shareable filters** there, and leave the rest to sessionStorage or server-side storage.
 
 
 ## External State
@@ -167,7 +175,9 @@ React knows only about state within its own world. Our applications, however, co
 
 How should we choose among these storage mechanisms? I usually evaluate them along four dimensions: **lifetime, capacity, synchronicity, and security**.
 
-For **authentication tokens**, the [OWASP recommendation](https://owasp.org/www-community/HttpOnly) is to prefer **HttpOnly + Secure cookies**. Because JavaScript can access localStorage, **an XSS compromise can expose the token directly**. Some security guides recommend a hybrid pattern: keep the **access token in memory and the refresh token in an HttpOnly cookie**. Use localStorage for persistent, non-sensitive data that changes infrequently, and sessionStorage for data that should disappear with the tab. IndexedDB is commonly used for offline caches, large datasets, and files.
+For **authentication tokens**, the [OWASP recommendation](https://owasp.org/www-community/HttpOnly) is to prefer **HttpOnly + Secure cookies**. Because JavaScript can access localStorage, **an XSS compromise can expose the token directly**. Some security guides recommend a hybrid pattern: keep the **access token in memory and the refresh token in an HttpOnly cookie**.
+
+Use localStorage for persistent, non-sensitive data that changes infrequently, and sessionStorage for data that should disappear with the tab. IndexedDB is commonly used for offline caches, large datasets, and files.
 
 Cookies and Web Storage (local/session) store **strings only**. Storing an object therefore requires `JSON.stringify`/`JSON.parse`. JSON, however, has limitations.
 
@@ -184,7 +194,7 @@ JSON.stringify({ value: undefined });
 
 `Date` becomes a string during a JSON round trip, while `Map`, `Set`, and `undefined` can lose data. With the default behavior, `BigInt` makes `JSON.stringify` throw a `TypeError`, so serialization fails entirely. Whenever you put an object into external storage, remain conscious of **which types may be lost, transformed, or cause serialization to fail**, and introduce a serialization adapter when necessary.
 
-The real difficulty of External State is that **React does not detect its changes automatically**. Writing a value to localStorage does not cause a React component to re-render. There are generally three patterns for solving this.
+Above all, with External State, **React does not detect its changes automatically**. Writing a value to localStorage does not cause a React component to re-render. There are generally three patterns for solving this.
 
 - **Wrap it in a custom hook (useLocalStorage) that synchronizes External State with React state.** This is lightweight, but a hand-rolled implementation must handle edge cases such as multiple tabs, SSR, and tearing.
 - Use the `useSyncExternalStore` hook introduced in React 18 to **"synchronize with state outside React."** This **ensures that tearing does not occur during concurrent rendering.** It is the standard tool for connecting React to localStorage, browser APIs, and external stores.
@@ -227,7 +237,7 @@ A good guard **checks only one thing.** Combine guards through Composition.
 
 Each guard makes only one decision, while the tree structure handles composition. Adding a new guard does not require changing any existing guard.
 
-When designing guards, what happens next—**where the user is sent and how the flow continues**—deserves even more thought than the act of blocking access itself. A guard that blocks without a fallback ends in a blank screen or an infinite spinner.
+When designing guards, you need to think more about **where to send the user and how to handle what comes next** than about blocking access itself. A guard that blocks without a fallback ends in a blank screen or an infinite spinner.
 
 One of the most common bugs occurs when **protected content briefly flashes before the guard's asynchronous check finishes**. Validating an authentication token and fetching permissions are usually asynchronous. During that interval, `isAuthenticated` may temporarily be `undefined` or `false`. **Unless the loading state is handled explicitly, protected content may be exposed during that gap, or the user may be redirected to the login page incorrectly.**
 
@@ -246,16 +256,16 @@ Two models are commonly used when implementing permission guards.
 - **RBAC(Role-Based Access Control)**: Grants permissions by role—for example, "an admin can view all user information." It is simple and fast, but the number of roles can explode as permissions become more granular
 - **ABAC(Attribute-Based Access Control)**: Determines permissions from combinations of attributes—for example, "the user is the author of the post, belongs to the same team, or is an admin." It is highly expressive but more difficult to implement and debug
 
-Patterns such as the [TanStack Router RBAC guide](https://tanstack.com/router/v1/docs/framework/react/how-to/setup-rbac), which places guards in `beforeLoad` at the router level, are recommended. The key is that **permission checks should be expressed as data—a list of roles and permissions—rather than scattered throughout the code**. That way, changing an authorization policy remains a **data change**.
+Patterns such as the [TanStack Router RBAC guide](https://tanstack.com/router/v1/docs/framework/react/how-to/setup-rbac), which places guards in `beforeLoad` at the router level, are recommended. **Permission checks should be expressed as data—a list of roles and permissions—rather than scattered throughout the code**. That way, changing an authorization policy remains a **data change**.
 
 
 ## Conclusion
 
-Let us sum up. State Management is difficult not because the libraries are difficult, but because **we often forget that state comes in different kinds** and overlook the fact that each kind requires different tools and a different way of thinking.
+State Management is difficult not because the libraries are difficult, but because **we often forget that state comes in different kinds** and overlook the fact that each kind requires different tools and a different way of thinking.
 
 Keep Local State as close as possible; question whether Global State truly needs to be global; treat Server State as a cache; separate forms from the domain; use the URL more actively; understand the responsibility that comes with external storage; and compose small, focused guards. These are the fundamentals of working with the seven categories.
 
-The judgment that ties them together can ultimately be reduced to four questions.
+The judgment needed on top of these fundamentals can be reduced to four questions.
 
 - Where is the Single Source of Truth for this data?
 - Is this a value that can be derived, or does it truly need to be stored?

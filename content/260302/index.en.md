@@ -8,12 +8,14 @@ description: "How frontend engineers grow when AI writes the code: new skills in
 keywords: 'frontend in the AI era, developers in the AI era, vibe coding, agentic engineering, AI coding tools, Product Engineer, frontend career roadmap'
 locale: en
 translationOf: '260302'
-sourceHash: 9ad3465cd766999626be9c2b444e0d686f964f5b12775f613b85a5f5c1c2dcf1
+sourceHash: 13343b4a51bb27f19162c5060fbd72436eb1618bc0d86792911b5c7f29b229a1
 ---
 
 In this post, I want to share my personal perspective on **how engineers can grow and survive alongside AI**.
 
-One of the articles that made the strongest impression on me as a junior was Hwidong Bae’s [“Frontend Engineer Career Roadmap: Three Specialization Tracks for Juniors”](https://kr.linkedin.com/posts/hwidongbae_%ED%94%84%EB%A1%A0%ED%8A%B8%EC%97%94%EB%93%9C-%EC%97%94%EC%A7%80%EB%8B%88%EC%96%B4-%EC%BB%A4%EB%A6%AC%EC%96%B4-%EB%A1%9C%EB%93%9C%EB%A7%B5-%EC%A3%BC%EB%8B%88%EC%96%B4%EB%A5%BC-%EC%9C%84%ED%95%9C-3%EA%B0%80%EC%A7%80-%EC%A0%84%EB%AC%B8%EC%84%B1-%ED%8A%B8%EB%9E%99-activity-7013888624140189696-XiIz). It organizes frontend engineering careers into three tracks: **web specialization (Software Engineer), product specialization (Product Engineer), and operations specialization (Full-Stack Engineer)**. The article also identifies “five foundational capabilities of exceptional engineers” and “three keys to becoming a senior.” At the time, the biggest question was which capabilities to build for each track. Yet less than two years after I read it, the question itself has changed completely.
+One of the articles that made the strongest impression on me as a junior was Hwidong Bae’s [“Frontend Engineer Career Roadmap: Three Specialization Tracks for Juniors”](https://kr.linkedin.com/posts/hwidongbae_%ED%94%84%EB%A1%A0%ED%8A%B8%EC%97%94%EB%93%9C-%EC%97%94%EC%A7%80%EB%8B%88%EC%96%B4-%EC%BB%A4%EB%A6%AC%EC%96%B4-%EB%A1%9C%EB%93%9C%EB%A7%B5-%EC%A3%BC%EB%8B%88%EC%96%B4%EB%A5%BC-%EC%9C%84%ED%95%9C-3%EA%B0%80%EC%A7%80-%EC%A0%84%EB%AC%B8%EC%84%B1-%ED%8A%B8%EB%9E%99-activity-7013888624140189696-XiIz). It organizes frontend engineering careers into three tracks: **web specialization (Software Engineer), product specialization (Product Engineer), and operations specialization (Full-Stack Engineer)**. The article also identifies “five foundational capabilities of exceptional engineers” and “three keys to becoming a senior.”
+
+At the time, the biggest question was which capabilities to build for each track. Yet less than two years after I read it, the question itself has changed completely.
 
 When I talk with fellow engineers these days, their concerns feel noticeably different from those I had been hearing over the past several years.
 
@@ -49,10 +51,10 @@ Yet exactly one year later, in February 2026, the same Karpathy [took a step bac
 - **Vibe coding**: Describing what you want and accepting the result
 - **Agentic engineering**: Designing the system, specifying constraints, and using AI to accelerate an implementation you have already reasoned through in your head
 
-A year ago, the baseline assumption was, “Just tell it what to do and it will build everything.” Now, “the ability to design what to ask AI to do and how to ask it” has itself become an engineering capability. This trend is not just one person's tweet. Around the same time, Google engineer [Addy Osmani](https://addyosmani.com/) published [Beyond Vibe Coding: From Coder to AI-Era Developer](https://www.amazon.com/Beyond-Vibe-Coding-AI-Era-Developer/dp/B0F6S5425Y) and stated plainly: “AI is an assistant, not an autonomously trustworthy coder. You are the senior developer, and the LLM exists to accelerate your judgment.”
+A year ago, the baseline assumption was, “Just tell it what to do and it will build everything.” Now, “the ability to design what to ask AI to do and how to ask it” has itself become an engineering capability. This trend did not end with one person's tweet. Around the same time, Google engineer [Addy Osmani](https://addyosmani.com/) published [Beyond Vibe Coding: From Coder to AI-Era Developer](https://www.amazon.com/Beyond-Vibe-Coding-AI-Era-Developer/dp/B0F6S5425Y) and stated plainly: “AI is an assistant, not an autonomously trustworthy coder. You are the senior developer, and the LLM exists to accelerate your judgment.”
 
 
-### The Tools Are Racing Ahead
+### How the Tools Are Changing
 
 The tools are also evolving rapidly in step with this shift. As of March 2026, the most frequently discussed coding tools include Cursor, Claude Code, GitHub Copilot, Windsurf, v0 by Vercel, Bolt.new, and Devin.
 
@@ -65,7 +67,7 @@ Google’s Sundar Pichai [announced during the Q3 2024 earnings call that “mor
 The trend is no different in Korea. [Toss](https://toss.tech/article/toss-frontend-ai-docs) built an AI-powered documentation system to improve developer experience so developers no longer have to search for documentation, and went a step further by exploring topics such as [“What Happened When We Removed Designers in the AI Era”](https://toss.tech/article/removing_designers_in_ai_era). Every Tuesday, Karrot shares team experiments through [AI Show & Tell](https://medium.com/daangn), and has begun using the [recruiting slogan](https://about.daangn.com/blog/archive/%EB%8B%B9%EA%B7%BC-%ED%95%B4%EC%BB%A4%ED%86%A4-%EC%97%94%EC%A7%80%EB%8B%88%EC%96%B4-%EC%B1%84%EC%9A%A9/) “Beyond Engineer, Become a Builder.” Woowa Brothers has published articles such as [“In an Era When AI Writes Code, Do You Still Want to Become a Developer?”](https://techblog.woowahan.com/22828/), arguing that “the essence of being a developer lies not in code, but in the ability to define and solve problems.”
 
 
-### But the Numbers Tell a Slightly Different Story
+### AI Coding by the Numbers
 
 At this point, it is easy to conclude, “So now you can just tell AI what to do and everything works.” But the actual data tells a somewhat different story.
 
@@ -112,7 +114,9 @@ What AI has replaced is the share of developers’ manual typing. We spend less 
 
 But it has not yet replaced the domain of “judgment.” (More precisely, it is closer to saying it “has not yet met expectations.” People differ in their ability to use AI, but this discussion is based on the average user experience.)
 
-The first sticking point is **translating requirements into specifications**. Turning ambiguous business requirements into precise edge cases and state machines still requires deeper human involvement. The same is true of **understanding system-wide impact**. Questions such as how a component affects the bundle, whether a dependency can be tree-shaken, or how a data-fetching pattern affects the [Core Web Vitals](https://web.dev/articles/vitals) metric [INP (Interaction to Next Paint)](https://web.dev/articles/inp) may receive plausible answers from AI, but a human needs to examine them once more before we can feel confident.
+The first sticking point is **translating requirements into specifications**. Turning ambiguous business requirements into precise edge cases and state machines still requires deeper human involvement.
+
+The same is true of **understanding system-wide impact**. Questions such as how a component affects the bundle, whether a dependency can be tree-shaken, or how a data-fetching pattern affects the [Core Web Vitals](https://web.dev/articles/vitals) metric [INP (Interaction to Next Paint)](https://web.dev/articles/inp) may receive plausible answers from AI, but a human needs to examine them once more before we can feel confident.
 
 **Security and risk assessment** also cannot be left out, as illustrated by the 45% OWASP vulnerability rate above. The same goes for **maintaining the design system and consistency**, checking whether a new component aligns with the existing system’s tokens, accessibility rules, and interaction patterns, and **understanding customer and market context**, such as why a feature is needed and where it belongs in the user flow.
 
@@ -120,13 +124,19 @@ Finally, borrowing a phrase from [yceffort’s article](https://yceffort.kr/2026
 
 > Developers are not disappearing; the form of developers’ work is changing. The bottleneck has shifted from “the speed of building” to “the speed of deciding.”
 
-In the same vein, Toss’s [“Will AI Replace Developers?”](https://toss.tech/article/will-ai-replace-developers) offers a weightier diagnosis. Its central point is this: AI is removing the apprenticeship ladder instead of replacing the entire workforce. Ten or twenty years from now, when today’s senior engineers retire, there will be too few people in the next generation capable of designing complex systems. This problem extends beyond one company’s hiring plans. It will hit the entire industry with a delay, and it is a heavier concern than the problem discussed above. (I think it is an exceptionally well-written article for a time when so many of us are wrestling with these questions.)
+In the same vein, Toss’s [“Will AI Replace Developers?”](https://toss.tech/article/will-ai-replace-developers) offers a weightier diagnosis. Its central point is this: AI is removing the apprenticeship ladder instead of replacing the entire workforce. Ten or twenty years from now, when today’s senior engineers retire, there will be too few people in the next generation capable of designing complex systems.
+
+This problem extends beyond one company’s hiring plans. It will hit the entire industry with a delay, and it is a heavier concern than the problem discussed above. (I think it is an exceptionally well-written article for a time when so many of us are wrestling with these questions.)
 
 The “first version that works” produced by AI is 70%. The remaining 30%—getting it to “a version safe to serve to real users”—belongs to humans. And the ability to fill that 30% does not appear overnight. This is the essence of the apprenticeship-ladder problem. If the time spent “getting your hands dirty” writing boilerplate and simple components disappears, so do the people who will eventually be able to fill that 30%.
 
-Hwidong Bae’s original article named **writing good code, maximizing present value (balancing fast delivery with long-term maintainability), making data-driven decisions, helping colleagues make effective decisions, and learning continuously** as the “five foundational capabilities of exceptional engineers.” All five remain relevant in the AI era, but the last is in the most precarious position. Learning itself has not disappeared, but its subject has changed. Where we once learned “how do I use this tool?”, we now need to spend time learning “how does this entire system work?” What is even more frightening is what [Evan Moon identifies](https://evan-moon.github.io/2026/04/18/developers-who-stopped-growing-in-ai-era/): “the moment AI takes over code writing, the brain’s cognitive load drops dramatically.” Reduced cognitive load sounds appealing, but it is dangerous because that load was the very material from which learning emerged. **The more comfortable it gets, the less you grow.**
+Hwidong Bae’s original article named **writing good code, maximizing present value (balancing fast delivery with long-term maintainability), making data-driven decisions, helping colleagues make effective decisions, and learning continuously** as the “five foundational capabilities of exceptional engineers.” All five remain relevant in the AI era, but the last is in the most precarious position.
 
-This naturally raises a question. Do the three tracks in Hwidong Bae’s article—web specialization, product specialization, and operations specialization—no longer matter?
+Learning itself has not disappeared, but its subject has changed. Where we once learned “how do I use this tool?”, we now need to spend time learning “how does this entire system work?”
+
+What is even more frightening is what [Evan Moon identifies](https://evan-moon.github.io/2026/04/18/developers-who-stopped-growing-in-ai-era/): “the moment AI takes over code writing, the brain’s cognitive load drops dramatically.” Reduced cognitive load sounds appealing, but it is dangerous because that load was the very material from which learning emerged. **The more comfortable it gets, the less you grow.**
+
+Then do the three tracks in Hwidong Bae’s article—web specialization, product specialization, and operations specialization—no longer matter?
 
 I think differently. The tracks themselves are still valid. However, it is more accurate to say that each track has evolved by one stage for the AI era. Let us examine how the landscape has changed for each one.
 
@@ -149,7 +159,7 @@ There is another development: an entirely new topic has entered the expert domai
 
 The product specialization track has benefited the most. People who understand markets and customers well and communicate frequently with external stakeholders gained a far more powerful tool the moment AI entered the picture. Another hallmark of this track was that its suggested senior paths included expansion into other roles, such as **growth engineer or consultant, or a transition to PM, PO, or CPO**.
 
-An interesting change is that the track’s name has begun to establish itself as a global standard. The original article already called it “Product Engineer,” but when I first read it, the term still felt somewhat unfamiliar. A year later, it has become established enough that [Vercel renamed every “Fullstack Engineer” role in its job descriptions to “Product Engineer”](https://leerob.com/product-engineers).
+The track’s name has also begun to establish itself as a global standard. The original article already called it “Product Engineer,” but when I first read it, the term still felt somewhat unfamiliar. A year later, it has become established enough that [Vercel renamed every “Fullstack Engineer” role in its job descriptions to “Product Engineer”](https://leerob.com/product-engineers).
 
 Lee Robinson identifies three core qualities of a Product Engineer.
 
@@ -158,7 +168,7 @@ Lee Robinson identifies three core qualities of a Product Engineer.
 - **Customer centricity**: Improving the product by speaking directly with customers.
 - **Pragmatism**: “Every technology choice is merely a means to an end.” Tools that do not advance the product goal are discarded without hesitation.
 
-There is one trap here: product-focused engineers can be perceived merely as “people who build quickly.” With the arrival of AI, that danger has grown. “Shipping features fast” is now something people in virtually any role can do with AI tools. A Product Engineer’s differentiator is “the ability to define the customer’s problem accurately and validate it quickly with the smallest possible solution,” not “having fast hands.”
+That said, product-focused engineers are easily perceived merely as “people who build quickly.” With the arrival of AI, that danger has grown. “Shipping features fast” is now something people in virtually any role can do with AI tools. A Product Engineer’s differentiator is “the ability to define the customer’s problem accurately and validate it quickly with the smallest possible solution,” not “having fast hands.”
 
 Within this trend, **Design Engineer** has begun to rise into a formal role. Vercel is hiring [design engineers as a formal career track with compensation above $200K](https://cjroth.com/blog/2026-02-18-building-an-elite-engineering-culture), and Linear and Stripe are moving in similar directions. The role eliminates the handoff between frontend and design itself. Because AI can draw quickly, the combined ability to decide “what to draw” and determine “whether the result fits a consistent design system” has become even scarcer.
 
@@ -183,17 +193,25 @@ While the three tracks are each evolving, there are also capabilities that have 
 
 ## Five Capabilities
 
-**The first is the ability to write specifications.** In the AI era, the “starting point of coding” is the **specification**, not the keyboard. The ability to precisely state what AI should do has become more important than the code itself. A specification here does not have to be a grand RFC document. It can be **tests** that express the expected behavior of business logic in code, **Storybook stories** that define a UI component’s scenarios and visual contract, or **type definitions** that specify the contract for data flow. The work is to establish in advance the criteria that will automatically verify AI-generated output. If AI coding proceeds without those criteria, problems accumulate.
+**The first is the ability to write specifications.** In the AI era, the “starting point of coding” is the **specification**, not the keyboard. The ability to precisely state what AI should do has become more important than the code itself.
 
-**The second is verification and judgment.** AI confidently produces code that looks plausible but is wrong. That is why I believe “the ability to review AI-generated code quickly and accurately” is itself a core capability. We need to check whether security headers, input sanitization, or CSRF tokens are missing, whether accessibility (ARIA, keyboard navigation, and focus traps) remains intact, and whether there are performance issues involving rendering cost, memory, or bundle size. Throwing AI slop into a PR without review is a dereliction of an engineer’s duty. A human still clicks the merge button, and that responsibility cannot be shifted onto AI. Senior developers may have the lowest trust in AI in the Stack Overflow survey precisely because they have the eye to catch these details.
+A specification here does not have to be a grand RFC document. It can be **tests** that express the expected behavior of business logic in code, **Storybook stories** that define a UI component’s scenarios and visual contract, or **type definitions** that specify the contract for data flow. The work is to establish in advance the criteria that will automatically verify AI-generated output. If AI coding proceeds without those criteria, problems accumulate.
 
-**The third is system understanding and architectural thinking.** AI handles one file at a time well and has strong awareness of flows and relationships. AI fixes symptoms quickly, but highly capable developers find root causes. One way to build this capability is through deliberate practices such as Architecture Retrospectives. As the rate of code change accelerates, cognitive debt will accumulate quickly unless the team deliberately raises its understanding of the system as well.
+**The second is verification and judgment.** AI confidently produces code that looks plausible but is wrong. That is why I believe “the ability to review AI-generated code quickly and accurately” is itself a core capability. We need to check whether security headers, input sanitization, or CSRF tokens are missing, whether accessibility (ARIA, keyboard navigation, and focus traps) remains intact, and whether there are performance issues involving rendering cost, memory, or bundle size.
+
+Throwing AI slop into a PR without review is a dereliction of an engineer’s duty. A human still clicks the merge button, and that responsibility cannot be shifted onto AI. Senior developers may have the lowest trust in AI in the Stack Overflow survey precisely because they have the eye to catch these details.
+
+**The third is system understanding and architectural thinking.** AI handles one file at a time well and has strong awareness of flows and relationships. AI fixes symptoms quickly, but highly capable developers find root causes. This capability is built through deliberate practices such as Architecture Retrospectives. As the rate of code change accelerates, cognitive debt will accumulate quickly unless the team deliberately raises its understanding of the system as well.
 
 **The fourth is AI orchestration.** The ability to work with AI is separating into its own skill set. Beyond writing good prompts, the area now encompasses the ability to break work into small tickets, the ability to choose which model to use for a given task, the ability to design agent evaluation and verification pipelines, and recovery (rollback) strategies when an agent fails. [Steve Yegge](https://sourcegraph.com/blog/revenge-of-the-junior-developer) describes this progression as **six waves (traditional → completions → chat → coding agents → agent clusters → agent fleets)**.
 
-**The fifth is Context Engineering.** It is a concept that [Karpathy and Shopify CEO Tobi Lütke began promoting together](https://www.faros.ai/blog/context-engineering-for-developers) in mid-2025. In short, it is “the ability to design what context to show AI, in what form, and how much of it.” In practice, it includes maintaining **CLAUDE.md / rules files** that place project conventions, architectural principles, and prohibitions within AI’s reach, and **deliberately reducing context** by selecting only relevant modules instead of loading every file. It also takes the form of **explicitly separating phases**, dividing planning → implementation → verification into separate sessions to prevent context contamination, and **providing external context through MCP**, connecting design systems, API schemas, monitoring data, and other resources through standard interfaces. [Anthropic’s official documentation](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) calls this “the new prompt engineering.” It states plainly that a single prompt can never contain a system’s architectural knowledge, patterns, and tribal wisdom. Put differently, “designing an environment where AI consistently receives good context” has become far more important than “writing one good prompt.”
+**The fifth is Context Engineering.** It is a concept that [Karpathy and Shopify CEO Tobi Lütke began promoting together](https://www.faros.ai/blog/context-engineering-for-developers) in mid-2025. In short, it is “the ability to design what context to show AI, in what form, and how much of it.” In practice, it includes maintaining **CLAUDE.md / rules files** that place project conventions, architectural principles, and prohibitions within AI’s reach, and **deliberately reducing context** by selecting only relevant modules instead of loading every file.
 
-If you have read this far, a natural question follows. Then how, specifically, should you study? I use roughly four approaches.
+It also takes the form of **explicitly separating phases**, dividing planning → implementation → verification into separate sessions to prevent context contamination, and **providing external context through MCP**, connecting design systems, API schemas, monitoring data, and other resources through standard interfaces.
+
+[Anthropic’s official documentation](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) calls this “the new prompt engineering.” It states plainly that a single prompt can never contain a system’s architectural knowledge, patterns, and tribal wisdom. Put differently, “designing an environment where AI consistently receives good context” has become far more important than “writing one good prompt.”
+
+Then how, specifically, should you study? I use roughly four approaches.
 
 
 ## How to Learn
@@ -202,7 +220,9 @@ The “continuous learning” item from the original article remains valid, but 
 
 There are areas where we once spent a great deal of time but can now spend less. By contrast, there are complex areas that we may have avoided because they were difficult or time-consuming. The latter include writing test specifications, using performance measurement tools ([Lighthouse](https://developer.chrome.com/docs/lighthouse), [WebPageTest](https://www.webpagetest.org/), Chrome DevTools Performance), accessibility ([WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/)), and security—especially the [OWASP Top 10](https://owasp.org/www-project-top-ten/). There are also entirely new areas to learn, including the Vercel AI SDK, LangChain.js, MCP, streaming UI patterns, and agent evaluation pipelines. **It is important to recognize which capabilities you need and allocate your time accordingly.**
 
-AI-generated code tends to grow large. It can produce hundreds of lines in a minute. Unless we deliberately manage PR size and merge cadence, code review itself breaks down. Within companies, average PR size rose 18%, incidents per PR rose 24%, and the change failure rate rose 30% after AI adoption. Viewed alongside the data discussed earlier, writing a large change and merging it all at once **makes it difficult to understand the flow and preserve intent, so it is important to subdivide work.**
+AI-generated code tends to grow large. It can produce hundreds of lines in a minute. Unless we deliberately manage PR size and merge cadence, code review itself breaks down.
+
+Within companies, average PR size rose 18%, incidents per PR rose 24%, and the change failure rate rose 30% after AI adoption. Viewed alongside the data discussed earlier, writing a large change and merging it all at once **makes it difficult to understand the flow and preserve intent, so it is important to subdivide work.**
 
 There is a practice directly related to the reduced cognitive-load problem identified in Evan Moon’s article: it is worth setting aside one or two hours a day to write code without AI. Drawing an architecture by hand or reading through code in an unfamiliar area one line at a time are examples. (I also write code without AI during the drowsy period after lunch each day. It is time I use to keep from drifting too far from old, familiar habits.)
 
@@ -225,7 +245,9 @@ Applied to the AI era, that becomes the following.
 
 Looking at the writing of Andrej Karpathy, an authority on OpenAI, the core of the **“agentic engineering”** he now emphasizes is the same: design the system, specify the constraints, and use AI to accelerate an implementation you have already reasoned through in your head. The tools may change, but the directional controls remain in human hands.
 
-The original article’s closing message was likewise that the person who becomes a senior is someone who “does not settle for completing the assigned work well, but examines the surrounding context and creates greater impact.” In the AI era, only the definition of that “impact” has changed. One person merges a screen AI built in an hour because “it works.” Another spends thirty more minutes examining how reasonable it is in terms of accessibility, security, performance, and system consistency. A year later, it is the latter who will be recognized as a senior. The people who survive will be those who stand on the 30% side of the boundary between 70% (functionality) and 30% (application and effective use).
+The original article’s closing message was likewise that the person who becomes a senior is someone who “does not settle for completing the assigned work well, but examines the surrounding context and creates greater impact.” In the AI era, only the definition of that “impact” has changed.
+
+One person merges a screen AI built in an hour because “it works.” Another spends thirty more minutes examining how reasonable it is in terms of accessibility, security, performance, and system consistency. A year later, it is the latter who will be recognized as a senior. The people who survive will be those who stand on the 30% side of the boundary between 70% (functionality) and 30% (application and effective use).
 
 I hope the frontend engineers reading this leave with their own answer to the question, “What should I study next?” No one knows the definitive answer, but I am quite confident that the more AI writes our code, the more the people who can see “what lies beyond the code” will survive. I will close with the hope that, a year from now, I can write again about how this landscape has changed. **(If this article feels painfully obvious or outdated a year from now, perhaps that will mean we responded well enough.)**
 

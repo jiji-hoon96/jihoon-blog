@@ -8,12 +8,14 @@ description: "Analizamos el código fuente de Zustand para ver cómo gestiona el
 keywords: "cómo funciona Zustand, por qué Zustand no necesita Provider, librería de gestión de estado para React, análisis del código fuente de Zustand, useSyncExternalStore, React Context API"
 locale: es
 translationOf: '240818'
-sourceHash: d04b1ddebef864a1d4b2f7e4333d83f8618fd4e623c37176dfee749f0536baa5
+sourceHash: c3657fb09c208ed497d98d17c0661aec314cc1322dcf149306123e5fea6f7cd3
 ---
 
 En este artículo quiero explicar cómo consigue Zustand gestionar el estado sin un Provider.
 
-Mientras usaba Zustand, siempre había dado por sentado que podía gestionar el estado sin un Provider. Hasta que un día me surgió una pregunta. En la mayoría de las librerías del ecosistema React, envolver la aplicación con un Provider se ha convertido casi en un ritual. TanStack React Query exige envolverla con `QueryClientProvider` para poder usar `useQuery`, y overlay-kit de toss también exige `OverlayProvider` para poder llamar a `overlay.open()`. La Context API de React también requiere envolver el árbol de componentes con un Provider. Entonces, ¿qué clase de magia hace Zustand para no necesitar ese proceso?
+Mientras usaba Zustand, siempre había dado por sentado que podía gestionar el estado sin un Provider. Hasta que un día me surgió una pregunta.
+
+En la mayoría de las librerías del ecosistema React, envolver la aplicación con un Provider se ha convertido casi en un ritual. TanStack React Query exige envolverla con `QueryClientProvider` para poder usar `useQuery`, y overlay-kit de toss también exige `OverlayProvider` para poder llamar a `overlay.open()`. La Context API de React también requiere envolver el árbol de componentes con un Provider. Entonces, ¿qué clase de magia hace Zustand para no necesitar ese proceso?
 
 Movido por la curiosidad, examiné directamente el código fuente de Zustand y encontré una estructura más interesante de lo que esperaba. En este artículo voy a ordenar lo que descubrí durante el proceso.
 
@@ -33,19 +35,19 @@ Para responder a esta pregunta, tenemos que observar brevemente el funcionamient
 
 React gestiona el árbol de componentes mediante una estructura de datos interna llamada Fiber. Cada nodo Fiber está conectado mediante relaciones padre-hijo y, cuando cambia el valor de un Context, React recorre el árbol Fiber de arriba abajo, encuentra los componentes suscritos a ese Context y activa su rerenderizado.
 
-La clave es esta: **la propagación del valor de Context depende de la estructura del árbol Fiber.** La posición del Provider en el árbol determina el alcance al que se transmite el valor, y el componente que llama a `useContext` asciende por su árbol Fiber para encontrar el Provider más cercano. ¿Y si no hay Provider? Simplemente se usa el valor predeterminado pasado a `createContext`.
+**La propagación del valor de Context depende de la estructura del árbol Fiber.** La posición del Provider en el árbol determina el alcance al que se transmite el valor, y el componente que llama a `useContext` asciende por su árbol Fiber para encontrar el Provider más cercano. ¿Y si no hay Provider? Simplemente se usa el valor predeterminado pasado a `createContext`.
 
 Es decir, la Context API está estrechamente acoplada al sistema de renderizado de React. El almacenamiento, la propagación y la suscripción del estado ocurren dentro del árbol de componentes de React.
 
 Entonces, ¿cómo evita Zustand esta estructura?
 
-## Zustand vive fuera de React
+## El Store fuera del árbol de componentes
 
 ![Diagrama del patrón Flux: Action, Dispatcher, Store y View conectados en un solo sentido](4.png)
 
-Zustand funciona sobre el patrón Flux. El `state` dentro del closure desempeña el papel de Store; las funciones definidas por el usuario, el de Actions; la función `set`, el de Dispatcher; y los componentes React, el de Views. Aquí aparece la diferencia decisiva. 
+Zustand funciona sobre el patrón Flux. El `state` dentro del closure desempeña el papel de Store; las funciones definidas por el usuario, el de Actions; la función `set`, el de Dispatcher; y los componentes React, el de Views.
 
-**El Store de Zustand existe fuera del árbol de componentes de React, dentro del scope de un módulo JavaScript.** Decir que está fuera del árbol de componentes significa que, a diferencia del estado interno de React, el estado de Zustand existe de forma independiente al árbol Fiber de React. Cualquier componente puede acceder al Store con solo hacer `import`, sin necesidad de envolver la aplicación en un Provider. (Es accesible desde cualquier lugar como una variable global, pero queda bien protegido dentro de un closure.)
+**El Store de Zustand existe fuera del árbol de componentes de React, dentro del scope de un módulo JavaScript.** La expresión «fuera del árbol de componentes», que se menciona a menudo al hablar de Zustand, significa que el estado existe de forma independiente al árbol Fiber de React. Cualquier componente puede acceder al Store con solo hacer `import`, sin necesidad de envolver la aplicación en un Provider. (Es accesible desde cualquier lugar como una variable global, pero queda bien protegido dentro de un closure.)
 
 ¿Cómo es posible? Veamos el siguiente código.
 
@@ -62,11 +64,11 @@ En este código, `create` se llama cuando se carga el módulo. Es decir, el Stor
 
 ### ¿Qué es un module-level singleton?
 
-El sistema de módulos ES de JavaScript **evalúa cada módulo una sola vez y almacena el resultado en caché**. A partir de ahí, cualquier `import` del mismo módulo devuelve el mismo objeto almacenado, en lugar de volver a ejecutarlo. Es decir, tanto si el componente A hace `import { useStore } from './store'` como si lo hace el componente B, ambos hacen referencia a **exactamente la misma instancia del Store**.
+El sistema de módulos ES de JavaScript **evalúa cada módulo una sola vez y almacena el resultado en caché**. A partir de ahí, cualquier `import` del mismo módulo no vuelve a ejecutar el módulo, sino que devuelve el mismo objeto almacenado. Es decir, tanto si el componente A hace `import { useStore } from './store'` como si lo hace el componente B, ambos hacen referencia a **exactamente la misma instancia del Store**.
 
-No hace falta implementar una clase singleton aparte ni vincular nada a una variable global (`window.store`). El propio sistema de módulos satisface de forma natural las condiciones de un singleton: «se crea una sola vez y desde cualquier lugar se accede a la misma instancia». Zustand aprovecha directamente esta garantía del lenguaje para que todos los componentes puedan compartir un único Store sin un Provider adicional.
+No hace falta implementar una clase singleton aparte ni vincular nada a una variable global (`window.store`). El propio sistema de módulos satisface de forma natural las condiciones de un singleton: «se crea una sola vez y desde cualquier lugar se accede a la misma instancia». Zustand se diseñó aprovechando directamente esta garantía del lenguaje para que todos los componentes puedan compartir un único Store sin un Provider adicional.
 
-Llegados a este punto, surge una pregunta de forma natural: ¿cómo es exactamente Zustand por dentro?
+Entonces, ¿cómo es exactamente Zustand por dentro?
 
 ## Estructura interna de Zustand
 
@@ -159,7 +161,7 @@ Al analizar este código línea por línea, se revela el mecanismo central de Zu
 
 - La línea `const listeners: Set<Listener> = new Set()` constituye todo el sistema de suscripción de Zustand. Cuando cambia el estado, `listeners.forEach` notifica a todos los suscriptores. 
 - Al llamar a `subscribe`, el listener se añade al `Set`; al llamar a la función devuelta, se elimina del `Set`.
-- Este patrón es importante porque constituye un **sistema de notificación completamente independiente del árbol Fiber de React**. En lugar de que un Provider recorra el árbol buscando suscriptores, el propio Store administra directamente su lista de suscriptores.
+- Este patrón es importante porque constituye un **sistema de notificación completamente independiente del árbol Fiber de React**. En lugar de que React recorra el árbol Fiber buscando suscriptores de Context, el propio Store tiene directamente la lista de suscriptores.
 
 #### Creación del estado inicial
 
@@ -171,7 +173,7 @@ Al analizar este código línea por línea, se revela el mecanismo central de Zu
   
   Esta línea condensa muchas cosas. En JavaScript, el operador de asignación (`=`) es una expresión (expression) que **devuelve el propio valor asignado**. Por tanto, primero se ejecuta `state = createState(...)` dentro de los paréntesis y se asigna el estado inicial a `state`; después, el valor devuelto vuelve a asignarse a `const initialState`. Como resultado, `state` e `initialState` **hacen referencia al mismo objeto**.
 
-  Pero ¿por qué guardar deliberadamente el mismo valor en dos variables? La clave es que las dos variables tienen funciones distintas.
+  Pero ¿por qué guardar deliberadamente el mismo valor en dos variables? Las dos variables tienen funciones distintas.
 
   - **`state`** es una variable declarada con `let`. Cada vez que se llama a `setState`, se sustituye por un valor nuevo. Representa, por tanto, **el estado vivo en el momento actual**.
   - **`initialState`** es una variable declarada con `const`. Conserva permanentemente el estado que existía cuando se creó el Store. Ninguna llamada posterior a `setState` modifica este valor. Es **la primera snapshot del Store**.
@@ -207,7 +209,7 @@ export function useStore<TState, StateSlice>(
 }
 ```
 
-La pieza central aquí es `useSyncExternalStore`. Este hook se introdujo en React 18 y fue diseñado para **integrar de forma segura en el ciclo de renderizado de React un almacén de estado que existe fuera de React**.
+El hook `useStore` usa `useSyncExternalStore` para sincronizarse con un Store externo (el Store de Zustand). Este hook se introdujo en React 18 y fue diseñado para **integrar de forma segura en el ciclo de renderizado de React un almacén de estado que existe fuera de React**.
 
 La estructura queda clara al observar los tres argumentos que recibe `useSyncExternalStore`. (Es casi lo mismo que vimos antes en vanilla.ts.)
 
@@ -217,9 +219,11 @@ La estructura queda clara al observar los tres argumentos que recibe `useSyncExt
 
 En particular, `useSyncExternalStore` resuelve el **problema de tearing** que puede producirse en el modo concurrente de React (Concurrent Mode). El tearing ocurre cuando, dentro de una misma pasada de renderizado, componentes distintos muestran **snapshots diferentes de la misma fuente de datos**.
 
-Resulta más fácil de entender con un escenario concreto. El componente A lee `store.value` (= 10) y empieza a renderizar. En ese momento, React **pausa temporalmente (yield)** el renderizado en modo concurrente y cede el control al navegador. Durante esa pausa llega un mensaje de WebSocket que cambia `store.value` a 11. Cuando React reanuda el renderizado, el componente B lee `store.value` (= 11). Como resultado, en el mismo frame A muestra 10 y B muestra 11, creando una **UI desgarrada (teared)**. Antes de React 18, el renderizado siempre era síncrono, por lo que este problema no se producía.
+Resulta más fácil de entender con un escenario concreto. El componente A lee `store.value` (= 10) y empieza a renderizar. En ese momento, React **pausa temporalmente (yield)** el renderizado en modo concurrente y cede el control al navegador. Durante esa pausa llega un mensaje de WebSocket que cambia `store.value` a 11. Cuando React reanuda el renderizado, el componente B lee `store.value` (= 11). Como resultado, en el mismo frame A muestra 10 y B muestra 11, creando una **UI desgarrada (teared)**.
 
-`useSyncExternalStore` registra la snapshot existente al comenzar el renderizado (`getSnapshot`). Si el Store externo cambia durante el renderizado y la snapshot deja de coincidir, lo detecta y **reinicia el renderizado desde el principio**. Así garantiza que todos los componentes se rendericen a partir de la misma snapshot.
+Antes de React 18, el renderizado siempre era síncrono, por lo que este problema no se producía.
+
+`useSyncExternalStore` registra la snapshot existente al comenzar el renderizado (`getSnapshot`). Si el Store externo cambia durante el renderizado y la snapshot deja de coincidir, lo detecta y **reinicia el renderizado desde el principio**. Por eso todos los componentes se renderizan con la misma snapshot.
 
 Por último, la función `createImpl` reúne todo esto.
 
@@ -236,8 +240,6 @@ Se crea un Store vanilla con `createStore`, se envuelve en un hook personalizado
 
 ## ¿Qué ocurre con otras librerías de gestión de estado?
 
-Después de entender todo esto, es natural querer compararlo con otras librerías.
-
 Existen muchas librerías de gestión de estado, como Jotai, Recoil, MobX, Xstate y Redux, pero me centraré en las que he utilizado personalmente.
 
 > Como referencia, **Recoil** (Meta), que solía compararse a menudo con Jotai, archivó su repositorio en enero de 2025 y su desarrollo quedó, en la práctica, interrumpido. Tampoco llegó a incorporar compatibilidad con React 19. Si se busca un modelo de estado atómico, hoy Jotai puede considerarse la única opción realista.
@@ -246,31 +248,35 @@ Existen muchas librerías de gestión de estado, como Jotai, Recoil, MobX, Xstat
 
 Redux también utiliza internamente un Store a nivel de módulo. Entonces, ¿por qué necesita un Provider?
 
-El `<Provider store={store}>` de Redux **inyecta (inject)** la instancia del Store en el árbol de componentes mediante React Context. `useSelector` y `useDispatch` llaman internamente a `useContext` para acceder al Store ofrecido por el Provider. Lo importante aquí es que Redux no usa Context como **canal de propagación del estado, sino como mecanismo de inyección de dependencias (Dependency Injection)**. Lo que se transmite mediante Context no es el propio valor del estado, sino **una referencia al objeto Store** que administra ese estado. La suscripción y las actualizaciones reales del estado se procesan con el Pub/Sub interno del Store.
+El `<Provider store={store}>` de Redux **inyecta (inject)** la instancia del Store en el árbol de componentes mediante React Context. `useSelector` y `useDispatch` llaman internamente a `useContext` para acceder al Store ofrecido por el Provider.
 
-Las ventajas de este diseño son claras. Durante las pruebas, envolver una instancia distinta del Store con un Provider ofrece un aislamiento perfecto; además, una misma aplicación puede construir varios árboles de Store independientes mediante la prop `context`. Como subraya Mark Erikson, mantenedor de Redux, «Context es un mecanismo de transporte (transport mechanism), no una herramienta de gestión de estado».
+Redux no usa Context como **canal de propagación del estado, sino como mecanismo de inyección de dependencias (Dependency Injection)**. En Context no viaja el valor del estado, sino **una referencia al objeto Store** que lo administra. La suscripción y las actualizaciones reales del estado se procesan con el Pub/Sub interno del Store.
+
+Durante las pruebas, envolver una instancia distinta del Store con un Provider ofrece un aislamiento perfecto; además, una misma aplicación puede construir varios árboles de Store independientes mediante la prop `context`. Como subraya Mark Erikson, mantenedor de Redux, «Context es un mecanismo de transporte (transport mechanism), no una herramienta de gestión de estado».
 
 ### Jotai
 
-Jotai adopta un **modelo de estado atómico (atomic)** radicalmente distinto del de Redux o Zustand. En lugar de reunir todo el estado en un gran objeto Store, este enfoque **separa cada fragmento de estado en un atom independiente**. (La propia documentación oficial de Jotai explica que «si Zustand se parece a Redux, Jotai se parece a Recoil».)
+Jotai adopta un **modelo de estado atómico (atomic)** radicalmente distinto del de Redux o Zustand. No reúne el estado en un gran objeto Store, sino que **separa cada fragmento de estado en un atom independiente**. (La propia documentación oficial de Jotai explica que «si Zustand se parece a Redux, Jotai se parece a Recoil».)
 
-La diferencia central de esta estructura está en **cómo optimiza el renderizado**. Zustand sigue un enfoque **descendente (top-down)** que extrae mediante un selector solo la parte necesaria de un único Store. El desarrollador debe escribir directamente un selector como `useStore((state) => state.count)` y, en ocasiones, necesita memoización para conservar la igualdad referencial (referential equality). Jotai, por el contrario, crea automáticamente un **grafo de dependencias (dependency graph)** entre atoms. Cuando cambia uno, propaga el cambio **de abajo arriba (bottom-up)** y rerenderiza exactamente los componentes que dependen de ese atom. Este seguimiento automático de dependencias resulta especialmente eficaz cuando decenas de estados están interrelacionados, como en una hoja de cálculo o un editor de canvas.
+Las dos librerías difieren en **cómo optimizan el renderizado**. Zustand sigue un enfoque **descendente (top-down)** que extrae mediante un selector solo la parte necesaria de un único Store. El desarrollador debe escribir directamente un selector como `useStore((state) => state.count)` y, en ocasiones, necesita memoización para conservar la igualdad referencial (referential equality).
+
+Jotai, por el contrario, crea automáticamente un **grafo de dependencias (dependency graph)** entre atoms. Cuando cambia uno, propaga el cambio **de abajo arriba (bottom-up)** y rerenderiza exactamente los componentes que dependen de ese atom. Este seguimiento automático de dependencias resulta especialmente eficaz cuando decenas de estados están interrelacionados, como en una hoja de cálculo o un editor de canvas.
 
 Desde el punto de vista del Provider, Jotai ocupa una posición intermedia interesante. De forma predeterminada utiliza un Store global y funciona sin Provider, pero, si hace falta, puede envolverse con `<Provider>` para crear un scope de Store aislado. Tomando prestadas las palabras de la documentación oficial de Jotai, Jotai es **«context first, module second»**, mientras que Zustand es **«module first, context second»**.
 
 ### La elección de Zustand
 
-Zustand tomó la decisión más radical. De forma predeterminada es un singleton a nivel de módulo y no tiene ningún Provider. Lo que aporta esta elección es una **API extremadamente sencilla**. Basta con crear el Store mediante `create` y llamar al hook desde el componente.
+Zustand tomó la decisión más radical. De forma predeterminada es un singleton a nivel de módulo y no tiene ningún Provider. Por eso su API es **extremadamente sencilla**. Basta con crear el Store mediante `create` y llamar al hook desde el componente.
 
 Sin embargo, decir que «no tiene ningún Provider» describe, para ser exactos, su **diseño predeterminado**. Desde v4 se puede implementar el patrón **Scoped Store** combinando `createStore` (un Store vanilla) con el `createContext` de React.
 
-El [blog de TkDodo, mantenedor de React Query](https://tkdodo.eu/blog/zustand-and-react-context), analiza este patrón en profundidad. Su argumento principal es que un Store singleton global tiene tres limitaciones.
+El [blog de TkDodo, mantenedor de React Query](https://tkdodo.eu/blog/zustand-and-react-context), analiza este patrón en profundidad. Según él, un Store singleton global tiene tres limitaciones.
 
 - **No se puede inicializar con props**: como el Store se crea al cargar el módulo, no hay forma de usar como valor inicial los datos recibidos del servidor o las props del componente padre.
 - **El aislamiento de las pruebas es difícil**: hay que restablecer manualmente el Store en cada prueba.
 - **No es reutilizable**: si se renderizan en una página dos componentes que necesitan un Store con la misma estructura, ambos terminan compartiendo el estado.
 
-El patrón Scoped Store resuelve las tres limitaciones. La idea central es **transmitir mediante Context la referencia a la instancia del Store, no el valor del estado**. (Es exactamente la misma estructura que utiliza el Provider de Redux.)
+El patrón Scoped Store resuelve las tres limitaciones. En lugar del valor del estado, **transmite mediante Context la referencia a la instancia del Store**. (Es la misma estructura que utiliza el Provider de Redux.)
 
 La implementación concreta es la siguiente.
 
@@ -332,7 +338,7 @@ Ahora se pueden renderizar en una misma página tantos componentes multiselect i
 </SelectionProvider>
 ```
 
-Hay que destacar que lo que se transmite mediante Context **no es el valor del estado, sino el objeto Store**. Aunque cambie el valor del estado, el `value` de Context (= la referencia al Store) no cambia, por lo que **no se producen rerenderizados innecesarios debidos a un cambio del valor de Context.** El rerenderizado real se gestiona dentro de `useStore`, donde `useSyncExternalStore` aplica el selector. La función de transporte de Context queda perfectamente separada de la función de suscripción de Zustand.
+Lo que viaja en Context **no es el valor del estado, sino el objeto Store**. Aunque cambie el valor del estado, el `value` de Context (= la referencia al Store) no cambia, por lo que **no se producen rerenderizados innecesarios debidos a un cambio del valor de Context.** El rerenderizado real se gestiona dentro de `useStore`, donde `useSyncExternalStore` aplica el selector. Context solo se encarga de transmitir el Store, y la suscripción corre a cargo de Zustand.
 
 TkDodo presentó un caso real en el que aplicó este patrón a un componente multiselect de un sistema de diseño. La estructura anterior, que gestionaba el estado interno con `useState` + Context, sufría una degradación del rendimiento con más de 50 elementos. El problema se resolvió al pasar a la suscripción basada en selectors de Zustand.
 
@@ -365,18 +371,18 @@ Aquí también el patrón Scoped Store sirve como solución. Si se envuelve con 
 
 Si una aplicación necesita dos Stores independientes con la misma estructura, con el patrón Provider basta con envolver cada uno en un Provider diferente. Pero con un singleton a nivel de módulo hay que llamar por separado a la función de creación del Store para obtener instancias distintas. Por ejemplo, si una misma página contiene dos paneles de pestañas independientes y cada uno debe gestionar por separado su estado de selección, resulta difícil expresarlo de forma natural mediante un singleton global.
 
-También en este caso, el patrón `createStore` + Context es la respuesta. Si cada componente de panel renderiza su propio Provider, se crean instancias totalmente independientes con la misma estructura de Store. La documentación oficial de Zustand recomienda este patrón cuando «un componente reutilizable necesita un Store».
+También en este caso, se usa el patrón `createStore` + Context. Si cada componente de panel renderiza su propio Provider, se crean instancias totalmente independientes con la misma estructura de Store. La documentación oficial de Zustand recomienda este patrón cuando «un componente reutilizable necesita un Store».
 
 ## Conclusión
 
-En resumen, el diseño ProviderLess de Zustand es posible gracias a la combinación de los cuatro mecanismos siguientes.
+El diseño ProviderLess de Zustand es posible gracias a los cuatro mecanismos siguientes.
 
 - **Singleton a nivel de módulo**: el Store se crea fuera del árbol de componentes de React, dentro del scope de un módulo JavaScript.
 - **Encapsulación del estado mediante un closure**: en `vanilla.ts`, dentro de `createStoreImpl`, la variable `state` y el Set `listeners` quedan encerrados en un closure e inaccesibles desde el exterior.
 - **Sistema Pub/Sub propio**: en lugar de recorrer el árbol Fiber, gestiona directamente `Set<Listener>` para notificar los cambios de estado a los suscriptores.
 - **Integración con React mediante `useSyncExternalStore`**: sincroniza de forma segura los cambios de estado del Store externo con el ciclo de renderizado de React.
 
-Al final, la pregunta que plantea Zustand es esta: «¿Tiene el estado que vivir necesariamente dentro de React?». La respuesta de Zustand es clara. El estado puede estar fuera de React y solo hace falta tender un puente cuando sea necesario. Ese puente es `useSyncExternalStore`.
+Zustand mantiene el estado fuera de React y solo conecta mediante `useSyncExternalStore` los componentes que necesitan ese estado.
 
 Por supuesto, este enfoque no es el mejor en todas las situaciones. En escenarios como SSR, aislamiento de pruebas o múltiples instancias, un diseño basado en Provider puede ser más adecuado. No hay una única respuesta correcta, pero entender los trade-offs de diseño que ha elegido cada librería permite escoger la herramienta adecuada para cada situación.
 
