@@ -14,6 +14,19 @@ import { sendGaEvent } from '@/lib/ga-event'
  */
 const REPORT_OPTS = { reportSoftNavs: true }
 
+/**
+ * LCP, CLS, INP 는 기본값이면 탭을 떠날 때 확정돼 보고된다. 그런데 그 순간 dataLayer 에
+ * 넣은 이벤트를 gtag.js 가 보내지 못한다. gtag.js 는 이벤트를 약 5초씩 모아 보내고,
+ * 떠나는 페이지에서는 그 묶음을 보내지 않는다. `transport_type: 'beacon'` 을 붙여도 같았다.
+ * 2026-12-07 GA4 BigQuery 나흘치에서 방문 100건 중 53건이 LCP 없이 집계됐고,
+ * 헤드리스 Chrome 으로 프로덕션에서 재현했다.
+ *
+ * 그래서 값이 바뀔 때마다 그 자리에서 보낸다. 같은 페이지 경험이 여러 번 오지만
+ * 집계(scripts/monitor/ga4-vitals.mjs)가 metric_id 마다 가장 큰 값 하나만 센다.
+ * 떠나기 직전 5초 안에 바뀐 값은 여전히 빠질 수 있다.
+ */
+const LEAVE_TIME_OPTS = { ...REPORT_OPTS, reportAllChanges: true }
+
 export default function WebVitalsReporter() {
   useEffect(() => {
     let cancelled = false
@@ -41,9 +54,9 @@ export default function WebVitalsReporter() {
     import('web-vitals')
       .then(({ onCLS, onINP, onLCP, onFCP, onTTFB }) => {
         if (cancelled) return
-        onCLS(send, REPORT_OPTS)
-        onINP(send, REPORT_OPTS)
-        onLCP(send, REPORT_OPTS)
+        onCLS(send, LEAVE_TIME_OPTS)
+        onINP(send, LEAVE_TIME_OPTS)
+        onLCP(send, LEAVE_TIME_OPTS)
         onFCP(send, REPORT_OPTS)
         onTTFB(send, REPORT_OPTS)
       })
