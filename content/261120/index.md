@@ -78,7 +78,7 @@ Initiator 열은 누가 이 요청을 만들었는지 보여준다. 레퍼런스
 
 이 구분은 DevTools 의 Initiator 에서만 볼 수 있다. 페이지 안의 Resource Timing 으로는 구분되지 않는다. `new Image()` 로 받은 썸네일도 `initiatorType` 이 `"img"` 로 찍혔다. 명세가 img 요소의 `src` 를 처리하며 생긴 요청을 `img` 로 분류하고, `new Image()` 도 img 요소이기 때문이다.
 
-### 원본 크기 canvas 와 CORS
+## 원본 크기 canvas 와 CORS
 
 `T` 는 canvas 의 `width` 와 `height` 를 이미지 원본 크기로 둔다. [HTML 명세](https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element)에서 canvas 비트맵의 크기는 이 두 속성이 정하므로, 3200x2160 이미지라면 픽셀 691만 개짜리 비트맵이 생긴다. 픽셀당 RGBA 4바이트로 치면 약 27.6 MB 다. `drawImage` 를 하려면 원본 PNG 도 풀어야 하므로 같은 크기의 디코드된 비트맵이 하나 더 있고, 이 일을 썸네일마다 반복한다. canvas 는 함수 안의 지역 변수라 GC 가 치울 때까지 잠깐 있는 값이다.
 

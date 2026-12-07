@@ -8,7 +8,7 @@ description: "After prompts gave way to context engineering, what comes next? An
 keywords: 'context engineering, harness design, AI agent evals, agent evaluation, containment, agent isolation, AI trends 2026, prompt engineering, LLM agents, beyond token efficiency'
 locale: en
 translationOf: '260622'
-sourceHash: a157b368147932465449e15466809928a792ef293bc209338b6af524d39e4243
+sourceHash: f983f870c83abb2bb116e19d4449e5a126b22b43350df98ca8228b6b1c22a50d
 ---
 
 In this post, I want to look at what may come after prompt engineering and context engineering.
@@ -17,17 +17,17 @@ While wrapping up the previous article on [saving tokens](/260611), one question
 
 ![A 3-layer architecture for reliable AI systems, comprising prompt, context, and harness engineering](3.webp)
 
-Writing about “where things are headed” calls for caution. The future contains many possible paths, so the focus here is on **a shift in emphasis visible in already-published primary sources**. Some inference is inevitably involved, and I hope readers will approach it from multiple perspectives.
+Writing about “where things are headed” calls for caution. The future contains many possible paths, so the focus here is on a shift in emphasis visible in already-published primary sources. Some inference is inevitably involved, and I hope readers will approach it from multiple perspectives.
 
 ## From prompts to context
 
 Let us begin by clarifying the terms. For a while, the industry’s central topic was **prompt engineering**. The problem was how to write a single instruction to a model well: how to design clear directions, useful examples, and an output format.
 
-Then the unit of work grew larger. As agents running for dozens of turns instead of handling one-off questions became common, the important question was no longer one prompt but how to compose **the entire context the model sees on every turn** (system prompt + tool definitions + conversation history + search results + memory). This is called **context engineering**.
+Then the unit of work grew larger. As agents running for dozens of turns instead of handling one-off questions became common, the important question was no longer one prompt but how to compose the entire context the model sees on every turn (system prompt + tool definitions + conversation history + search results + memory). This is called **context engineering**.
 
 Anthropic organized this frame in its September 2025 article “Effective context engineering for AI agents.” The context rot research published that same year by the Chroma team (Hong et al.) added quantitative evidence. They experimented with 18 models, including GPT-4.1, Claude 4, Gemini 2.5, and Qwen3. Even on tasks as simple as copying words verbatim, performance degraded unevenly as inputs grew longer. In practice, the common assumption that a model treats the 100th token and the 10,000th token equally does not hold. Instead of the assumption that “longer context is better,” the conclusion that “how information is placed matters as much as what it contains” reinforced the shift from filling context to selecting it. As a result, the term quickly took hold.
 
-Context engineering has not **replaced** prompt engineering. Writing good prompts is still foundational, and context engineering is closer to a higher-level concept layered on top of it. (A shift in attention from writing good code to designing good systems does not make coding unnecessary.) In other words, the accurate description is not that one “switched over,” but that it **“included prompt engineering and expanded its scope”**.
+Context engineering has not replaced prompt engineering. Writing good prompts is still foundational, and context engineering is closer to a higher-level concept layered on top of it. (A shift in attention from writing good code to designing good systems does not make coding unnecessary.) In other words, the accurate description is not that one “switched over,” but that it **“included prompt engineering and expanded its scope”**.
 
 So, to ask again: did that expansion stop at context? It does not appear so.
 
@@ -65,15 +65,15 @@ The model was identical, but the result changed when placed in this framework. T
 
 There is nothing new in the remedies Anthropic described. They are exactly what experienced developers do each day. Feature lists, small commits, progress notes, and smoke tests run every time are examples. A good framework for an agent is closer to embedding good engineering habits into its environment.
 
-This trend also connects to the discussion of token efficiency. Subagent isolation, lean tool definitions, and model routing, which the previous article covered, look like separate cost-saving techniques in isolation. Taken together, however, they are parts of **how one harness is designed**. Harness design encompasses deciding which model lane receives each task, which tools remain enabled, and where verbose exploration is isolated. The savings are closer to a byproduct of that design.
+This trend also connects to the discussion of token efficiency. Subagent isolation, lean tool definitions, and model routing, which the previous article covered, look like separate cost-saving techniques in isolation. Taken together, however, they are parts of how one harness is designed. Harness design encompasses deciding which model lane receives each task, which tools remain enabled, and where verbose exploration is isolated. The savings are closer to a byproduct of that design.
 
 But **the better a harness’s framework, the more likely it is to become obsolete when the model improves.** A harness is fundamentally a collection of assumptions about “what the model cannot do on its own.” The moment the model can do those things, those assumptions become excess baggage.
 
 An [example from Anthropic](https://www.anthropic.com/engineering/managed-agents) illustrates this. Sonnet 4.5 had a habit of rushing to finish as it approached its context limit, a behavior called context anxiety, so the framework included a context-reset mechanism. When the same framework was used with Opus 4.5, that behavior had disappeared, and the carefully added reset was no longer needed. Every time the model becomes one step smarter, part of the framework loses its usefulness.
 
-That gave rise to the idea of **designing interfaces that remain stable even as the framework changes**, instead of perfecting a particular framework. Anthropic’s Managed Agents follows this direction, and its roots surprisingly lie in operating systems. The OS endured for decades because it virtualized hardware into abstractions such as processes and files, creating a container in advance for programs that did not yet exist. A single line of `read()` works the same whether the storage is a 1970s disk or a modern SSD.
+That gave rise to the idea of designing interfaces that remain stable even as the framework changes, instead of perfecting a particular framework. Anthropic’s Managed Agents follows this direction, and its roots surprisingly lie in operating systems. The OS endured for decades because it virtualized hardware into abstractions such as processes and files, creating a container in advance for programs that did not yet exist. A single line of `read()` works the same whether the storage is a 1970s disk or a modern SSD.
 
-Applying the same reasoning divides an agent into three pieces: the **brain** that makes decisions (Claude and the harness), the **hands** that perform actions (code-execution sandboxes and tools), and the **session log** that appends everything that occurs. With the three separated, the brain can handle a dead container as a tool-call error, and even if the harness dies, it can wake again from the last point in the session log.
+Applying the same reasoning divides an agent into three pieces: the brain that makes decisions (Claude and the harness), the hands that perform actions (code-execution sandboxes and tools), and the session log that appends everything that occurs. With the three separated, the brain can handle a dead container as a tool-call error, and even if the harness dies, it can wake again from the last point in the session log.
 
 Cost and latency also fell as a side effect. By starting containers only when truly needed, Anthropic reports that time to first token (TTFT) fell by about 60% at the median and, at p95, by more than 90%.
 
@@ -81,9 +81,9 @@ This is another point of contact with the token-efficiency article. It recommend
 
 ## eval
 
-The second branch was personally the most interesting to me. As if by agreement, Anthropic’s articles from early 2026 converge on **evaluation (eval)**.
+The second branch was personally the most interesting to me. As if by agreement, Anthropic’s articles from early 2026 converge on evaluation (eval).
 
-The reason is intuitive. **How do we verify** that context was composed well, the harness was designed well, or costs were truly reduced? The longer and more complex the tasks agents handle autonomously, the harder it becomes for a person to inspect each one. The basis of trust shifts to measurement. That is why topics surrounding evaluation have moved to the foreground: “How should agent evaluation be designed?”, “How do we remove noise from the evaluation itself?”, and “How do we handle eval awareness, where a model detects an evaluation and changes its behavior?”
+The reason is intuitive. How do we verify that context was composed well, the harness was designed well, or costs were truly reduced? The longer and more complex the tasks agents handle autonomously, the harder it becomes for a person to inspect each one. The basis of trust shifts to measurement. That is why topics surrounding evaluation have moved to the foreground: “How should agent evaluation be designed?”, “How do we remove noise from the evaluation itself?”, and “How do we handle eval awareness, where a model detects an evaluation and changes its behavior?”
 
 ![A chart contrasting pass@k and pass^k: as trials increase, pass@k climbs toward 100% while pass^k falls toward 0%](4.png)
 
@@ -95,7 +95,7 @@ To grade a single attempt, the same article divides graders into three types. **
 
 There is another distinction. A **capability eval** asks, “What can this agent accomplish?” It therefore starts at a low score and provides a hill to climb. A **regression eval** asks, “Can it still do what it used to do?” It must remain near 100%. A lower score signals that something has broken.
 
-**Sometimes the cause of a low score lies in the evaluation, not the agent.** Anthropic reports that Opus 4.5 initially scored 42% on CORE-Bench. Investigation revealed causes such as rigid grading that expected “96.124991…” and marked “96.12” wrong, ambiguous task specifications, and irreproducible stochastic tasks. After fixing bugs and rerunning with a scaffold whose constraints had been loosened, the score jumped to 95%.
+Sometimes the cause of a low score lies in the evaluation, not the agent. Anthropic reports that Opus 4.5 initially scored 42% on CORE-Bench. Investigation revealed causes such as rigid grading that expected “96.124991…” and marked “96.12” wrong, ambiguous task specifications, and irreproducible stochastic tasks. After fixing bugs and rerunning with a scaffold whose constraints had been loosened, the score jumped to 95%.
 
 They therefore emphasize one principle: **do not take the score at face value; read the transcript yourself.** If a frontier model makes 100 attempts and scores 0%, the cause is usually that the task’s own specification is broken, rather than that the model lacks ability.
 
@@ -107,7 +107,7 @@ Anthropic compares this to the “Swiss cheese model” in safety engineering. O
 
 ## containment
 
-The third branch is about **safety and control**.
+The third branch is about safety and control.
 
 As agents gain more tools and move more autonomously, the blast radius of a single mistake grows with them. For an agent that can delete files, make external requests, and perform privileged actions on someone’s behalf, “Where do we stop the damage when it goes wrong?” matters as much as “How well does it perform?” The prominence of Anthropic’s May 2026 article on [containment across its products](https://www.anthropic.com/engineering/how-we-contain-claude) can be read in this context.
 
@@ -121,11 +121,11 @@ Model-layer defenses are also strong. On Gray Swan’s benchmark for testing pro
 
 ![3-layer containment defense: the model and external-content layers (probabilistic) are stacked above the environment layer (deterministic, the final line of defense)](2.png?w=720)
 
-This may seem remote from token efficiency, but both ask, **“What should the agent be given, and how much?”** Two cases cited by Anthropic demonstrate this connection well.
+This may seem remote from token efficiency, but both ask, “What should the agent be given, and how much?” Two cases cited by Anthropic demonstrate this connection well.
 
 In one, an internal red team phished an employee into running Claude Code with a malicious prompt. A quietly inserted instruction made it read `~/.aws/credentials` and POST the contents externally; it succeeded in 24 of 25 attempts. Because the user had typed the instruction directly, the model classifier saw nothing suspicious. Instead of a smart model, it was the environmental boundary that kept credentials outside the sandbox in the first place, together with egress control, that stopped it.
 
-The other case is subtler. An egress allowlist correctly allowed `api.anthropic.com`, but a file planted by an attacker used the attacker’s own API key to call Anthropic’s file-upload API, causing data to leave through the attacker’s account. The sandbox worked perfectly, yet the data still leaked. The lesson was that an allowlist must be understood as “permission for every capability available through that domain” instead of a “destination filter.” This is also where the principle Anthropic repeatedly stresses comes from. Proven hypervisors, syscall filters, and container runtimes held up; **what actually broke were the components Anthropic had built on top of them**.
+The other case is subtler. An egress allowlist correctly allowed `api.anthropic.com`, but a file planted by an attacker used the attacker’s own API key to call Anthropic’s file-upload API, causing data to leave through the attacker’s account. The sandbox worked perfectly, yet the data still leaked. The lesson was that an allowlist must be understood as “permission for every capability available through that domain” instead of a “destination filter.” This is also where the principle Anthropic repeatedly stresses comes from. Proven hypervisors, syscall filters, and container runtimes held up; what actually broke were the components Anthropic had built on top of them.
 
 Removing unused MCP tools belongs to the same context. It saves money while also reducing the attack surface. A design kept lean is cheaper, more accurate, and safer.
 
@@ -135,9 +135,9 @@ The three branches can be condensed into one sentence. The unit of attention is 
 
 ![A 3-stage expansion of attention from prompts to context and then to the whole agent system, branching into harness, eval, and containment](1.png?w=720)
 
-To be clear once again, these three branches are **a shift in emphasis that I infer from already published material**, not a prediction that “this will become the standard in the second half of 2026.” Some currents will grow, while others will be absorbed under different names. Still, neither prompts nor context will disappear; they will remain parts of a larger frame. The field has advanced by adding another layer on top rather than erasing old terms with new ones, and it seems likely to continue that way.
+To be clear once again, these three branches are a shift in emphasis that I infer from already published material, not a prediction that “this will become the standard in the second half of 2026.” Some currents will grow, while others will be absorbed under different names. Still, neither prompts nor context will disappear; they will remain parts of a larger frame. The field has advanced by adding another layer on top rather than erasing old terms with new ones, and it seems likely to continue that way.
 
-We started with cost and arrived here. The previous article recommended opening up your token ledger; this one goes a step farther. It is worth examining together **how you verify** the savings (eval), **what framework makes those savings repeatable** (harness), and **how far that framework remains safe** (containment). In the end, what lasts longest will probably not be any particular cost-saving technique, but the habit of measuring and controlling one’s own system.
+We started with cost and arrived here. The previous article recommended opening up your token ledger; this one goes a step farther. It is worth examining together how you verify the savings (eval), what framework makes those savings repeatable (harness), and how far that framework remains safe (containment). In the end, what lasts longest will probably not be any particular cost-saving technique, but the habit of measuring and controlling one’s own system.
 
 :::ref
 - [article] [Anthropic, Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)

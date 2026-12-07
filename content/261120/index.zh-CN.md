@@ -8,7 +8,7 @@ description: 'Toss Bank 首页传输了 42 MB。我沿着 Network 面板底部�
 keywords: 'Chrome DevTools Network 面板用法，开发者工具 Network 请求分析，Initiator 调用栈，Disable cache 首次访问，loading lazy 图片，Resource Timing transferSize，canvas getImageData CORS，图片传输量优化'
 locale: zh-CN
 translationOf: '261120'
-sourceHash: a575fa7a541ec65200ebdc49334d1e12320b0dab4ce7e2bde5e7ab161ea75e74
+sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
 ---
 这篇文章将使用 Chrome DevTools 的 Network 面板，追踪一个页面的传输量到底来自哪里。
 
@@ -81,7 +81,7 @@ Initiator 列显示是谁发起了请求。参考文档列出的值有 Parser、
 
 只有 DevTools 的 Initiator 能区分这两条路径。页面内的 Resource Timing 无法区分。通过 `new Image()` 下载的缩略图，其 `initiatorType` 也显示为 `"img"`。规范将处理 img 元素 `src` 时产生的请求归类为 `img`，而 `new Image()` 本身也是 img 元素。
 
-### 原始尺寸的 canvas 与 CORS
+## 原始尺寸的 canvas 与 CORS
 
 `T` 将 canvas 的 `width` 和 `height` 设为图片的原始尺寸。[HTML 规范](https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element)规定，canvas 位图的尺寸由这两个属性决定，因此对于 3200x2160 的图片，会创建一个包含 691 万个像素的位图。按每个像素 RGBA 4 字节计算，约为 27.6 MB。执行 `drawImage` 也需要解码原始 PNG，因此还会额外生成一个相同大小的解码位图，并对每张缩略图重复这个过程。canvas 是函数内的局部变量，会暂时存在，直到 GC 将其清理。
 

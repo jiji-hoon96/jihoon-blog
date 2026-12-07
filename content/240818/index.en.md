@@ -8,7 +8,7 @@ description: "A source-code analysis of how Zustand manages state without a Prov
 keywords: "how Zustand works, why Zustand has no Provider, React state management library, Zustand source code analysis, useSyncExternalStore, React Context API"
 locale: en
 translationOf: '240818'
-sourceHash: c3657fb09c208ed497d98d17c0661aec314cc1322dcf149306123e5fea6f7cd3
+sourceHash: eabad9fb6f84b626d4b23f7bde1b452a73ff1d799ada4245fa75af1085a5fee5
 ---
 
 In this post, I want to explore how Zustand manages state without a Provider.
@@ -29,7 +29,7 @@ State inside a component is managed with the state management hooks React provid
 
 The problem arises when state must be shared between components that are far apart. React's official solution is the Context API, which requires wrapping the subtree in a Provider component.
 
-### Why Does the Context API Need a Provider?
+## Why the Context API Needs a Provider
 
 To answer this question, we need to look briefly at React's internals.
 
@@ -62,19 +62,17 @@ const useStore = create((set) => ({
 
 In this code, `create` is called when the module is loaded. In other words, the Store already exists in memory before React even begins rendering. This is the **module-level singleton pattern**.
 
-### What Is a Module-Level Singleton?
+## Module-Level Singletons
 
-JavaScript's ES module system **evaluates a module only once and caches the result**. Any subsequent `import` of that module returns the same cached object instead of executing the module again. In other words, whether component A or component B uses `import { useStore } from './store'`, both refer to **the exact same Store instance**.
+JavaScript's ES module system evaluates a module only once and caches the result. Any subsequent `import` of that module returns the same cached object instead of executing the module again. In other words, whether component A or component B uses `import { useStore } from './store'`, both refer to the exact same Store instance.
 
 There is no need to implement a separate singleton class or attach anything to a global variable (`window.store`). The module system itself naturally satisfies the singleton requirements of "created only once and accessible as the same instance from anywhere." Zustand directly leverages this language-level guarantee, enabling every component to share a single Store without a separate Provider.
 
 So what exactly does Zustand look like internally?
 
-## Zustand's Internal Structure
-
 Looking through [Zustand's GitHub repository](https://github.com/pmndrs/zustand/tree/main/src), its core logic is surprisingly concise. Two files are central: `vanilla.ts` contains the Store itself, while `react.ts` provides the bridge to React.
 
-### vanilla.ts
+## vanilla.ts
 
 [vanilla.ts](https://github.com/pmndrs/zustand/blob/main/src/vanilla.ts) is the heart of Zustand. Everything about how a Store is created and how its state is managed is contained in this one file. Put more simply, it defines the state enclosed in a closure and the functions that manipulate that state.
 
@@ -118,79 +116,81 @@ const createStoreImpl: CreateStoreImpl = (createState) => {
 
 Breaking down this code line by line reveals Zustand's core mechanisms.
 
-#### State encapsulation through a closure
+### State encapsulation through a closure
 
-- The variable `let state: TState` is declared locally inside `createStoreImpl`. Even after the function finishes executing, internal functions such as `setState` and `getState` continue to reference it, so it is not garbage-collected. This is the essence of a closure.
+The variable `let state: TState` is declared locally inside `createStoreImpl`. Even after the function finishes executing, internal functions such as `setState` and `getState` continue to reference it, so it is not garbage-collected. This is the essence of a closure.
 
-- External code has no way to access the `state` variable directly. It can only read it through `getState()` and write it through `setState()`. (This is effectively an object-oriented private field implemented with a closure.)
+External code has no way to access the `state` variable directly. It can only read it through `getState()` and write it through `setState()`. (This is effectively an object-oriented private field implemented with a closure.)
 
-#### Change detection with `Object.is`
+### Change detection with `Object.is`
 
-- After calculating the next state, `setState` compares it with the existing state using `Object.is(nextState, state)`. If the references are identical, nothing happens. This is the first line of defense against unnecessary rerenders.
+After calculating the next state, `setState` compares it with the existing state using `Object.is(nextState, state)`. If the references are identical, nothing happens. This is the first line of defense against unnecessary rerenders.
 
-- However, because this `Object.is` comparison performs a **strict referential equality** check, consumers need to be careful in one particular area. There is no issue when selecting a single primitive value, such as a number or string.
+However, because this `Object.is` comparison performs a **strict referential equality** check, consumers need to be careful in one particular area. There is no issue when selecting a single primitive value, such as a number or string.
 
-  ```typescript
-  const count = useStore((state) => state.count);
-  ```
+```typescript
+const count = useStore((state) => state.count);
+```
 
-  But the situation changes when a selector **returns a new object**.
+But the situation changes when a selector returns a new object.
 
-  ```typescript
-  const { count, name } = useStore((state) => ({
-    count: state.count,
-    name: state.name,
-  }));
-  ```
+```typescript
+const { count, name } = useStore((state) => ({
+  count: state.count,
+  name: state.name,
+}));
+```
 
-  Even when the values are identical, the `{ count, name }` object receives a new reference on every call. Because `Object.is` compares only the reference rather than the object's properties, Zustand considers the state "changed" and triggers a rerender every time.
+Even when the values are identical, the `{ count, name }` object receives a new reference on every call. Because `Object.is` compares only the reference rather than the object's properties, Zustand considers the state "changed" and triggers a rerender every time.
 
-  To solve this problem, Zustand provides the **`useShallow`** hook.
+To solve this problem, Zustand provides the `useShallow` hook.
 
-  ```typescript
-  import { useShallow } from 'zustand/react/shallow';
+```typescript
+import { useShallow } from 'zustand/react/shallow';
 
-  const { count, name } = useStore(
-    useShallow((state) => ({ count: state.count, name: state.name }))
-  );
-  ```
+const { count, name } = useStore(
+  useShallow((state) => ({ count: state.count, name: state.name }))
+);
+```
 
-  `useShallow` compares the returned object's **top-level properties one by one**, triggering a rerender only when a value actually changes. This is similar to how Redux's `useSelector` uses reference comparison by default but accepts `shallowEqual` as its second argument. (As its name suggests, however, `useShallow` performs a "shallow" comparison, so remember that it does not track changes inside nested objects.)
+`useShallow` compares the returned object's top-level properties one by one, triggering a rerender only when a value actually changes. This is similar to how Redux's `useSelector` uses reference comparison by default but accepts `shallowEqual` as its second argument. (As its name suggests, however, `useShallow` performs a "shallow" comparison, so remember that it does not track changes inside nested objects.)
 
-#### A Pub/Sub listener system
+### A Pub/Sub listener system
 
-- The single line `const listeners: Set<Listener> = new Set()` constitutes Zustand's entire subscription system. When state changes, `listeners.forEach` notifies every subscriber.
-- Calling `subscribe` adds a listener to the `Set`, and calling the returned function removes it from the `Set`.
-- This pattern matters because it is **a notification system completely independent of React's Fiber tree**. Instead of React traversing the Fiber tree to find Context subscribers, the Store holds its own list of subscribers.
+The single line `const listeners: Set<Listener> = new Set()` constitutes Zustand's entire subscription system. When state changes, `listeners.forEach` notifies every subscriber.
 
-#### Creating the initial state
+Calling `subscribe` adds a listener to the `Set`, and calling the returned function removes it from the `Set`.
 
-- Consider the final line that handles the initial state.
+This pattern matters because it is a notification system completely independent of React's Fiber tree. Instead of React traversing the Fiber tree to find Context subscribers, the Store holds its own list of subscribers.
 
-  ```typescript
-  const initialState = (state = createState(setState, getState, api))
-  ```
-  
-  A great deal is compressed into this one line. In JavaScript, the assignment operator (`=`) is an expression that **returns the assigned value itself**. This means `state = createState(...)` inside the parentheses runs first and assigns the initial state to `state`, after which its return value is assigned again to `const initialState`. As a result, `state` and `initialState` **refer to the same object**.
+### Creating the initial state
 
-  Why store the same value in two separate variables? The two variables have different roles.
+Consider the final line that handles the initial state.
 
-  - **`state`** is declared with `let`. It is replaced with a new value every time `setState` is called. In other words, it represents **the live state at the current point in time**.
-  - **`initialState`** is declared with `const`. It permanently preserves the state from the moment the Store was created. No later call to `setState` changes this value. It is **the Store's original snapshot**.
+```typescript
+const initialState = (state = createState(setState, getState, api))
+```
 
-  This `initialState` is exposed through the `getInitialState()` method and passed in `react.ts` as the **third argument (the server snapshot)** to `useSyncExternalStore`.
+A great deal is compressed into this one line. In JavaScript, the assignment operator (`=`) is an expression that returns the assigned value itself. This means `state = createState(...)` inside the parentheses runs first and assigns the initial state to `state`, after which its return value is assigned again to `const initialState`. As a result, `state` and `initialState` refer to the same object.
 
-  ```typescript
-  const slice = React.useSyncExternalStore(
-    api.subscribe,
-    () => selector(api.getState()),       
-    () => selector(api.getInitialState()), 
-  )
-  ```
+Why store the same value in two separate variables? The two variables have different roles.
 
-  In a server-side rendering (SSR) environment, browser APIs are unavailable and there is no user interaction, so `setState` is never called. The server therefore always uses `initialState` (= the original state) as its snapshot. When hydration begins on the client, React compares the HTML rendered on the server with the client's initial rendering result. Because both sides rendered from the same `initialState`, this **prevents a hydration mismatch**.
+- **`state`**: Declared with `let`, it is replaced with a new value every time `setState` is called. In other words, it represents the live state at the current point in time.
+- **`initialState`**: Declared with `const`, it permanently preserves the state from the moment the Store was created. It is the Store's original snapshot, which no later call to `setState` changes.
 
-### react.ts
+This `initialState` is exposed through the `getInitialState()` method and passed in `react.ts` as the third argument (the server snapshot) to `useSyncExternalStore`.
+
+```typescript
+const slice = React.useSyncExternalStore(
+  api.subscribe,
+  () => selector(api.getState()),       
+  () => selector(api.getInitialState()), 
+)
+```
+
+In a server-side rendering (SSR) environment, browser APIs are unavailable and there is no user interaction, so `setState` is never called. The server therefore always uses `initialState` (= the original state) as its snapshot. When hydration begins on the client, React compares the HTML rendered on the server with the client's initial rendering result. Because both sides rendered from the same `initialState`, this prevents a hydration mismatch.
+
+## react.ts
 
 [react.ts](https://github.com/pmndrs/zustand/blob/main/src/react.ts) connects the pure JavaScript Store created above to React's rendering system.
 
@@ -209,7 +209,7 @@ export function useStore<TState, StateSlice>(
 }
 ```
 
-The `useStore` hook uses `useSyncExternalStore` to synchronize with an external store (the Zustand Store). Introduced in React 18, this hook was designed to **safely integrate a state store that exists outside React with React's rendering cycle**.
+The `useStore` hook uses `useSyncExternalStore` to synchronize with an external store (the Zustand Store). Introduced in React 18, this hook was designed to safely integrate a state store that exists outside React with React's rendering cycle.
 
 Its structure becomes clear when we examine the three arguments accepted by `useSyncExternalStore`. (They are almost identical to what we covered earlier in vanilla.ts.)
 
@@ -217,13 +217,13 @@ Its structure becomes clear when we examine the three arguments accepted by `use
 - **`() => selector(api.getState())`**: Returns a snapshot of the current state. React calls this function on every render to retrieve the latest state.
 - **`() => selector(api.getInitialState())`**: The initial snapshot used during server-side rendering. It prevents server and client state from diverging during hydration.
 
-In particular, `useSyncExternalStore` solves the **tearing problem** that can arise in React's Concurrent Mode. Tearing occurs when different components show **different snapshots of the same data source** within a single render pass.
+In particular, `useSyncExternalStore` solves the **tearing problem** that can arise in React's Concurrent Mode. Tearing occurs when different components show different snapshots of the same data source within a single render pass.
 
-A concrete scenario makes this easier to understand. Component A reads `store.value` (= 10) and begins rendering. In Concurrent Mode, React then **yields**, pausing the render and returning control to the browser. In the meantime, a WebSocket message arrives and changes `store.value` to 11. When React resumes rendering, component B reads `store.value` (= 11). The result is a **teared UI** in which A displays 10 and B displays 11 in the same frame.
+A concrete scenario makes this easier to understand. Component A reads `store.value` (= 10) and begins rendering. In Concurrent Mode, React then yields, pausing the render and returning control to the browser. In the meantime, a WebSocket message arrives and changes `store.value` to 11. When React resumes rendering, component B reads `store.value` (= 11). The result is a teared UI in which A displays 10 and B displays 11 in the same frame.
 
 Before React 18, rendering was always synchronous, so this problem did not occur.
 
-`useSyncExternalStore` records the snapshot (`getSnapshot`) from the start of the render. If the external Store changes during rendering and the snapshot no longer matches, it detects the change and **restarts the render from the beginning**. As a result, every component renders from the same snapshot.
+`useSyncExternalStore` records the snapshot (`getSnapshot`) from the start of the render. If the external Store changes during rendering and the snapshot no longer matches, it detects the change and restarts the render from the beginning. As a result, every component renders from the same snapshot.
 
 The `createImpl` function ties all of this together.
 
@@ -236,7 +236,7 @@ const createImpl = <T>(createState: StateCreator<T, [], []>) => {
 }
 ```
 
-It creates a vanilla Store with `createStore`, wraps it in a custom hook called `useBoundStore`, and then uses `Object.assign` to attach the Store API methods (`setState`, `getState`, `subscribe`, and so on) directly to the hook function. The returned `useBoundStore` consequently has a dual nature: it is **both a React hook and the Store API**. (A function that also has methods is a distinctly JavaScript-like pattern.)
+It creates a vanilla Store with `createStore`, wraps it in a custom hook called `useBoundStore`, and then uses `Object.assign` to attach the Store API methods (`setState`, `getState`, `subscribe`, and so on) directly to the hook function. The returned `useBoundStore` consequently has a dual nature: it is both a React hook and the Store API. (A function that also has methods is a distinctly JavaScript-like pattern.)
 
 ## What About Other State Management Libraries?
 
@@ -248,27 +248,27 @@ There are many state management libraries, including Jotai, Recoil, MobX, Xstate
 
 Redux also uses a module-level Store internally. Why, then, does it need a Provider?
 
-Redux's `<Provider store={store}>` **injects** the Store instance into the component tree through React Context. Internally, `useSelector` and `useDispatch` call `useContext` to access the Store supplied by the Provider.
+Redux's `<Provider store={store}>` injects the Store instance into the component tree through React Context. Internally, `useSelector` and `useDispatch` call `useContext` to access the Store supplied by the Provider.
 
-Redux uses Context **not as a state propagation channel, but as a means of Dependency Injection**. Context carries a **reference to the Store object** that manages the state instead of the state value. Actual state subscriptions and updates are handled by the Store's internal Pub/Sub system.
+Redux uses Context **not as a state propagation channel, but as a means of Dependency Injection**. Context carries a reference to the Store object that manages the state instead of the state value. Actual state subscriptions and updates are handled by the Store's internal Pub/Sub system.
 
 Tests can be completely isolated by wrapping them in a Provider with a different Store instance, and a single app can use the `context` prop to construct multiple independent Store trees. As Mark Erikson, a Redux maintainer, emphasizes, "Context is a transport mechanism, not a state management tool."
 
 ### Jotai
 
-Jotai adopts an **atomic state model** that is fundamentally different from Redux or Zustand. Rather than collecting state in one large Store object, it **separates each piece of state into an independent atom**. (Jotai's official documentation likewise explains that "Zustand is similar to Redux, while Jotai is similar to Recoil.")
+Jotai adopts an **atomic state model** that is fundamentally different from Redux or Zustand. Rather than collecting state in one large Store object, it separates each piece of state into an independent atom. (Jotai's official documentation likewise explains that "Zustand is similar to Redux, while Jotai is similar to Recoil.")
 
-The two libraries differ in **how rendering is optimized**. Zustand takes a **top-down** approach, extracting only the required portion from a single Store through a selector. Developers must write selectors themselves, as in `useStore((state) => state.count)`, and memoization is sometimes necessary to preserve referential equality.
+The two libraries differ in how rendering is optimized. Zustand takes a **top-down** approach, extracting only the required portion from a single Store through a selector. Developers must write selectors themselves, as in `useStore((state) => state.count)`, and memoization is sometimes necessary to preserve referential equality.
 
-Jotai, by contrast, automatically builds a **dependency graph** among atoms and performs **bottom-up** propagation: when a particular atom changes, only the components that depend on that atom rerender. This automatic dependency tracking is especially powerful when dozens of pieces of state are intertwined, as in a spreadsheet or canvas editor.
+Jotai, by contrast, automatically builds a dependency graph among atoms and performs **bottom-up** propagation: when a particular atom changes, only the components that depend on that atom rerender. This automatic dependency tracking is especially powerful when dozens of pieces of state are intertwined, as in a spreadsheet or canvas editor.
 
-From a Provider perspective, Jotai occupies an interesting middle ground. It uses a global Store by default and works without a Provider, but it can also be wrapped in `<Provider>` to create an isolated Store scope when needed. Borrowing the wording of Jotai's official documentation, Jotai is **"context first, module second,"** whereas Zustand is **"module first, context second."**
+From a Provider perspective, Jotai occupies an interesting middle ground. It uses a global Store by default and works without a Provider, but it can also be wrapped in `<Provider>` to create an isolated Store scope when needed. Borrowing the wording of Jotai's official documentation, Jotai is "context first, module second," whereas Zustand is "module first, context second."
 
 ### Zustand's Choice
 
-Zustand made the most radical choice. By default, it is a module-level singleton and has no Provider at all. As a result, its API is **extremely simple**. Create a Store with `create`, call the hook from a component, and you are done.
+Zustand made the most radical choice. By default, it is a module-level singleton and has no Provider at all. As a result, its API is extremely simple. Create a Store with `create`, call the hook from a component, and you are done.
 
-Strictly speaking, however, "there is no Provider at all" describes only the **default design**. Since v4, you can combine `createStore` (a vanilla Store) with React's `createContext` to implement the **Scoped Store** pattern.
+Strictly speaking, however, "there is no Provider at all" describes only the default design. Since v4, you can combine `createStore` (a vanilla Store) with React's `createContext` to implement the **Scoped Store** pattern.
 
 [TkDodo's blog (the React Query maintainer)](https://tkdodo.eu/blog/zustand-and-react-context) explores this pattern in depth, and in his view a global singleton Store has three limitations.
 
@@ -276,7 +276,7 @@ Strictly speaking, however, "there is no Provider at all" describes only the **d
 - **Test isolation is difficult**: The Store must be reset manually for every test.
 - **It cannot be reused**: If two components that need Stores with the same structure are rendered on one page, they end up sharing state.
 
-The Scoped Store pattern solves all three problems. Through Context, it **passes a reference to the Store instance** instead of the state value. (This is the same structure used by Redux's Provider.)
+The Scoped Store pattern solves all three problems. Through Context, it passes a reference to the Store instance instead of the state value. (This is the same structure used by Redux's Provider.)
 
 Here is a concrete implementation.
 
@@ -338,11 +338,11 @@ You can now render as many independent multi-select components as you want on th
 </SelectionProvider>
 ```
 
-What Context carries is **the Store object, not the state value**. Because the Context `value` (= the Store reference) does not change when the state value changes, **changes to the Context value do not cause unnecessary rerenders.** For actual rerendering, `useStore` uses its internal `useSyncExternalStore` with the selector. Context only delivers the Store, and Zustand handles the subscription.
+What Context carries is the Store object, not the state value. Because the Context `value` (= the Store reference) does not change when the state value changes, **changes to the Context value do not cause unnecessary rerenders.** For actual rerendering, `useStore` uses its internal `useSyncExternalStore` with the selector. Context only delivers the Store, and Zustand handles the subscription.
 
 TkDodo described a real-world application of this pattern in a design system's multi-select component. The previous architecture, which managed internal state with `useState` + Context, suffered performance degradation with more than 50 items; switching to Zustand's selector-based subscription solved the problem.
 
-After v4 removed `zustand/context` and its `createContext` helper from v3, this pattern settled on **directly combining React's native `createContext` with Zustand's `createStore`/`useStore`**. The API remains unchanged in v5, and [Zustand's official documentation](https://github.com/pmndrs/zustand/blob/main/docs/previous-versions/zustand-v3-create-context.md) presents this pattern in its v4+ migration guide.
+After v4 removed `zustand/context` and its `createContext` helper from v3, this pattern settled on directly combining React's native `createContext` with Zustand's `createStore`/`useStore`. The API remains unchanged in v5, and [Zustand's official documentation](https://github.com/pmndrs/zustand/blob/main/docs/previous-versions/zustand-v3-create-context.md) presents this pattern in its v4+ migration guide.
 
 ## The Shadow Side of ProviderLess
 
@@ -350,7 +350,7 @@ Of course, having no Provider does not bring only advantages. Here are the point
 
 ### State Sharing Problems in SSR
 
-A module-level singleton can be dangerous in a server environment. A Node.js server handles multiple requests in a single process, while a module is loaded only once within that process. This means that requests from different users may **share the same Store instance**.
+A module-level singleton can be dangerous in a server environment. A Node.js server handles multiple requests in a single process, while a module is loaded only once within that process. This means that requests from different users may share the same Store instance.
 
 This is why Zustand provides `getInitialState` and passes the server snapshot as the third argument to `useSyncExternalStore`. Even so, this alone may not fully isolate state between requests. In SSR environments, the recommended approach is therefore to use the Scoped Store pattern mentioned earlier (`createStore` + React Context) and create a new Store for each request.
 
@@ -390,17 +390,17 @@ I also encourage readers to open the source code of a library they use at least 
 
 ![A hand-drawn character saying "hold on a second!"](7.jpeg)
 
-### One More Piece of News
+## Zustand v5
 
 While researching the material above, I learned that **Zustand v5.0.0 was officially released in October 2024**.
 
-Interestingly, v5 contains almost no new features. New features had already been added throughout v4.x while existing APIs were deprecated, so v5 is primarily a **cleanup release**. The major changes are listed below. (For details, see the **[release page](https://github.com/pmndrs/zustand/releases)** and the **[migration guide](https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5)**.)
+Interestingly, v5 contains almost no new features. New features had already been added throughout v4.x while existing APIs were deprecated, so v5 is primarily a cleanup release. The major changes are listed below. (For details, see the [release page](https://github.com/pmndrs/zustand/releases) and the [migration guide](https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5).)
 
-- The minimum requirements were raised to **React 18 and TypeScript 4.5 or later**.
-- **`getServerState` was removed**. (It was replaced by the third argument to `useSyncExternalStore`.)
-- **ES5 support was dropped**.
-- Support for specifying **a custom equality function was removed** from the `create` function.
-- The **`shallow` function was improved** to support iterable objects.
+- The minimum requirements were raised to React 18 and TypeScript 4.5 or later.
+- `getServerState` was removed. (It was replaced by the third argument to `useSyncExternalStore`.)
+- ES5 support was dropped.
+- Support for specifying a custom equality function was removed from the `create` function.
+- The `shallow` function was improved to support iterable objects.
 
 When migrating from v4 to v5, the recommended approach is to update to the latest v4 release first. The latest v4 release displays deprecation warnings, so addressing those warnings before upgrading to v5 makes the transition straightforward.
 
