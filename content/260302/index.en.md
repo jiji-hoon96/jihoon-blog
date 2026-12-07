@@ -8,7 +8,7 @@ description: "How frontend engineers grow when AI writes the code: new skills in
 keywords: 'frontend in the AI era, developers in the AI era, vibe coding, agentic engineering, AI coding tools, Product Engineer, frontend career roadmap'
 locale: en
 translationOf: '260302'
-sourceHash: de1873fb11111baa4bb8665e857a9a4159365a3b82645f8d3d076538aee76744
+sourceHash: 13343b4a51bb27f19162c5060fbd72436eb1618bc0d86792911b5c7f29b229a1
 ---
 
 In this post, I want to share my personal perspective on **how engineers can grow and survive alongside AI**.
@@ -226,7 +226,7 @@ Within companies, average PR size rose 18%, incidents per PR rose 24%, and the c
 
 There is a practice directly related to the reduced cognitive-load problem identified in Evan Moon’s article: it is worth setting aside one or two hours a day to write code without AI. Drawing an architecture by hand or reading through code in an unfamiliar area one line at a time are examples. (I also write code without AI during the drowsy period after lunch each day. It is time I use to keep from drifting too far from old, familiar habits.)
 
-Your own depth does not grow during the time AI does the work for you. Capabilities such as verification, judgment, and system understanding are functions of the time you spend confronting problems directly.
+This is not simply “to avoid forgetting the old ways.” It is because your own depth fails to grow in step with the time AI spends doing the work for you. Capabilities such as verification, judgment, and system understanding are functions of the time you spend confronting problems directly.
 
 
 ## So, Where Does That Leave Us?

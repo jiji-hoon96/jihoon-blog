@@ -158,7 +158,7 @@ const createStoreImpl: CreateStoreImpl = (createState) => {
 
 - `const listeners: Set<Listener> = new Set()`라는 한 줄이 Zustand의 구독 시스템 전체이다. 상태가 변경되면 `listeners.forEach`로 모든 구독자에게 알림을 보낸다. 
 - `subscribe`를 호출하면 리스너가 `Set`에 추가되고, 반환된 함수를 호출하면 `Set`에서 제거된다.
-- 이 패턴이 중요한 이유는, **React의 Fiber 트리와 완전히 독립적인 알림 시스템**이기 때문이다. React 가 Fiber 트리를 순회하며 Context 구독자를 찾는 대신, 스토어가 구독자 목록을 직접 갖고 있다.
+- 이 패턴이 중요한 이유는, **React의 Fiber 트리와 완전히 독립적인 알림 시스템**이기 때문이다. React가 Fiber 트리를 순회하며 Context 구독자를 찾는 대신, 스토어가 구독자 목록을 직접 갖고 있다.
 
 #### 초기 상태 생성
 
@@ -206,7 +206,7 @@ export function useStore<TState, StateSlice>(
 }
 ```
 
-`useStore` 훅은 `useSyncExternalStore` 를 사용해 외부 스토어(Zustand 스토어)와 동기화한다. 이 훅은 React 18에서 도입된 것으로, **React 외부에 존재하는 상태 저장소를 React의 렌더링 사이클에 안전하게 통합**하기 위해 설계되었다.
+`useStore` 훅은 `useSyncExternalStore`를 사용해 외부 스토어(Zustand 스토어)와 동기화한다. 이 훅은 React 18에서 도입된 것으로, **React 외부에 존재하는 상태 저장소를 React의 렌더링 사이클에 안전하게 통합**하기 위해 설계되었다.
 
 `useSyncExternalStore`가 받는 세 가지 인자를 살펴보면 구조가 명확해진다. (앞서 vanilla.ts 에서 다룬 내용과 거의 비슷하다)
 

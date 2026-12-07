@@ -8,7 +8,7 @@ description: "Gestión del estado en frontend en siete categorías (local, globa
 keywords: "gestión del estado frontend, gestión del estado React, TanStack Query, Server State Client State, State Colocation, Single Source of Truth"
 locale: es
 translationOf: '260518'
-sourceHash: 710d83abc4176cc05683c07cde3c1a145532e0173b320b74e24e8819751cf110
+sourceHash: 41e9cbe9c246567576313cfac23a1c3cd4335806304160c6d89d4629f9ecf7b6
 ---
 
 En esta publicación quiero hablar sobre la **gestión del estado (State Management)**. No es una comparativa de librerías. Más que decidir qué herramienta es mejor, el objetivo es ordenar el criterio con el que **entendemos el estado** y determinamos **dónde trazar sus límites**.
@@ -103,7 +103,7 @@ Por eso, el primer criterio para el estado local es: **para ganar velocidad y si
 
 El estado global debe ser accesible desde cualquier parte de la aplicación. La información de autenticación, el tema, el idioma o las notificaciones (toasts) son posibles candidatos.
 
-El estado local y el global difieren en **el contrato de acceso**. El estado local establece el contrato de que **«solo tiene sentido dentro de este componente»**; el global, en cambio, publica en todo el código el contrato de que **«este valor puede consultarse con este nombre desde cualquier lugar de la aplicación»**. Y ese contrato resulta costoso.
+El estado local y el global difieren en **el contrato de acceso**. El estado local establece el contrato de que **«solo tiene sentido dentro de este componente»**; el global, en cambio, publica en todo el código el contrato de que **«este valor puede consultarse con este nombre desde cualquier lugar de la aplicación»**. El contrato del estado global resulta costoso.
 
 Crear un estado global equivale, en realidad, a añadir **una dependencia implícita en toda la aplicación**.
 

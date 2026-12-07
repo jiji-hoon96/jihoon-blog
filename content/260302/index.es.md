@@ -8,7 +8,7 @@ description: "Cómo crecer como ingeniero frontend cuando la IA escribe el códi
 keywords: 'frontend en la era de la IA, desarrolladores en la era de la IA, vibe coding, agentic engineering, herramientas de programación con IA, Product Engineer, hoja de ruta profesional para frontend'
 locale: es
 translationOf: '260302'
-sourceHash: de1873fb11111baa4bb8665e857a9a4159365a3b82645f8d3d076538aee76744
+sourceHash: 13343b4a51bb27f19162c5060fbd72436eb1618bc0d86792911b5c7f29b229a1
 ---
 
 En esta publicación quiero hablar, desde una perspectiva personal, de **cómo pueden crecer y sobrevivir los ingenieros en la era de la IA**.
@@ -226,7 +226,7 @@ Tras la adopción interna de la IA, el tamaño medio de las PR aumentó un 18%, 
 
 Hay una cuestión directamente relacionada con el problema de la reducción de la carga cognitiva señalado en el artículo de Evan Moon. Conviene reservar una o dos horas al día para escribir código sin IA. Por ejemplo, dibujar la arquitectura a mano o leer personalmente, línea por línea, código de un ámbito poco familiar. (Yo también intento programar sin IA todos los días durante ese sopor que sigue al almuerzo. Es un tiempo que reservo para no alejarme de aquella familiaridad).
 
-Nuestra propia profundidad no crece durante el tiempo en que la IA hace el trabajo por nosotros. Competencias como la verificación, el criterio y la comprensión de sistemas dependen del tiempo dedicado a enfrentarse directamente a los problemas.
+Esto no es simplemente «para no olvidar las formas antiguas». Es porque nuestra propia profundidad deja de crecer durante el tiempo en que la IA hace el trabajo por nosotros. Competencias como la verificación, el criterio y la comprensión de sistemas dependen del tiempo dedicado a enfrentarse directamente a los problemas.
 
 
 ## Entonces, nosotros

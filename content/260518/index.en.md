@@ -8,7 +8,7 @@ description: "A framework for frontend state management across seven categories 
 keywords: "frontend state management, React state management, TanStack Query, Server State vs Client State, State Colocation, Single Source of Truth"
 locale: en
 translationOf: '260518'
-sourceHash: 710d83abc4176cc05683c07cde3c1a145532e0173b320b74e24e8819751cf110
+sourceHash: 41e9cbe9c246567576313cfac23a1c3cd4335806304160c6d89d4629f9ecf7b6
 ---
 
 In this post, I want to talk about **State Management**. This is not a library comparison. Rather than deciding which tool is better, the goal is to develop a feel for **how to think about** state and **where to draw its boundaries**.
@@ -103,7 +103,7 @@ The first principle for Local State, then, is this: **to make the code faster an
 
 Global State must be accessible from anywhere in the application. Authentication information, theme, language, and notifications such as toasts are common candidates.
 
-Local State and Global State make different **contracts about how they may be referenced**. Local State promises that **"this has meaning only inside this component,"** while Global State publishes a codebase-wide promise that **"this value can be referenced by this name from anywhere in the application."** And that promise is expensive.
+Local State and Global State make different **contracts about how they may be referenced**. Local State promises that **"this has meaning only inside this component,"** while Global State publishes a codebase-wide promise that **"this value can be referenced by this name from anywhere in the application."** Global State's promise is the expensive one.
 
 Creating a piece of Global State is, in effect, adding another **implicit dependency across the entire application**.
 

@@ -6,7 +6,7 @@ date: '2026-03-02'
 categories: frontend carreira IA
 locale: pt-BR
 translationOf: '260302'
-sourceHash: de1873fb11111baa4bb8665e857a9a4159365a3b82645f8d3d076538aee76744
+sourceHash: 13343b4a51bb27f19162c5060fbd72436eb1618bc0d86792911b5c7f29b229a1
 description: "Como crescer como engenheiro frontend quando a IA escreve o código: validação, especificação e discernimento, a partir de Karpathy, Vercel v0 e METR."
 keywords: 'frontend na era da IA, desenvolvedor na era da IA, vibe coding, agentic engineering, ferramentas de programação com IA, Product Engineer, plano de carreira para frontend'
 ---
@@ -226,7 +226,7 @@ Dentro das empresas, após a adoção da IA, o tamanho médio dos PRs aumentou 1
 
 Há uma prática diretamente ligada ao problema da redução da carga cognitiva apontado no texto de Evan Moon: é bom reservar uma ou duas horas por dia para escrever código sem IA. Desenhar a arquitetura à mão ou ler diretamente, linha por linha, código de uma área pouco familiar são alguns exemplos. (Eu também tento programar sem IA todos os dias naquele período sonolento depois do almoço. É um tempo que reservo para não me afastar de uma familiaridade antiga.)
 
-Durante o tempo em que a IA faz o trabalho por você, a sua profundidade não cresce. Competências como validação e discernimento e compreensão do sistema são função do tempo que você passou enfrentando os problemas diretamente.
+Isso não serve apenas “para não esquecer os métodos antigos”. É porque a profundidade pessoal também não cresce na mesma medida em que a IA assume tarefas. Competências como validação e discernimento e compreensão do sistema são função do tempo que você passou enfrentando os problemas diretamente.
 
 
 ## Portanto, nós

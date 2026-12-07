@@ -8,7 +8,7 @@ description: "Analizamos el código fuente de Zustand para ver cómo gestiona el
 keywords: "cómo funciona Zustand, por qué Zustand no necesita Provider, librería de gestión de estado para React, análisis del código fuente de Zustand, useSyncExternalStore, React Context API"
 locale: es
 translationOf: '240818'
-sourceHash: 32e81ce02d67c436f3a6919f7882931cb6ae588c1890b3e57b0afb8ce3edccc4
+sourceHash: c3657fb09c208ed497d98d17c0661aec314cc1322dcf149306123e5fea6f7cd3
 ---
 
 En este artículo quiero explicar cómo consigue Zustand gestionar el estado sin un Provider.
