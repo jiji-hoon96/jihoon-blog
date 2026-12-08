@@ -8,7 +8,7 @@ description: 'A four-font Korean page shipped as TTF, woff2, subsets, Google and
 keywords: 'Korean web font optimization, unicode-range, woff2, font subsetting, variable fonts, next/font, font-display, self-hosting Google Fonts, cache partitioning, Noto Sans KR, Pretendard'
 locale: en
 translationOf: '261019'
-sourceHash: 1b0a9fd911ad78782c3081ebe2d0de561cc81a54fa27edf510ef1e8bcd5f29a2
+sourceHash: c623fa6940a10b570c505dcd1ae322a4459474a3e99cda216c288ecc53c7cbc6
 ---
 
 In this post, I want to talk about ways to make Korean web fonts lighter to deliver.
@@ -56,10 +56,10 @@ Of the methods above, I start with format and subsetting. I made five versions o
 
 The starting point is the Google Fonts CSS API. The [Google Fonts docs](https://developers.google.com/fonts/docs/technical_considerations) say the API returns a stylesheet tailored to the requesting browser. When a client it doesn't recognize as a browser, such as curl, makes the request, you get one TTF URL per weight; when a recent Chrome makes it, you get a woff2 response with an `@font-face` for each slice. If you pull just the TTF URLs out of the first response and hardcode them in your CSS, every browser that visits gets TTF.
 
-- **A. TTF**: I downloaded the TTF files the API gives curl and hosted them as is. This is the same shape as hardcoding the TTF URLs.
-- **B. woff2**: A's TTFs, only converted to woff2. No subsets.
-- **C. Static slices**: A's TTFs cut into woff2 slices along the character ranges Google uses for each family. Each weight is cut separately.
-- **D. Google response**: The CSS and font files the same API gives a recent Chrome, downloaded and hosted as is. Each slice is a variable font that holds several weights.
+- **A (TTF)**: I downloaded the TTF files the API gives curl and hosted them as is. This is the same shape as hardcoding the TTF URLs.
+- **B (woff2)**: A's TTFs, only converted to woff2. No subsets.
+- **C (Static slices)**: A's TTFs cut into woff2 slices along the character ranges Google uses for each family. Each weight is cut separately.
+- **D (Google response)**: The CSS and font files the same API gives a recent Chrome, downloaded and hosted as is. Each slice is a variable font that holds several weights.
 - **D-range**: Same as D, but instead of listing the weights in the API request like `wght@300;400;500;700`, I requested them as a range like `wght@300..700`.
 
 A, B and C start from the same TTFs. From A to B only the format changes, and from B to C only subsetting, so you can see how much each one cut. For converting and cutting I used fontTools, a Python library for working with font files. One caveat: Google's ranges don't cover every character a font holds. For Noto Sans KR they cover only 17,655 of 23,174 characters, and most of what's left out is rarely used Hanja. So C holds fewer characters than B, but every character used on this page falls within the ranges for all four families, so the amount downloaded isn't affected.

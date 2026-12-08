@@ -8,7 +8,7 @@ description: '4つのフォントを使う韓国語ページを TTF、woff2、�
 keywords: '韓国語 Webフォント 最適化, unicode-range, woff2, フォント サブセット, 可変フォント, next/font, font-display, Google Fonts セルフホスト, キャッシュ分割, Noto Sans KR, Pretendard'
 locale: ja
 translationOf: '261019'
-sourceHash: 1b0a9fd911ad78782c3081ebe2d0de561cc81a54fa27edf510ef1e8bcd5f29a2
+sourceHash: c623fa6940a10b570c505dcd1ae322a4459474a3e99cda216c288ecc53c7cbc6
 ---
 
 今回の記事では、韓国語Webフォントを軽く届ける方法について話してみようと思う。
@@ -56,10 +56,10 @@ Webフォントは CSS を読んだ瞬間にダウンロードされるわけで
 
 出発点は Google Fonts CSS API だ。[Google Fonts のドキュメント](https://developers.google.com/fonts/docs/technical_considerations)は、この API がリクエストしたブラウザに合わせたスタイルシートを返すと記している。curl のようにブラウザと認識されないクライアントがリクエストするとウェイトごとに TTF の URL がひとつずつ返り、最新の Chrome がリクエストするとスライスごとに `@font-face` が付いた woff2 のレスポンスが返る。前者のレスポンスから TTF の URL だけを抜き出して CSS に固定しておくと、どのブラウザでアクセスしても TTF を受け取る。
 
-- **A. TTF**: API が curl に返す TTF ファイルをそのままダウンロードしてホスティングした。TTF の URL を固定しておいた場合と同じ形だ。
-- **B. woff2**: A の TTF を woff2 に変えただけだ。サブセットはない。
-- **C. 静的スライス**: A の TTF を、Google がファミリーごとに使う文字範囲どおりに切って woff2 のスライスにした。ウェイトごとに別々に切る。
-- **D. Google のレスポンス**: 同じ API が最新の Chrome に返す CSS とフォントファイルをそのままダウンロードしてホスティングした。スライスひとつが複数のウェイトを含む可変フォントだ。
+- **A（TTF）**: API が curl に返す TTF ファイルをそのままダウンロードしてホスティングした。TTF の URL を固定しておいた場合と同じ形だ。
+- **B（woff2）**: A の TTF を woff2 に変えただけだ。サブセットはない。
+- **C（静的スライス）**: A の TTF を、Google がファミリーごとに使う文字範囲どおりに切って woff2 のスライスにした。ウェイトごとに別々に切る。
+- **D（Google のレスポンス）**: 同じ API が最新の Chrome に返す CSS とフォントファイルをそのままダウンロードしてホスティングした。スライスひとつが複数のウェイトを含む可変フォントだ。
 - **D-range**: D と同じだが、API にウェイトを `wght@300;400;500;700` のように列挙せず、`wght@300..700` のように範囲でリクエストした。
 
 A、B、C は同じ TTF から出発する。A から B へは形式だけが、B から C へはサブセットだけが変わるので、それぞれがどれだけ減らしたかを分けて見られる。変換と切り出しには、フォントファイルを扱う Python ライブラリ fontTools を使った。ただし Google の範囲はフォントが含む文字をすべては覆わない。Noto Sans KR は 23,174字のうち 17,655字だけを覆い、漏れているのは大部分がまれにしか使わない漢字だ。そのため C は B より含む文字が少ないが、このページで使われた文字は4ファミリーとも範囲内にあるので、受け取る量には影響がない。

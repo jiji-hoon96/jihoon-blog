@@ -8,7 +8,7 @@ description: '用 TTF、woff2、子集、Google 和 next/font 分别交付使用
 keywords: '韩文网页字体优化, unicode-range, woff2, 字体子集, 可变字体, next/font, font-display, Google Fonts 自托管, 缓存分区, Noto Sans KR, Pretendard'
 locale: zh-CN
 translationOf: '261019'
-sourceHash: 1b0a9fd911ad78782c3081ebe2d0de561cc81a54fa27edf510ef1e8bcd5f29a2
+sourceHash: c623fa6940a10b570c505dcd1ae322a4459474a3e99cda216c288ecc53c7cbc6
 ---
 
 这篇文章想聊一聊如何让韩文网页字体传得更轻。
@@ -56,10 +56,10 @@ sourceHash: 1b0a9fd911ad78782c3081ebe2d0de561cc81a54fa27edf510ef1e8bcd5f29a2
 
 起点是 Google Fonts CSS API。[Google Fonts 文档](https://developers.google.com/fonts/docs/technical_considerations)写道，这个 API 会返回适配请求浏览器的样式表。像 curl 这样无法被识别为浏览器的客户端请求时，每个字重返回一个 TTF 地址；最新版 Chrome 请求时，返回的是每个分片各带一个 `@font-face` 的 woff2 响应。如果从前一种响应里只摘出 TTF 地址并固定在 CSS 里，那么无论用哪个浏览器访问，拿到的都是 TTF。
 
-- **A. TTF**: 把 API 返回给 curl 的 TTF 文件原样下载下来托管。与固定 TTF 地址的情况形态相同。
-- **B. woff2**: 只把 A 的 TTF 转成 woff2。没有子集。
-- **C. 静态分片**: 把 A 的 TTF 按 Google 为每个字体家族使用的字符范围切开，做成 woff2 分片。每个字重分别切。
-- **D. Google 响应**: 把同一 API 返回给最新版 Chrome 的 CSS 和字体文件原样下载下来托管。每个分片都是包含多个字重的可变字体。
+- **A（TTF）**: 把 API 返回给 curl 的 TTF 文件原样下载下来托管。与固定 TTF 地址的情况形态相同。
+- **B（woff2）**: 只把 A 的 TTF 转成 woff2。没有子集。
+- **C（静态分片）**: 把 A 的 TTF 按 Google 为每个字体家族使用的字符范围切开，做成 woff2 分片。每个字重分别切。
+- **D（Google 响应）**: 把同一 API 返回给最新版 Chrome 的 CSS 和字体文件原样下载下来托管。每个分片都是包含多个字重的可变字体。
 - **D-range**: 与 D 相同，但向 API 请求字重时不像 `wght@300;400;500;700` 那样逐一列出，而是像 `wght@300..700` 那样按范围请求。
 
 A、B、C 从同一个 TTF 出发。从 A 到 B 只变了格式，从 B 到 C 只变了子集，所以可以分开看各自减少了多少。转换和切分使用的是处理字体文件的 Python 库 fontTools。不过 Google 的范围并没有覆盖字体包含的全部字符。Noto Sans KR 的 23,174 个字符中只覆盖了 17,655 个，缺的大多是罕用汉字。因此 C 包含的字符比 B 少，但这个页面用到的字符在四个字体家族中都落在范围内，所以对下载量没有影响。

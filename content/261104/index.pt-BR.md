@@ -8,7 +8,7 @@ description: 'Tradução do artigo de Addy Osmani sobre manter o próprio julgam
 keywords: 'Addy Osmani, pensamento crítico e IA, cognitive surrender, rendição cognitiva, agentes de programação com IA, agentic workflow, Claude Code, revisar código gerado por IA'
 locale: pt-BR
 translationOf: '261104'
-sourceHash: 26591e56156e613f37332d39b3618e56e6fcfc88f69f45ecb4530731e5e44ed3
+sourceHash: 509d2232554b7efff46844f64184950e9870b0f7747d6a3459db503e1819ed23
 ---
 
 Neste post, quero traduzir o artigo de Addy Osmani [Critical thinking when agents do the work](https://x.com/addyosmani/status/2117512471930167377).
@@ -21,7 +21,7 @@ Mantive os termos no idioma original. Para conceitos que o autor toma emprestado
 
 ## Por que o pensamento crítico ficou mais difícil
 
-Antigamente, pensamento crítico era ensinado assim: encarar informações novas com curiosidade humilde e uma dose saudável de ceticismo, ouvir pontos de vista diferentes e formar a própria opinião. Continua valendo. Mas **agora que boa parte do meu trabalho passa por agentes, cada vez menos coisas no meu dia a dia me obrigam a pensar criticamente.** Para os engenheiros e o pessoal de produto que embarcaram de vez nos agentic workflows (os que rodam várias sessões em paralelo e esperam que os modelos continuem melhorando), quero dizer uma coisa logo de início: eu adoro essas ferramentas. Não estou escrevendo isto para defender que a gente use menos agentes.
+Antigamente, pensamento crítico era ensinado assim: encarar informações novas com curiosidade humilde e uma dose saudável de ceticismo, ouvir pontos de vista diferentes e formar a própria opinião. Continua valendo. Mas agora que boa parte do meu trabalho passa por agentes, cada vez menos coisas no meu dia a dia me obrigam a pensar criticamente. Para os engenheiros e o pessoal de produto que embarcaram de vez nos agentic workflows (os que rodam várias sessões em paralelo e esperam que os modelos continuem melhorando), quero dizer uma coisa logo de início: eu adoro essas ferramentas. Não estou escrevendo isto para defender que a gente use menos agentes.
 
 Meu objetivo é ajudar você a manter o pensamento crítico num mundo em que é fácil passar qualquer coisa para um agente.
 
@@ -75,7 +75,7 @@ O Claude Code também pode fazer uma autocrítica do próprio trabalho (por meio
 
 Claro que nada disso precisa ser a regra. Saber quando se aprofundar também é uma habilidade. Minha regra prática favorita do nosso texto sobre como o time do Claude Code faz code review é esta: "Se você não consegue dizer o que os checks deixariam passar, peça uma revisão de verdade em vez de uma aprovação rápida".
 
-Isso vale também fora do código. Se um agente sintetizou para você cinquenta ligações com clientes ou uma análise da concorrência, abra alguns dos documentos originais para garantir que o resumo está correto. Confira um número do qual a sua recomendação depende para garantir que foi calculado direito. **Os agentes deixaram barato montar a verificação. O difícil para você é saber como é uma boa verificação.**
+Isso vale também fora do código. Se um agente sintetizou para você cinquenta ligações com clientes ou uma análise da concorrência, abra alguns dos documentos originais para garantir que o resumo está correto. Confira um número do qual a sua recomendação depende para garantir que foi calculado direito. Os agentes deixaram barato montar a verificação. O difícil para você é saber como é uma boa verificação.
 
 ## Prestar atenção de verdade no que foi gerado
 
@@ -87,7 +87,7 @@ Nada disso aparece num resumo dizendo que tudo correu bem, então peça a ele qu
 
 Os agentes também podem proteger a sua atenção. Por exemplo, tenho um projeto open source que recebe muitos pull requests. Uso agentes para me ajudar a ver o que está chegando, o que contraria as nossas diretrizes e onde provavelmente a minha atenção é necessária. Raramente deixo os agentes decidirem isso sozinhos, mas eles podem estreitar onde devo concentrar a atenção, e aí consigo pensar de verdade se essas mudanças resolvem o problema certo do jeito certo.
 
-E aí vem o volume, e nisso você precisa ser honesto consigo mesmo. Chamei isso de [orchestration tax](https://addyosmani.com/blog/orchestration-tax/) (custo de orquestração). É a distância entre o que seus agentes geram e aquilo em que você se sentiria confortável colocando o seu nome. Se o trabalho pronto está se acumulando mais rápido do que você consegue absorver, abrir mais uma sessão não vai ajudar até você resolver isso: aperte os checks para que menos coisa dependa de você, ou desacelere. **Quando você produz mais do que consegue sustentar, já não está revisando. Está torcendo.**
+E aí vem o volume, e nisso você precisa ser honesto consigo mesmo. Chamei isso de [orchestration tax](https://addyosmani.com/blog/orchestration-tax/) (custo de orquestração). É a distância entre o que seus agentes geram e aquilo em que você se sentiria confortável colocando o seu nome. Se o trabalho pronto está se acumulando mais rápido do que você consegue absorver, abrir mais uma sessão não vai ajudar até você resolver isso: aperte os checks para que menos coisa dependa de você, ou desacelere. Quando você produz mais do que consegue sustentar, já não está revisando. Está torcendo.
 
 ## Entrada boa, saída boa
 
@@ -101,7 +101,7 @@ Você também pode pedir ajuda ao agente nisso. Gosto da distinção que Andy Cl
 
 Tome cuidado também com a entrada. É fácil cada agente receber como contexto só o resumo do agente anterior. E, quando você vê, o terceiro agente nunca leu o documento original.
 
-Você também precisa dos seus próprios padrões para a saída. Já brinquei com IA em muitos meios criativos diferentes, e a maior parte nunca mostrei a ninguém porque não atinge o meu padrão. Tudo sai bem formatado e com tom confiante, então o acabamento já não é um sinal útil. **A IA pode ter deixado mais rápido produzir. Mas, se eu não me sentiria à vontade em assumir o resultado como meu, não publico.**
+Você também precisa dos seus próprios padrões para a saída. Já brinquei com IA em muitos meios criativos diferentes, e a maior parte nunca mostrei a ninguém porque não atinge o meu padrão. Tudo sai bem formatado e com tom confiante, então o acabamento já não é um sinal útil. A IA pode ter deixado mais rápido produzir. Mas, se eu não me sentiria à vontade em assumir o resultado como meu, não publico.
 
 Quando algo não atinge o seu padrão, anote o porquê numa configuração compartilhada, num hook ou num teste, para que não aconteça de novo. É assim que o bom gosto se acumula. E anotar por que algo não passou no corte é, por si só, um bom exercício.
 

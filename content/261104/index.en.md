@@ -8,7 +8,7 @@ description: 'Addy Osmani on keeping your judgment while AI agents do the work: 
 keywords: 'Addy Osmani, critical thinking with AI, cognitive surrender, comprehension debt, AI coding agents, agentic workflows, Claude Code, reviewing AI generated code'
 locale: en
 translationOf: '261104'
-sourceHash: 26591e56156e613f37332d39b3618e56e6fcfc88f69f45ecb4530731e5e44ed3
+sourceHash: 509d2232554b7efff46844f64184950e9870b0f7747d6a3459db503e1819ed23
 ---
 
 In this post, I translate Addy Osmani's article [Critical thinking when agents do the work](https://x.com/addyosmani/status/2117512471930167377) into Korean.
@@ -21,7 +21,7 @@ In the Korean version I kept the original English terms, and added a Korean glos
 
 ## Why critical thinking got harder
 
-Back in the day, critical thinking was taught as approaching new info with humble curiosity and a healthy dose of skepticism - take in different views, form your own opinion. Still true, but **increasingly, nothing in my day-to-day forces critical thinking on me now that so much of my work runs through agents.** For the engineers and product people who have fully bought into agentic workflows (running multiple sessions in parallel and expecting the models to improve), I'm here to say: I'm a big fan of these tools. I'm not writing this to advocate for less agentic workflows.
+Back in the day, critical thinking was taught as approaching new info with humble curiosity and a healthy dose of skepticism - take in different views, form your own opinion. Still true, but increasingly, nothing in my day-to-day forces critical thinking on me now that so much of my work runs through agents. For the engineers and product people who have fully bought into agentic workflows (running multiple sessions in parallel and expecting the models to improve), I'm here to say: I'm a big fan of these tools. I'm not writing this to advocate for less agentic workflows.
 
 My goal is to help you maintain critical thinking in a world where it's easy to offload anything to an agent.
 
@@ -75,7 +75,7 @@ Claude Code can also self-critique (via a subagent in a fresh context) its own w
 
 None of this needs to be the norm, of course; knowing when to go deep is a skill. My favorite rule of thumb from our write-up on how the Claude Code team does code review is: "If you can't say what the checks would miss, ask for a real review rather than a quick approval."
 
-This applies beyond code as well. If an agent has synthesized fifty customer calls for you, or a competitive analysis, check a couple of the source documents to make sure the summary is accurate. Check a number that your recommendation depends on to make sure it's being calculated correctly. **Agents have made verification cheap to set up. What's difficult for you is knowing what good verification looks like.**
+This applies beyond code as well. If an agent has synthesized fifty customer calls for you, or a competitive analysis, check a couple of the source documents to make sure the summary is accurate. Check a number that your recommendation depends on to make sure it's being calculated correctly. Agents have made verification cheap to set up. What's difficult for you is knowing what good verification looks like.
 
 ## Actually paying attention to what's generated
 
@@ -87,7 +87,7 @@ You won't see any of that in a summary that says everything went well, so ask it
 
 Agents can also guard your attention. For example, I have an open source project that receives a lot of pull requests. I'll use agents to help determine what's incoming, what's contrary to our guidelines, and where my attention is likely required. I rarely let the agents self-determine this, but they can narrow it down to where I should focus my attention, and then I can actually think about whether these changes are solving the right problem in the right way.
 
-Then there's volume, and you have to be honest with yourself about it. I've called this [the orchestration tax](https://addyosmani.com/blog/orchestration-tax/). It's the gap between what your agents generate and what you'd feel comfortable putting your name on. If finished work is piling up faster than you can get through it, another session won't help until you've fixed that: tighten the checks so less of it needs you, or slow down. **When you're producing more than you can stand behind, you're no longer reviewing. You're hoping.**
+Then there's volume, and you have to be honest with yourself about it. I've called this [the orchestration tax](https://addyosmani.com/blog/orchestration-tax/). It's the gap between what your agents generate and what you'd feel comfortable putting your name on. If finished work is piling up faster than you can get through it, another session won't help until you've fixed that: tighten the checks so less of it needs you, or slow down. When you're producing more than you can stand behind, you're no longer reviewing. You're hoping.
 
 ## Quality in, quality out
 
@@ -101,7 +101,7 @@ You can have the agent help you with this too. I like the distinction Andy Clark
 
 Also be careful about the input. It's easy for each agent to just pass the previous agent's summary into its context, and before long the third agent hasn't read the original document.
 
-You also need your own standards for output. I've played around with AI in lots of different creative mediums, and most of it never gets shown because it doesn't meet my standards. Things are all coming out nicely formatted and confident, so polish is no longer a useful signal. **AI may have made it faster to produce, but if I wouldn't feel comfortable attributing the output to myself, I won't output it.**
+You also need your own standards for output. I've played around with AI in lots of different creative mediums, and most of it never gets shown because it doesn't meet my standards. Things are all coming out nicely formatted and confident, so polish is no longer a useful signal. AI may have made it faster to produce, but if I wouldn't feel comfortable attributing the output to myself, I won't output it.
 
 When something doesn't meet your standards, note why in shared config, a hook or a test so that it doesn't happen again. That's how taste compounds, and noting why something didn't make the cut is good practice on its own.
 

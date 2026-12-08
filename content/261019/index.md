@@ -53,10 +53,10 @@ keywords: '한글 웹폰트 최적화, unicode-range, woff2, 폰트 서브셋, �
 
 출발점은 Google Fonts CSS API 다. [Google Fonts 문서](https://developers.google.com/fonts/docs/technical_considerations)는 이 API 가 요청한 브라우저에 맞춘 스타일시트를 돌려준다고 적는다. curl 처럼 브라우저로 알아보지 못하는 클라이언트가 요청하면 굵기마다 TTF 주소가 하나씩 오고, 최신 Chrome 이 요청하면 조각마다 `@font-face` 가 붙은 woff2 응답이 온다. 앞의 응답에서 TTF 주소만 뽑아 CSS 에 고정해 두면 어떤 브라우저로 접속해도 TTF 를 받는다.
 
-- **A. TTF**: API 가 curl 에 주는 TTF 파일을 그대로 받아 호스팅했다. TTF 주소를 고정해 둔 경우와 같은 모양이다.
-- **B. woff2**: A 의 TTF 를 woff2 로 바꾸기만 했다. 서브셋은 없다.
-- **C. 정적 조각**: A 의 TTF 를 Google 이 패밀리마다 쓰는 글자 범위대로 잘라 woff2 조각으로 만들었다. 굵기마다 따로 자른다.
-- **D. Google 응답**: 같은 API 가 최신 Chrome 에 주는 CSS 와 폰트 파일을 그대로 받아 호스팅했다. 조각 하나가 여러 굵기를 담은 가변 폰트다.
+- **A (TTF)**: API 가 curl 에 주는 TTF 파일을 그대로 받아 호스팅했다. TTF 주소를 고정해 둔 경우와 같은 모양이다.
+- **B (woff2)**: A 의 TTF 를 woff2 로 바꾸기만 했다. 서브셋은 없다.
+- **C (정적 조각)**: A 의 TTF 를 Google 이 패밀리마다 쓰는 글자 범위대로 잘라 woff2 조각으로 만들었다. 굵기마다 따로 자른다.
+- **D (Google 응답)**: 같은 API 가 최신 Chrome 에 주는 CSS 와 폰트 파일을 그대로 받아 호스팅했다. 조각 하나가 여러 굵기를 담은 가변 폰트다.
 - **D-range**: D 와 같지만 API 에 굵기를 `wght@300;400;500;700` 처럼 나열하지 않고 `wght@300..700` 처럼 범위로 요청했다.
 
 A, B, C 는 같은 TTF 에서 출발한다. A 에서 B 로 가며 형식만, B 에서 C 로 가며 서브셋만 바뀌므로 각각 얼마를 줄였는지 나눠 볼 수 있다. 변환과 자르기에는 폰트 파일을 다루는 Python 라이브러리 fontTools 를 썼다. 다만 Google 의 범위는 폰트가 담은 글자를 다 덮지 않는다. Noto Sans KR 은 23,174자 중 17,655자만 덮고, 빠진 것은 대부분 드물게 쓰는 한자다. 그래서 C 는 B 보다 담은 글자가 적지만, 이 페이지에 쓰인 글자는 네 패밀리 모두 범위 안에 있어서 받는 양에는 영향이 없다.

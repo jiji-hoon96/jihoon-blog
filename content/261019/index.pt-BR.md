@@ -8,7 +8,7 @@ description: 'Página coreana com quatro fontes medida em TTF, woff2, subsets, G
 keywords: 'otimização de fontes web, fontes web coreanas, unicode-range, woff2, subset de fontes, fontes variáveis, next/font, font-display, auto-hospedar Google Fonts, particionamento de cache, Noto Sans KR'
 locale: pt-BR
 translationOf: '261019'
-sourceHash: 1b0a9fd911ad78782c3081ebe2d0de561cc81a54fa27edf510ef1e8bcd5f29a2
+sourceHash: c623fa6940a10b570c505dcd1ae322a4459474a3e99cda216c288ecc53c7cbc6
 ---
 
 Neste post, quero falar sobre como deixar mais leve a entrega de fontes web coreanas.
@@ -56,10 +56,10 @@ Dos métodos acima, começo pelo formato e pelos subsets. Fiz cinco versões da 
 
 O ponto de partida é a CSS API do Google Fonts. A [documentação do Google Fonts](https://developers.google.com/fonts/docs/technical_considerations) diz que essa API devolve uma folha de estilo adaptada ao navegador que fez o pedido. Se o pedido vem de um cliente que ela não reconhece como navegador, como o curl, chega uma URL TTF por peso; se vem de um Chrome recente, chega uma resposta woff2 com um `@font-face` por fragmento. Se você extrai só as URLs TTF da primeira resposta e as fixa no CSS, qualquer navegador que acessar a página recebe TTF.
 
-- **A. TTF**: baixei os arquivos TTF que a API entrega ao curl e os hospedei como estão. É o mesmo formato de fixar as URLs TTF.
-- **B. woff2**: os TTFs de A, apenas convertidos para woff2. Sem subsets.
-- **C. Fragmentos estáticos**: os TTFs de A cortados em fragmentos woff2 segundo os intervalos de caracteres que o Google usa para cada família. Cada peso é cortado separadamente.
-- **D. Resposta do Google**: o CSS e os arquivos de fonte que a mesma API entrega a um Chrome recente, baixados e hospedados como estão. Cada fragmento é uma fonte variável que contém vários pesos.
+- **A (TTF)**: baixei os arquivos TTF que a API entrega ao curl e os hospedei como estão. É o mesmo formato de fixar as URLs TTF.
+- **B (woff2)**: os TTFs de A, apenas convertidos para woff2. Sem subsets.
+- **C (Fragmentos estáticos)**: os TTFs de A cortados em fragmentos woff2 segundo os intervalos de caracteres que o Google usa para cada família. Cada peso é cortado separadamente.
+- **D (Resposta do Google)**: o CSS e os arquivos de fonte que a mesma API entrega a um Chrome recente, baixados e hospedados como estão. Cada fragmento é uma fonte variável que contém vários pesos.
 - **D-range**: igual a D, mas em vez de listar os pesos no pedido à API como `wght@300;400;500;700`, pedi como intervalo, como `wght@300..700`.
 
 A, B e C partem dos mesmos TTFs. De A para B só muda o formato e de B para C só os subsets, então dá para ver separadamente quanto cada um cortou. Para converter e cortar usei o fontTools, uma biblioteca Python para manipular arquivos de fonte. Só que os intervalos do Google não cobrem todos os caracteres que uma fonte contém. Na Noto Sans KR eles cobrem apenas 17,655 de 23,174 caracteres, e o que fica de fora é quase todo hanja de uso raro. Por isso C contém menos caracteres que B, mas todos os caracteres usados nesta página estão dentro dos intervalos das quatro famílias, então a quantidade baixada não é afetada.
