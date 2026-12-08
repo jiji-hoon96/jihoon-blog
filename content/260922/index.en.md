@@ -179,16 +179,16 @@ The numbers below are not Jev's numbers. Kev's training data is English decision
 
 The evaluation sets were drawn from 18 Korean posts in this repository. The ground truth for a label is which spelling this repository consistently uses for that word. This means the blog's convention is the standard here instead of a consensus of the Korean technical writing community. On words where the two diverge, the model can be right by the community standard and wrong by this one.
 
-- **The gate set, 102 sentences**: These are words the gate already knows, so the current regular expression gate is right 100% of the time by definition. The **positives** are 23 counterfactual sentences in which words the body writes in English, such as `calendar`, `picker`, and `adapter`, were turned back into Korean transliterations; the **negatives** are 79 sentences that actually use the exceptions `write-post.md` spells out, such as `리렌더링` and `콜 스택`.
-- **The held-out set, 60 sentences**: These are words the gate has never seen, what machine learning calls a :term[held-out]{key="held-out-set"} set, and the regular expressions catch none of the positives here. The positives are 30 sentences that turn `loader`, `mutation`, and `prefill`, which the body writes only in English, back into transliterations; the negatives are 30 sentences with `리듀서`, `스냅샷`, and `런타임`, which the body writes only in Korean.
+- **Words the gate covers, 102 sentences**: These are words the gate already knows, so the current regular expression gate is right 100% of the time by definition. There are 23 sentences in which I turned words the body writes in English, such as `calendar`, `picker`, and `adapter`, into Korean transliterations, that is, **sentences to revert**; and 79 sentences that actually use the exceptions `write-post.md` spells out, such as `리렌더링` and `콜 스택`, that is, **sentences to keep**.
+- **Words the gate has never seen, 60 sentences**: These are words the gate has never seen, the side machine learning calls :term[held-out]{key="held-out-set"}, and the regular expressions catch none of the sentences to revert here. There are 30 sentences to revert that turn `loader`, `mutation`, and `prefill`, which the body writes only in English, into transliterations, and 30 sentences to keep that actually use `리듀서`, `스냅샷`, and `런타임`, which the body writes only in Korean.
 
-![Diagram of the 102-sentence gate set and 60-sentence held-out set, their positive and negative composition, and how the regex gate covers the gate set completely but catches none of the held-out positives](6.png?w=720)
+![Diagram showing how the 102 sentences with words the gate covers and the 60 sentences with words it has never seen split into sentences to revert and sentences to keep, and how the regular expressions catch everything on the first side and nothing on the second](6.png?w=720)
 
-Let me disclose up front the asymmetry that the positives are counterfactual sentences I built while the negatives are real sentences. And the effective sample is the number of words, not the number of sentences. Labels are decided per word, so sentences containing the same word cannot be treated as independent observations. The gate set has 24 distinct words and the held-out set 13.
+Let me disclose up front the asymmetry that the sentences to revert are ones I built while the sentences to keep are real sentences. And the effective sample is the number of words, not the number of sentences. Labels are decided per word, so sentences containing the same word cannot be treated as independent observations. There are 24 distinct words the gate covers and 13 it has never seen.
 
 The table below tallies only the one `noul` question asking "should this word be turned back into English." I put four questions in the same request, but the other three were a negated form, a `Choice` variant, and a compound-word judgment whose labels I could not set properly, so they are not mixed in here. The **5% budget automation share** is the largest share you get by cutting down from the highest peak probability such that the error above the cut does not exceed 5%.
 
-| | Gate set | Held-out set |
+| | Words the gate covers | Words the gate has never seen |
 |---|---|---|
 | Sentences / distinct words | 102 / 24 | 60 / 13 |
 | Current regex gate | **1.000** | 0.500 |
@@ -203,15 +203,15 @@ The table below tallies only the one `noul` question asking "should this word be
 
 The majority class baseline is the score you get by never reading the sentence and stamping the more common label. The model sits below it.
 
-The last row is this experiment's answer. **On the held-out set, no matter how high I set the threshold, there was not a single decision that could be handled automatically within a 5% error.**
+The last row is this experiment's answer. **On the words the gate has never seen, no matter how high I set the threshold, there was not a single decision that could be handled automatically within a 5% error.**
 
-The prediction distribution shows what happened. The model answered "it should be turned back" on all 162 sentences. All 37 distinct words. Every positive right and every negative wrong.
+The prediction distribution shows what happened. The model answered "it should be turned back" on all 162 sentences. All 37 distinct words. Every sentence to revert was right and every sentence to keep was wrong.
 
-So the 0.500 on the held-out set is a number that comes from the set being balanced; it says nothing about the model's skill.
+So the 0.500 on the words the gate has never seen is a number that comes from the set being balanced; it says nothing about the model's skill.
 
-And while doing that, its mean peak probability was 0.876. On the gate set, 49% came in above a peak probability of 0.9, and the actual hit rate in that band is 0.240.
+And while doing that, its mean peak probability was 0.876. On the words the gate covers, 49% came in above a peak probability of 0.9, and the actual hit rate in that band is 0.240.
 
-The structural identity did not hold either. Adding the probabilities for "should it be turned back" and "should it be left as is" gave a mean of 1.655 on the gate set, and all 102 sentences deviated from 1 by more than 0.1.
+The structural identity did not hold either. Adding the probabilities for "should it be turned back" and "should it be left as is" gave a mean of 1.655 on the words the gate covers, and all 102 sentences deviated from 1 by more than 0.1.
 
 That is by design. The two questions are separate evaluations that cannot read each other, and TypeSafe itself put an example on its [jaggedness page](https://docs.typesafe.ai/model-jaggedness/jev-1.13) where `refund` at 0.72 and `not_refund` at 0.47 add up to 1.19.
 
@@ -235,32 +235,32 @@ Would it change, then, if I handed it the knowledge the judgment needs? This is 
 
 I took the rules paragraph already written in `write-post.md`, put it into `state` alongside the sentence, and ran it again. The input grew from 100 tokens per sentence to 450.
 
-The gate set is :term[leakage]{key="data-leakage"}. That reference material lists the gate words and the exception words by name. So that side is a control for "does it read the reference material at all," and the test is the held-out set.
+The side with words the gate covers is :term[leakage]{key="data-leakage"}. That reference material lists the gate words and the exception words by name. So that side is a control for "does it read the reference material at all," and the test is the words the gate has never seen.
 
-| | Gate, leaked | Gate + rules | Held-out | Held-out + rules |
+| | Covered words (leaked) | Covered words + rules | Unseen words | Unseen words + rules |
 |---|---|---|---|---|
 | `noul` accuracy | 0.225 | 0.676 | **0.500** | **0.500** |
 | Word-level accuracy | 6/24 | | 7/13 | **5/13** |
-| Positives correct | 23/23 | 1/23 | 30/30 | 8/30 |
-| Negatives correct | 0/79 | 68/79 | 0/30 | 22/30 |
+| Sentences to revert correct | 23/23 | 1/23 | 30/30 | 8/30 |
+| Sentences to keep correct | 0/79 | 68/79 | 0/30 | 22/30 |
 | 5% budget automation share | 0.010 | 0.314 | 0.000 | 0.050 |
 | Median latency | 2,924ms | 6,903ms | 2,908ms | 6,918ms |
 
 The latency is local inference run on an M2 Max, so it is on a different axis from the Jev API latencies seen earlier. What to look at here is the 2.4x when the reference material is added.
 
-On the balanced held-out set, sentence-level accuracy went from 0.500 to 0.500, not moving at all. At the word level it actually went down, from 7/13 to 5/13.
+On the balanced set of words the gate has never seen, sentence-level accuracy went from 0.500 to 0.500, not moving at all. At the word level it actually went down, from 7/13 to 5/13.
 
-![Before and after adding the rule paragraph to state, on the 60 held-out sentences. Before, all 30 revert sentences were right and all 30 keep sentences wrong; after, 8 and 22 were right. The total correct is 30 both times](7.png?w=720)
+![Before and after adding the rule paragraph to state, on the 60 sentences with words the gate has never seen. Before, all 30 sentences to revert were right and all 30 sentences to keep wrong; after, 8 and 22 were right. The total correct is 30 both times](7.png?w=720)
 
-The 0.225 to 0.676 on the gate set cannot be read as an improvement in skill. Before, it said "turn it back" on all 102 sentences; once given the reference material it answered that way on only 12. Negatives climbed from 0/79 to 68/79, but positives collapsed from 23/23 to 1/23.
+The 0.225 to 0.676 on the words the gate covers cannot be read as an improvement in skill. Before, it said "turn it back" on all 102 sentences; once given the reference material it answered that way on only 12. Sentences to keep climbed from 0/79 to 68/79, but sentences to revert collapsed from 23/23 to 1/23.
 
-That set has more negatives, 79 against 23, so a constant that says "mostly leave it" automatically scores higher. It did not learn the distinction; it only changed which way it leans.
+That set has more sentences to keep, 79 against 23, so a constant that says "mostly leave it" automatically scores higher. It did not learn the distinction; it only changed which way it leans.
 
 That does not mean the model does not read the sentences. For the same sentences containing the same word, the predictions scattered sentence by sentence once the reference material was given. The standard deviation for `로더` grew from 0.096 to 0.217, and `뮤테이션` from 0.042 to 0.236. It reads, but it cannot distinguish.
 
 And this result also shakes the previous section's reading. If a single piece of state text flips the output wholesale, then the "turn everything back" of the first run may have come from the question's wording being inadequate rather than a limit of the model. This post has not ruled that possibility out.
 
-One thing improved greatly. The sum of the probabilities for "turn it back" and "leave it" closed from 1.508 to 0.963 on the held-out set, and the sentences deviating far from 1 fell from 59 to 18. Yet the accuracy did not move. Two questions' probabilities agreeing with each other and those probabilities being right are different things.
+One thing improved greatly. The sum of the probabilities for "turn it back" and "leave it" closed from 1.508 to 0.963 on the words the gate has never seen, and the sentences deviating far from 1 fell from 59 to 18. Yet the accuracy did not move. Two questions' probabilities agreeing with each other and those probabilities being right are different things.
 
 ## Where decision models belong
 
@@ -275,7 +275,7 @@ Reading this far, it is easy to lean toward the conclusion that this whole model
 
 Only the rerank row is a search ranking quality metric, so it sits on a different axis from the accuracies in the other rows.
 
-Inside the distribution, a regular expression or a fitted classifier wins or ties. It is the same place where the regular expressions beat the model 1.000 to 0.225 on my gate set. If you can collect labels, training a small model is cheaper, faster, and more accurate. That is something we have been doing for a long time.
+Inside the distribution, a regular expression or a fitted classifier wins or ties. It is the same place where the regular expressions beat the model 1.000 to 0.225 on the words my gate covers. If you can collect labels, training a small model is cheaper, faster, and more accurate. That is something we have been doing for a long time.
 
 The gap opens when the distribution is new and there are no labels. On :term[out-of-distribution]{key="out-of-distribution"} spam it is 98.6% against 73.0%. The fitted classifier collapses in front of a shape it has never seen, while this side holds. The place for decision models is judgments you cannot collect data for, label, and train on. It is where every situation is new, so labels cannot be gathered, yet the judgment has to be made within seconds.
 
