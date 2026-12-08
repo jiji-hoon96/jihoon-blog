@@ -133,7 +133,7 @@ Medi a diferença com 27 ferramentas MCP de uma sessão — 10 do Serena, oito d
 
 ![A mesma pergunta feita sem servidores MCP e com 27 conectados: os tokens de entrada vão de 41 para 10.335 e o custo por chamada sobe cerca de 11,7 vezes](6.png)
 
-Com mesma pergunta, modelo e sentido da resposta, a entrada foi de 41 → 10,335 (+10,294) tokens no Opus 4.7. O custo subiu de $0.0048 → $0.0563, cerca de 12 vezes; com a entrada 250 vezes maior, o custo de prefill cresceu junto e o tempo de resposta subiu +783ms.
+Com a mesma pergunta, o mesmo modelo e o mesmo sentido da resposta, a entrada foi de 41 → 10,335 (+10,294) tokens no Opus 4.7. O custo subiu de $0.0048 → $0.0563, cerca de 12 vezes; com a entrada 250 vezes maior, o custo de prefill cresceu junto e o tempo de resposta subiu +783ms.
 
 Mais do que o valor em si, o que chamou atenção foi o custo pago em todas as chamadas mesmo sem usar MCP naquele turno. É esse custo que o Tool Search do parágrafo anterior evita. (Desde a medição, removo continuamente servidores que não uso.)
 

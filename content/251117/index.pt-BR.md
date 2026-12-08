@@ -27,7 +27,7 @@ O widget abaixo é esse experimento. Se você escolher à esquerda o lugar de on
 
 Dos sete, só quatro chegam ao `ErrorBoundary`. Os outros três são lançados dentro do `ErrorBoundary` e mesmo assim atravessam esse mesmo `ErrorBoundary` e saem para o escopo global.
 
-Neste post eu verifico por que essa divisão aparece, tipo de erro por tipo de erro: os que terminam em tempo de compilação, os que saem do render e do ciclo de vida, os que vêm dos dados do servidor, os que saem da navegação, os que as bibliotecas externas lançam e os que saem de eventos e código assíncrono. A ideia é descobrir para onde cada um propaga. Em quantas camadas dividir o lado que recebe, e como desfazer a falha, não são tratados aqui. Desenhar camadas sem conhecer as rotas de propagação deixa essas camadas vazias, e por isso a ordem é esta.
+Neste post eu verifico por que essa divisão aparece, tipo de erro por tipo de erro: os que terminam em tempo de compilação, os que saem do render e do ciclo de vida, os que vêm dos dados do servidor, os que saem da navegação, os que as bibliotecas externas lançam e os que saem de eventos e código assíncrono. Em quantas camadas dividir o lado que recebe, e como desfazer a falha, não são tratados aqui. Desenhar camadas sem conhecer as rotas de propagação deixa essas camadas vazias, e por isso a ordem é esta.
 
 Verifiquei de duas formas. O comportamento das bibliotecas eu li abrindo as fontes instaladas em vez de confiar na memória, e tudo que dava para confirmar lançando eu rodei de verdade no widget acima.
 

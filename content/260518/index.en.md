@@ -8,7 +8,7 @@ description: "A framework for frontend state management across seven categories 
 keywords: "frontend state management, React state management, TanStack Query, Server State vs Client State, State Colocation, Single Source of Truth"
 locale: en
 translationOf: '260518'
-sourceHash: 2288e08a1373cc65c0b37485e40b543f0ea469c7aa4f8cf9dad20a1c13dd96d3
+sourceHash: 527724cd303769bc264fa492755911553afaf7cc6a20aed64519d2f17cd2946a
 ---
 
 In this post, I want to talk about **State Management**. This is not a library comparison. Rather than deciding which tool is better, the goal is to develop a feel for how to think about state and where to draw its boundaries.

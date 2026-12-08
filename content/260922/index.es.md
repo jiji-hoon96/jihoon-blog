@@ -177,10 +177,10 @@ Ejecuté en local el Kev-9B que mencioné antes. Es una implementación de repro
 
 Las cifras de abajo no son las de Jev. Los datos de entrenamiento de Kev son tareas de decisión en inglés, y en la medición de su propio autor Kev-9B queda por detrás de Jev incluso en tareas en inglés: su proporción de automatización con un presupuesto de error del 5% va de 0.45 a 0.57, mientras que la de Jev es 0.70, y en MMLU-Pro es 0.52 frente a 0.84. Además, la propia documentación de TypeSafe declara sobre Jev que [el inglés es su lengua principal de entrenamiento y el CJK no está al mismo nivel](https://docs.typesafe.ai/models).
 
-El conjunto de evaluación lo saqué de 18 artículos en coreano de este repositorio. El criterio de verdad de las etiquetas es con qué grafía escribe este repositorio esa palabra de forma consistente. Es decir, la referencia es la costumbre de este blog en lugar del consenso de la comunidad de documentación técnica coreana. En las palabras donde ambas cosas divergen, el modelo puede acertar según el criterio de la comunidad y fallar según este.
+El conjunto de evaluación lo saqué de 18 artículos en coreano de mi blog. El criterio de verdad de las etiquetas es con qué grafía escribe este blog esa palabra de forma consistente. Es decir, la referencia es la costumbre de este blog en lugar del consenso de la comunidad de documentación técnica coreana. En las palabras donde ambas cosas divergen, el modelo puede acertar según el criterio de la comunidad y fallar según este.
 
-- **Palabras que la compuerta conoce, 102 frases**: Son palabras que la compuerta ya conoce, así que la compuerta de expresiones regulares actual acierta el 100% por definición. Hay 23 frases en las que pasé a su transcripción en hangul palabras que el texto escribe en inglés, como `calendar`, `picker` o `adapter`, es decir, **frases a revertir**; y 79 frases en las que aparecen de verdad palabras que `write-post.md` declara como excepción, como `리렌더링` o `콜 스택`, es decir, **frases a conservar**.
-- **Palabras que la compuerta nunca ha visto, 60 frases**: Son palabras que la compuerta no ha visto nunca, el lado que en machine learning se llama :term[held-out]{key="held-out-set"}, y aquí la expresión regular no atrapa ni una sola frase a revertir. Hay 30 frases a revertir en las que `loader`, `mutation` y `prefill`, que el texto escribe solo en inglés, pasan a su transcripción, y 30 frases a conservar en las que aparecen de verdad `리듀서`, `스냅샷` y `런타임`, que el texto escribe solo en hangul.
+- **Palabras que la compuerta conoce, 102 frases**: Como la compuerta ya las conoce, la compuerta de expresiones regulares actual acierta el 100% por definición. Hay 23 frases en las que pasé a su transcripción en hangul palabras que el texto escribe en inglés, como `calendar`, `picker` o `adapter`, es decir, **frases a revertir**; y 79 frases en las que aparecen de verdad palabras que `write-post.md` declara como excepción, como `리렌더링` o `콜 스택`, es decir, **frases a conservar**.
+- **Palabras que la compuerta nunca ha visto, 60 frases**: Es el lado que en machine learning se llama :term[held-out]{key="held-out-set"}, y aquí la expresión regular no atrapa ni una sola frase a revertir. Hay 30 frases a revertir en las que `loader`, `mutation` y `prefill`, que el texto escribe solo en inglés, pasan a su transcripción, y 30 frases a conservar en las que aparecen de verdad `리듀서`, `스냅샷` y `런타임`, que el texto escribe solo en hangul.
 
 ![Diagrama de cómo las 102 frases con palabras que la compuerta conoce y las 60 frases con palabras que nunca ha visto se dividen en frases a revertir y frases a conservar, y de cómo la expresión regular atrapa todo en el primer lado y nada en el segundo](6.png?w=720)
 
@@ -211,7 +211,7 @@ Por eso el 0.500 de las palabras que la compuerta nunca ha visto es una cifra qu
 
 Y con eso la confianza media era 0.876. En las palabras que la compuerta conoce, el 49% superó una confianza de 0.9, y el acierto real de ese tramo es 0.240.
 
-Tampoco se cumplió la identidad estructural. Al sumar las probabilidades de «¿hay que devolverla?» y «¿hay que dejarla como está?», en las palabras que la compuerta conoce salió una media de 1.655, y las 102 frases se desviaron de 1 en más de 0.1.
+Tampoco se cumplió que las dos probabilidades sumaran 1. Al sumar las probabilidades de «¿hay que devolverla?» y «¿hay que dejarla como está?», en las palabras que la compuerta conoce salió una media de 1.655, y las 102 frases se desviaron de 1 en más de 0.1.
 
 Es así por diseño. Las dos preguntas son evaluaciones separadas que no se leen entre sí, y la propia TypeSafe incluye en su [página sobre jaggedness](https://docs.typesafe.ai/model-jaggedness/jev-1.13) un ejemplo en el que `refund` 0.72 y `not_refund` 0.47 suman 1.19.
 
@@ -235,7 +235,7 @@ Entonces, ¿cambia algo si le doy directamente el conocimiento que hace falta pa
 
 Cogí los párrafos de reglas que ya están escritos en `write-post.md`, los metí también en el `state` y volví a ejecutarlo. La entrada pasó de 100 tokens por frase a 450.
 
-El lado de las palabras de la compuerta es una :term[filtración de datos]{key="data-leakage"}, porque ese material de referencia enumera por su nombre tanto las palabras de la compuerta como las excepciones. Por eso ese lado es el grupo de control que sirve para ver «si al menos lee el material de referencia», y la prueba son las palabras que no están en la compuerta.
+El lado de las palabras que la compuerta conoce es una :term[filtración de datos]{key="data-leakage"}, porque ese material de referencia enumera por su nombre tanto las palabras de la compuerta como las excepciones. Por eso ese lado es el grupo de control que sirve para ver «si al menos lee el material de referencia», y la prueba son las palabras que la compuerta nunca ha visto.
 
 | | Palabras conocidas (filtración) | Palabras conocidas + reglas | Palabras no vistas | Palabras no vistas + reglas |
 |---|---|---|---|---|

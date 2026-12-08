@@ -8,7 +8,7 @@ description: "Gerenciamento de estado no frontend em sete categorias (local, glo
 keywords: "gerenciamento de estado no frontend, gerenciamento de estado React, TanStack Query, Server State Client State, State Colocation, Single Source of Truth"
 locale: pt-BR
 translationOf: '260518'
-sourceHash: 2288e08a1373cc65c0b37485e40b543f0ea469c7aa4f8cf9dad20a1c13dd96d3
+sourceHash: 527724cd303769bc264fa492755911553afaf7cc6a20aed64519d2f17cd2946a
 ---
 
 Neste post, quero falar sobre **gerenciamento de estado (State Management)**. Não se trata de uma comparação entre bibliotecas. Mais importante do que decidir qual ferramenta é melhor é desenvolver uma percepção sobre como enxergar o estado e onde traçar seus limites.

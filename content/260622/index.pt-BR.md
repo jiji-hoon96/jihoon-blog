@@ -8,7 +8,7 @@ description: "Do prompt ao context engineering, o que vem depois? O blog de enge
 keywords: 'context engineering, design de harness, eval de agentes de IA, agent evaluation, containment, isolamento de agentes, tendências de IA 2026, prompt engineering, agentes LLM, depois da economia de tokens'
 locale: pt-BR
 translationOf: '260622'
-sourceHash: 996d0ee8288c730654670fc3f494bae35690f90018b588ce4606db54f17e61c6
+sourceHash: 62bee0c82403f9bc0248033fd7f0a3afc598a22943d6303e71976ad721e679c7
 ---
 
 Neste artigo, quero falar sobre prompt engineering, context engineering e o que pode vir depois.

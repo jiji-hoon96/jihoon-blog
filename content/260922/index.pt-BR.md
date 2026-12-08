@@ -177,10 +177,10 @@ Rodei localmente o Kev-9B mencionado antes. É uma implementação de reproduç�
 
 Os números abaixo não são os do Jev. Os dados de treino do Kev são tarefas de decisão em inglês, e na medição do próprio autor o Kev-9B fica atrás do Jev até em tarefas em inglês. A taxa de automação com orçamento de erro de 5% vai de 0.45 a 0.57, contra 0.70 do Jev, e no MMLU-Pro é 0.52 contra 0.84. Além disso, a documentação da TypeSafe também declara, sobre o Jev, que [o inglês é a língua principal de treino e o CJK não está no mesmo nível](https://docs.typesafe.ai/models).
 
-O conjunto de avaliação saiu de 18 posts em coreano deste repositório. O critério de verdade dos rótulos é qual grafia este repositório usa de forma consistente para aquela palavra. Isso significa que o critério é o costume deste blog, em vez do consenso da comunidade de documentação técnica em coreano. Nas palavras em que os dois divergem, o modelo pode estar certo pelo critério da comunidade e errado por este.
+O conjunto de avaliação saiu de 18 posts em coreano do meu blog. O critério de verdade dos rótulos é qual grafia este blog usa de forma consistente para aquela palavra. Isso significa que o critério é o costume deste blog, em vez do consenso da comunidade de documentação técnica em coreano. Nas palavras em que os dois divergem, o modelo pode estar certo pelo critério da comunidade e errado por este.
 
-- **Palavras que o gate conhece, 102 frases**: São palavras que o gate já conhece, então o gate de regex atual acerta 100% por definição. Há 23 frases em que passei para a transliteração coreana palavras escritas em inglês no texto original, como `calendar`, `picker` e `adapter`, ou seja, **frases a reverter**, e 79 frases em que de fato aparecem palavras marcadas como exceção pelo `write-post.md`, como `리렌더링` ou `콜 스택`, ou seja, **frases a manter**.
-- **Palavras que o gate nunca viu, 60 frases**: São palavras que o gate nunca viu, o lado que em machine learning se chama :term[held-out]{key="held-out-set"}, e aqui a regex não pega uma única frase a reverter. Há 30 frases a reverter, em que `loader`, `mutation` e `prefill`, que o texto só escreve em inglês, foram passados para transliteração, e 30 frases a manter em que de fato aparecem `리듀서`, `스냅샷` e `런타임`, que o texto só escreve em coreano.
+- **Palavras que o gate conhece, 102 frases**: Como o gate já as conhece, o gate de regex atual acerta 100% por definição. Há 23 frases em que passei para a transliteração coreana palavras escritas em inglês no texto original, como `calendar`, `picker` e `adapter`, ou seja, **frases a reverter**, e 79 frases em que de fato aparecem palavras marcadas como exceção pelo `write-post.md`, como `리렌더링` ou `콜 스택`, ou seja, **frases a manter**.
+- **Palavras que o gate nunca viu, 60 frases**: É o lado que em machine learning se chama :term[held-out]{key="held-out-set"}, e aqui a regex não pega uma única frase a reverter. Há 30 frases a reverter, em que `loader`, `mutation` e `prefill`, que o texto só escreve em inglês, foram passados para transliteração, e 30 frases a manter em que de fato aparecem `리듀서`, `스냅샷` e `런타임`, que o texto só escreve em coreano.
 
 ![Diagrama de como as 102 frases com palavras que o gate conhece e as 60 frases com palavras que ele nunca viu se dividem em frases a reverter e frases a manter, e de como a regex pega tudo no primeiro lado e nada no segundo](6.png?w=720)
 
@@ -205,13 +205,13 @@ O baseline da classe majoritária é a nota de quem não lê a frase e chuta sem
 
 A última linha é a resposta deste experimento. **Nas palavras que o gate nunca viu, por mais alto que eu colocasse o limiar, não houve uma única decisão que desse para tratar automaticamente dentro de 5% de erro.**
 
-Olhando a distribuição das predições, aparece o que aconteceu. O modelo respondeu “deve ser revertida” a todas as 162 frases. A todos os 37 tipos de palavra. Todas as frases que deveriam ser revertidas foram classificadas corretamente e todas as que deveriam ser mantidas foram classificadas incorretamente.
+Olhando a distribuição das predições, aparece o que aconteceu. O modelo respondeu “deve ser revertida” a todas as 162 frases. A todos os 37 tipos de palavra. Acertou todas as frases a reverter e errou todas as frases a manter.
 
-Por isso, o 0.500 das palavras que não estão no gate vem do equilíbrio do conjunto, não revela a capacidade do modelo.
+Por isso, o 0.500 das palavras que o gate nunca viu vem do equilíbrio do conjunto, não revela a capacidade do modelo.
 
 E, ainda assim, a certeza média foi 0.876. Nas palavras que o gate conhece, 49% passaram de 0.9 de certeza, e o acerto real dessa faixa é 0.240.
 
-A identidade estrutural também não se sustentou. Somando as probabilidades de “deve ser revertida” e “deve ficar como está”, a média nas palavras que o gate conhece deu 1.655, e todas as 102 frases se afastaram de 1 por mais de 0.1.
+A soma das duas probabilidades também não deu 1. Somando as probabilidades de “deve ser revertida” e “deve ficar como está”, a média nas palavras que o gate conhece deu 1.655, e todas as 102 frases se afastaram de 1 por mais de 0.1.
 
 É assim por design. As duas perguntas são avaliações separadas que não leem uma à outra, e a própria TypeSafe publicou na [página sobre jaggedness](https://docs.typesafe.ai/model-jaggedness/jev-1.13) um exemplo em que `refund` 0.72 e `not_refund` 0.47 somam 1.19.
 
@@ -235,7 +235,7 @@ E se eu der diretamente o conhecimento necessário para distinguir? O método de
 
 Peguei o parágrafo de regras que já está escrito no `write-post.md`, coloquei junto no `state` e rodei de novo. A entrada subiu de 100 tokens por frase para 450.
 
-O lado das palavras que estão no gate é :term[vazamento de dados]{key="data-leakage"}. Isso porque o material de referência lista pelo nome as palavras do gate e as palavras de exceção. Por isso, esse lado é um grupo de controle para ver “ele ao menos lê o material de referência?”, e o conjunto de palavras que não estão no gate é o que está sendo testado.
+O lado das palavras que o gate conhece é :term[vazamento de dados]{key="data-leakage"}. Isso porque o material de referência lista pelo nome as palavras do gate e as palavras de exceção. Por isso, esse lado é um grupo de controle para ver “ele ao menos lê o material de referência?”, e o que está sendo testado são as palavras que o gate nunca viu.
 
 | | Palavras conhecidas (vazamento) | Palavras conhecidas +regras | Palavras não vistas | Palavras não vistas +regras |
 |---|---|---|---|---|

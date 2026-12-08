@@ -9,7 +9,7 @@ description: "Cómo cargan los agentes CLAUDE.md, AGENTS.md, SKILL.md y Cursor r
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, Cursor rules, copilot-instructions.md, archivos de contexto, agente de codificación con IA, Claude Code, estudio ETH Zurich AGENTS.md"
 locale: es
 translationOf: '260529'
-sourceHash: 3ada242e56ae4d37ea07109810ad0a7c52824c4836f02dd3e644880ae4c4c389
+sourceHash: db3f494f151e36bbfe81a4afdb96e2da30edf33d44e11eba8740fdaf786547c3
 ---
 
 En esta publicación quiero hablar sobre los archivos de contexto que leen los agentes de codificación con IA.

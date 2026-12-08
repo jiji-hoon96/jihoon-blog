@@ -8,7 +8,7 @@ description: '本文把前端状态分为局部、全局、服务端、表单、
 keywords: "前端状态管理, React 状态管理, TanStack Query, Server State Client State, State Colocation, Single Source of Truth"
 locale: zh-CN
 translationOf: '260518'
-sourceHash: 2288e08a1373cc65c0b37485e40b543f0ea469c7aa4f8cf9dad20a1c13dd96d3
+sourceHash: 527724cd303769bc264fa492755911553afaf7cc6a20aed64519d2f17cd2946a
 ---
 
 这篇文章想聊一聊**状态管理（State Management）**。它不是一篇库的横向对比。相比判断哪个工具更好，本文更想梳理一种感觉：应该如何看待状态，又该在哪里划定边界。

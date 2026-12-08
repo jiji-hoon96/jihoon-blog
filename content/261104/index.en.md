@@ -23,7 +23,7 @@ What follows is the article itself in Addy's original English, and the "I" in it
 
 ## Why critical thinking got harder
 
-Back in the day, critical thinking was taught as approaching new info with humble curiosity and a healthy dose of skepticism - take in different views, form your own opinion. That is still true.
+Back in the day, critical thinking was taught as approaching new info with humble curiosity and a healthy dose of skepticism - take in different views, form your own opinion.
 
 Still true, but increasingly, nothing in my day-to-day forces critical thinking on me now that so much of my work runs through agents.
 

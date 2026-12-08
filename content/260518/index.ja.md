@@ -5,7 +5,7 @@ seoTitle: 'フロントエンド状態管理の設計眼: 7つの状態分類と
 date: "2026-05-18"
 locale: ja
 translationOf: '260518'
-sourceHash: 2288e08a1373cc65c0b37485e40b543f0ea469c7aa4f8cf9dad20a1c13dd96d3
+sourceHash: 527724cd303769bc264fa492755911553afaf7cc6a20aed64519d2f17cd2946a
 categories: フロントエンド 状態管理 React アーキテクチャ
 description: 'フロントエンドの状態管理をローカル・グローバル・サーバー・フォーム・URL・外部・ガードの7分類に分け、状態がなぜ難しいのかと、分類ごとに合うツールと境界を整理する。最後に、新しい状態を作る前に自分に投げかける4つの問いにまとめる。'
 keywords: "フロントエンド 状態管理, React 状態管理, TanStack Query, Server State Client State, State Colocation, Single Source of Truth"

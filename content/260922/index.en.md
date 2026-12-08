@@ -177,10 +177,10 @@ I ran Kev-9B locally, the reimplementation mentioned above. It puts a rank-16 :t
 
 The numbers below are not Jev's numbers. Kev's training data is English decision tasks, and in the same author's measurements Kev-9B trails Jev even on English tasks. Its automation share at a 5% error budget is 0.45 to 0.57 against Jev's 0.70, and on MMLU-Pro it is 0.52 against 0.84. The TypeSafe documentation also states, about Jev, that [English is the primary training language and CJK is not equivalent](https://docs.typesafe.ai/models).
 
-The evaluation sets were drawn from 18 Korean posts in this repository. The ground truth for a label is which spelling this repository consistently uses for that word. This means the blog's convention is the standard here instead of a consensus of the Korean technical writing community. On words where the two diverge, the model can be right by the community standard and wrong by this one.
+The evaluation sets were drawn from 18 of my Korean blog posts. The ground truth for a label is which spelling this blog consistently uses for that word. This means the blog's convention is the standard here instead of a consensus of the Korean technical writing community. On words where the two diverge, the model can be right by the community standard and wrong by this one.
 
-- **Words the gate covers, 102 sentences**: These are words the gate already knows, so the current regular expression gate is right 100% of the time by definition. There are 23 sentences in which I turned words the body writes in English, such as `calendar`, `picker`, and `adapter`, into Korean transliterations, that is, **sentences to revert**; and 79 sentences that actually use the exceptions `write-post.md` spells out, such as `리렌더링` and `콜 스택`, that is, **sentences to keep**.
-- **Words the gate has never seen, 60 sentences**: These are words the gate has never seen, the side machine learning calls :term[held-out]{key="held-out-set"}, and the regular expressions catch none of the sentences to revert here. There are 30 sentences to revert that turn `loader`, `mutation`, and `prefill`, which the body writes only in English, into transliterations, and 30 sentences to keep that actually use `리듀서`, `스냅샷`, and `런타임`, which the body writes only in Korean.
+- **Words the gate covers, 102 sentences**: The gate already knows these words, so the current regular expression gate is right 100% of the time by definition. There are 23 sentences in which I turned words the body writes in English, such as `calendar`, `picker`, and `adapter`, into Korean transliterations, that is, **sentences to revert**; and 79 sentences that actually use the exceptions `write-post.md` spells out, such as `리렌더링` and `콜 스택`, that is, **sentences to keep**.
+- **Words the gate has never seen, 60 sentences**: This is the side machine learning calls :term[held-out]{key="held-out-set"}, and the regular expressions catch none of the sentences to revert here. There are 30 sentences to revert that turn `loader`, `mutation`, and `prefill`, which the body writes only in English, into transliterations, and 30 sentences to keep that actually use `리듀서`, `스냅샷`, and `런타임`, which the body writes only in Korean.
 
 ![Diagram showing how the 102 sentences with words the gate covers and the 60 sentences with words it has never seen split into sentences to revert and sentences to keep, and how the regular expressions catch everything on the first side and nothing on the second](6.png?w=720)
 
@@ -211,7 +211,7 @@ So the 0.500 on the words the gate has never seen is a number that comes from th
 
 And while doing that, its mean peak probability was 0.876. On the words the gate covers, 49% came in above a peak probability of 0.9, and the actual hit rate in that band is 0.240.
 
-The structural identity did not hold either. Adding the probabilities for "should it be turned back" and "should it be left as is" gave a mean of 1.655 on the words the gate covers, and all 102 sentences deviated from 1 by more than 0.1.
+The two probabilities did not sum to 1 either. Adding the probabilities for "should it be turned back" and "should it be left as is" gave a mean of 1.655 on the words the gate covers, and all 102 sentences deviated from 1 by more than 0.1.
 
 That is by design. The two questions are separate evaluations that cannot read each other, and TypeSafe itself put an example on its [jaggedness page](https://docs.typesafe.ai/model-jaggedness/jev-1.13) where `refund` at 0.72 and `not_refund` at 0.47 add up to 1.19.
 

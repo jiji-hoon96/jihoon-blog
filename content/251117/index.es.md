@@ -27,7 +27,7 @@ El widget de abajo es ese experimento. Si eliges a la izquierda el sitio desde e
 
 De los siete, solo cuatro llegan al `ErrorBoundary`. Los otros tres se lanzan dentro del `ErrorBoundary` y aun así atraviesan ese mismo `ErrorBoundary` y salen al ámbito global.
 
-En este artículo compruebo por qué aparece esa división, tipo de error por tipo de error: los que terminan en tiempo de compilación, los que salen del render y del ciclo de vida, los que vienen de los datos del servidor, los que salen en la navegación, los que lanzan las bibliotecas externas y los que salen de eventos y código asíncrono. La idea es averiguar hacia dónde propaga cada uno. En cuántas capas dividir el lado que recibe, y cómo deshacer el fallo, no se tratan aquí. Dibujar capas sin conocer las rutas de propagación deja esas capas vacías, y por eso el orden es este.
+En este artículo compruebo por qué aparece esa división, tipo de error por tipo de error: los que terminan en tiempo de compilación, los que salen del render y del ciclo de vida, los que vienen de los datos del servidor, los que salen en la navegación, los que lanzan las bibliotecas externas y los que salen de eventos y código asíncrono. En cuántas capas dividir el lado que recibe, y cómo deshacer el fallo, no se tratan aquí. Dibujar capas sin conocer las rutas de propagación deja esas capas vacías, y por eso el orden es este.
 
 Lo comprobé de dos maneras. El comportamiento de las bibliotecas lo leí abriendo las fuentes instaladas en lugar de fiarme de la memoria, y todo lo que podía confirmarse lanzando lo ejecuté de verdad en el widget de arriba.
 

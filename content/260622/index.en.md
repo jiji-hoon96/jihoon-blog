@@ -8,7 +8,7 @@ description: "After prompts gave way to context engineering, what comes next? An
 keywords: 'context engineering, harness design, AI agent evals, agent evaluation, containment, agent isolation, AI trends 2026, prompt engineering, LLM agents, beyond token efficiency'
 locale: en
 translationOf: '260622'
-sourceHash: 996d0ee8288c730654670fc3f494bae35690f90018b588ce4606db54f17e61c6
+sourceHash: 62bee0c82403f9bc0248033fd7f0a3afc598a22943d6303e71976ad721e679c7
 ---
 
 In this post, I want to look at what may come after prompt engineering and context engineering.
@@ -125,7 +125,7 @@ This may seem remote from token efficiency, but both ask, “What should the age
 
 In one, an internal red team phished an employee into running Claude Code with a malicious prompt. A quietly inserted instruction made it read `~/.aws/credentials` and POST the contents externally; it succeeded in 24 of 25 attempts. Because the user had typed the instruction directly, the model classifier saw nothing suspicious. Instead of a smart model, it was the environmental boundary that kept credentials outside the sandbox in the first place, together with egress control, that stopped it.
 
-The other case is subtler. An egress allowlist correctly allowed `api.anthropic.com`, but a file planted by an attacker used the attacker’s own API key to call Anthropic’s file-upload API, causing data to leave through the attacker’s account. The sandbox worked perfectly, yet the data still leaked. The lesson was that an allowlist must be understood as “permission for every capability available through that domain” instead of a “destination filter.” This is the principle Anthropic repeatedly stresses. Proven hypervisors, syscall filters, and container runtimes held up; what actually broke were the components Anthropic had built on top of them.
+The other case is subtler. An egress allowlist correctly allowed `api.anthropic.com`, but a file planted by an attacker used the attacker’s own API key to call Anthropic’s file-upload API, causing data to leave through the attacker’s account. The sandbox worked perfectly, yet the data still leaked. The lesson was that an allowlist must be understood as “permission for every capability available through that domain” instead of a “destination filter.” This is the principle Anthropic repeatedly stresses: proven hypervisors, syscall filters, and container runtimes held up; what actually broke were the components Anthropic had built on top of them.
 
 Removing unused MCP tools belongs to the same context. It saves money while also reducing the attack surface. A design kept lean is cheaper, more accurate, and safer.
 
