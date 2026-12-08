@@ -8,7 +8,7 @@ description: 'Tradução de "The Big List of Slop", de Ohad Ravid: 10 padrões d
 keywords: 'AI slop, código gerado por IA, code review com LLM, antipadrões em code review, Parse don''t validate, change-detector test, Ohad Ravid, The Big List of Slop'
 locale: pt-BR
 translationOf: '261202'
-sourceHash: c29bd69e281a0ddff4e722404742094cbad08e6b0f6c3c25b67b4128ffaa8fba
+sourceHash: 48ec49ed851b4ce4948e718dc7c775a4d98bfef8ed18caefb7f661047bd26acc
 ---
 
 Neste post, quero traduzir o artigo de Ohad Ravid [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/).
@@ -87,7 +87,7 @@ O slop típico é adicionar aqui uma verificação de que a lista está mesmo or
  bisect(data, 3)
 ```
 
-- **🤖🤖⚪**: Slop clássico. Não agrega valor, mas também não está errado, e até pegaria uma versão desgarrada de `make_sorted_list`. Provavelmente é por isso que parte do código TDD tem essa cara.
+- **🤖🤖⚪**: Slop clássico, que não agrega valor mas também não está errado, e até pegaria uma versão desgarrada de `make_sorted_list`. Provavelmente é por isso que parte do código TDD tem essa cara.
 - **😐**: Há mais linhas para ler e mais testes para rodar, e ainda assim alguns edge cases podem escapar (só parece que não podem).
 
 **Remédio**: Dependendo de quão expressiva é a sua linguagem, apague a verificação ou use um tipo que garanta que a lista está ordenada.
@@ -173,7 +173,7 @@ def test_validate_stuff():
 
 **Remédio**: Todo teste precisa gerar valor para o acionista. O acionista é você. Apague os testes que não geram valor.
 
-### ☣️ Insanity-Driven Tests (🤖🤖🤖)
+## ☣️ Insanity-Driven Tests (🤖🤖🤖)
 
 Se você aumentar o volume da paranoia até o 11, dá para testar também cada uma das linhas de uma função.
 
@@ -222,7 +222,7 @@ def process_bar(bar: Bar) -> (int, dict):
     return 1, {"task_took_ms": now() - t0, "missed": ...}
 ```
 
-- **💥**: É dos ruins, e saiu de moda por um bom motivo. Evite a todo custo. Se subir isso para produção, você vai se arrepender.
+- **💥**: É dos ruins, e saiu de moda por um bom motivo. Se subir isso para produção, você vai se arrepender, então evite a todo custo.
 
 **Remédio**: Faça ou não faça (Do or do not). Se algo é importante, precisa ter tipo, documentação, atenção e esforço. Se não é, precisa ser removido.
 

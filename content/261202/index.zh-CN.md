@@ -8,7 +8,7 @@ description: 'Ohad Ravid 的文章「The Big List of Slop」中文译文。整�
 keywords: 'AI slop, LLM 代码审查, AI 生成代码, 代码审查 反模式, Parse don''t validate, change-detector test, Ohad Ravid, The Big List of Slop'
 locale: zh-CN
 translationOf: '261202'
-sourceHash: c29bd69e281a0ddff4e722404742094cbad08e6b0f6c3c25b67b4128ffaa8fba
+sourceHash: 48ec49ed851b4ce4948e718dc7c775a4d98bfef8ed18caefb7f661047bd26acc
 ---
 
 这篇文章想翻译 Ohad Ravid 的文章 [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/)。
@@ -87,7 +87,7 @@ bisect(data, 3)
  bisect(data, 3)
 ```
 
-- **🤖🤖⚪**: 典型的 slop。没有价值，但也没错，甚至能抓住跑偏版本的 `make_sorted_list`。有些 TDD 代码长成这样，大概也是这个原因。
+- **🤖🤖⚪**: 没有价值但也没错的典型 slop，甚至能抓住跑偏版本的 `make_sorted_list`。有些 TDD 代码长成这样，大概也是这个原因。
 - **😐**: 要读的行变多了，要跑的测试也变多了，可某些 edge case 依然可能漏过去(只是看起来漏不过去而已)。
 
 **对策**: 根据你所用语言的表达能力，要么删掉检查，要么使用能保证列表有序的类型。
@@ -173,7 +173,7 @@ def test_validate_stuff():
 
 **对策**: 每个测试都必须创造股东价值。股东就是你。删掉不创造价值的测试。
 
-### ☣️ Insanity-Driven Tests (🤖🤖🤖)
+## ☣️ Insanity-Driven Tests (🤖🤖🤖)
 
 把偏执的音量调到 11，连函数里的每一行都可以测试。
 
@@ -222,7 +222,7 @@ def process_bar(bar: Bar) -> (int, dict):
     return 1, {"task_took_ms": now() - t0, "missed": ...}
 ```
 
-- **💥**: 非常糟糕的家伙，它过时是有充分理由的。不惜一切代价避开它。把它推上生产环境，你会后悔的。
+- **💥**: 非常糟糕的家伙，它过时是有充分理由的。把它推上生产环境你会后悔的，所以不惜一切代价避开它。
 
 **对策**: 要么做，要么不做(Do or do not)。如果某样东西很重要，就应该给它加上类型、写好文档，投入关注和精力。如果不重要，就应该删掉。
 

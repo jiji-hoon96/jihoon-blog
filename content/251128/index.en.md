@@ -9,7 +9,7 @@ description: "Three cases where retry in a react-error-boundary fallback brings 
 keywords: "ErrorBoundary retry not working, QueryErrorResetBoundary, retryOnMount, resetErrorBoundary, onReset, React.lazy chunk load error, useSuspenseQuery error, react-error-boundary"
 locale: en
 translationOf: '251128'
-sourceHash: fcf6001b4010f388052cef96f91df83091e0a33fd111de033ea9cf622021a566
+sourceHash: 8c4aa9c061177ff42d8478526cb765bbc1196f725521b5b4297507cfa23ab8d9
 ---
 
 In this post, I want to talk about **why the retry button on an `ErrorBoundary` does nothing**.
@@ -25,7 +25,7 @@ There are three causes, and each one is undone in a different place. They have o
 
 ### The query error reset clears
 
-All `resetErrorBoundary()` does is put the `ErrorBoundary`'s internal state (`didCatch`) back. When the children remount, the query hook reads the cache again. But that query is **stuck in the cache in an error state.** So the hook throws the same error right away during render and the `ErrorBoundary` draws the fallback again.
+All `resetErrorBoundary()` does is put the `ErrorBoundary`'s internal state (`didCatch`) back. When the children remount, the query hook reads the cache again. But that query is stuck in the cache in an error state. So the hook throws the same error right away during render and the `ErrorBoundary` draws the fallback again.
 
 Why it uses the old error instead of refetching is in the source too. `errorBoundaryUtils.js` turns off the refetch on remount like this.
 
@@ -35,7 +35,7 @@ if (options.suspense || throwOnError) {
 }
 ```
 
-Read the outer guard first. **This condition only applies to queries that throw.** When a query with `suspense` on, or with `throwOnError` on, mounts while `isReset()` is false, `retryOnMount` becomes `false` and the refetch is turned off. A `useQuery` that does not throw is unaffected and simply refetches when it remounts.
+Read the outer guard first. This condition only applies to queries that throw. When a query with `suspense` on, or with `throwOnError` on, mounts while `isReset()` is false, `retryOnMount` becomes `false` and the refetch is turned off. A `useQuery` that does not throw is unaffected and simply refetches when it remounts.
 
 That said, turning off `retryOnMount` only has an effect on a query that has never had data in the cache, that is, a query that failed on its first load. A query that had data gets `isInvalidated` set to true when it fails, is treated as stale, and refetches on remount through `refetchOnMount`. The query errors this post talks about are first-load failures.
 
@@ -43,7 +43,7 @@ That does not mean the refetch stays off forever. While the fallback is showing,
 
 ![On top, the flow when onReset is not wired: retry click, ErrorBoundary released, remount, throws the cached error again, and from the last box a red arrow loops back to the first labelled as the same fallback. Below, the flow when onReset is wired: retry click, onReset and the reset() call, ErrorBoundary released and remount, refetch, connected in one direction by blue arrows](1.png?w=720)
 
-**`retryOnMount` is turned off only for a query lifted into an `ErrorBoundary`, and that is why you have to clear the `ErrorBoundary` and the query together.** What raises the flag that `isReset()` reads is `QueryErrorResetBoundary`. Open the source and the state is a single boolean.
+`retryOnMount` is turned off only for a query lifted into an `ErrorBoundary`, and that is why you have to clear the `ErrorBoundary` and the query together. What raises the flag that `isReset()` reads is `QueryErrorResetBoundary`. Open the source and the state is a single boolean.
 
 ```js
 reset: () => {

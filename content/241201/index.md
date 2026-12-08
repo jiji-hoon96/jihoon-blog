@@ -28,13 +28,19 @@ Biome의 전신은 [Rome](https://github.com/rome/tools)이다. **Rome Tools Inc
 
 Biome을 선택하는 이유는 크게 세 가지로 정리할 수 있다.
 
-**하나의 도구로 포매팅과 린팅을 모두 처리할 수 있다.** ESLint + Prettier 조합에서는 두 도구 간의 규칙 충돌을 방지하기 위해 `eslint-config-prettier` 같은 추가 설정이 필요했다. Biome은 이 복잡성을 근본적으로 제거한다.
+### 하나의 도구
 
-**압도적인 성능이다.** 공식 벤치마크에 따르면 Prettier보다 약 35배, ESLint보다 약 15배 빠르다. 이 수치가 실제로 어느 정도인지는 뒤에서 직접 비교해 보겠다.
+하나의 도구로 포매팅과 린팅을 모두 처리할 수 있다. ESLint + Prettier 조합에서는 두 도구 간의 규칙 충돌을 방지하기 위해 `eslint-config-prettier` 같은 추가 설정이 필요했다. Biome은 이 복잡성을 근본적으로 제거한다.
+
+### 성능
+
+압도적인 성능이다. 공식 벤치마크에 따르면 Prettier보다 약 35배, ESLint보다 약 15배 빠르다. 이 수치가 실제로 어느 정도인지는 뒤에서 직접 비교해 보겠다.
 
 ![Biome 공식 홈페이지의 포매팅 속도 비교. 2,104개 파일 171,127줄 기준 Biome 0.41초, Prettier 14.35초로 약 35배 차이](1.png)
 
-**기존 도구와의 호환성이다.** Prettier와 97% 수준의 포매팅 호환성을 제공하며, ESLint의 주요 규칙들을 빌트인으로 포함하고 있다. `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y` 등 자주 사용되는 플러그인의 규칙들도 내장되어 있어, 마이그레이션 부담이 상대적으로 적다.
+### 기존 도구와의 호환성
+
+기존 도구와의 호환성이다. Prettier와 97% 수준의 포매팅 호환성을 제공하며, ESLint의 주요 규칙들을 빌트인으로 포함하고 있다. `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y` 등 자주 사용되는 플러그인의 규칙들도 내장되어 있어, 마이그레이션 부담이 상대적으로 적다.
 
 ## 어떻게 사용할까?
 
@@ -150,9 +156,9 @@ Biome의 성능과 편의성은 분명 매력적이다. 하지만 모든 프로�
 
 **플러그인 생태계의 한계가 가장 크다.** ESLint에는 수천 개의 커뮤니티 플러그인이 존재하지만, Biome은 빌트인 규칙 중심으로 운영된다. `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`, `eslint-plugin-unicorn`, `typescript-eslint` 등 주요 플러그인의 규칙 상당수가 내장되어 있지만, 각 플러그인의 모든 규칙이 포팅된 것은 아니다. Biome v2에서 GritQL 기반의 플러그인 시스템 도입이 예고되어 있으나, 아직 실험적 단계이다. `@next/eslint-plugin-next`, `eslint-plugin-angular` 같은 프레임워크 특화 규칙이 필수적인 프로젝트라면 마이그레이션에 신중할 필요가 있다.
 
-**언어 지원 범위도 확인이 필요하다.** JavaScript, TypeScript, JSX, CSS, JSON, GraphQL은 안정적으로 지원하지만, Vue나 Svelte의 SFC(Single File Component) 파일은 `<script>` 블록만 부분적으로 지원한다. HTML, YAML, Markdown은 아직 지원하지 않는다.
+언어 지원 범위도 확인이 필요하다. JavaScript, TypeScript, JSX, CSS, JSON, GraphQL은 안정적으로 지원하지만, Vue나 Svelte의 SFC(Single File Component) 파일은 `<script>` 블록만 부분적으로 지원한다. HTML, YAML, Markdown은 아직 지원하지 않는다.
 
-**ESLint도 진화하고 있다는 점을 잊으면 안 된다.** ESLint v9(2024년 4월)에서 도입된 Flat Config(`eslint.config.js`)는 기존 `.eslintrc` 방식의 복잡성을 대폭 간소화했다. 거기에 `@eslint/json`(2024년 10월)과 `@eslint/css`(2025년 2월)를 출시하며 JavaScript 외 언어까지 린팅 영역을 확장하고 있다. ESLint Stylistic(`@stylistic/eslint-plugin`) 프로젝트는 Prettier 없이도 ESLint만으로 포매팅을 처리할 수 있는 옵션을 제공한다. Biome의 "올인원" 장점이 ESLint 생태계의 진화로 다소 희석되고 있는 구도인 것이다.
+ESLint도 진화하고 있다는 점을 잊으면 안 된다. ESLint v9(2024년 4월)에서 도입된 Flat Config(`eslint.config.js`)는 기존 `.eslintrc` 방식의 복잡성을 대폭 간소화했다. 거기에 `@eslint/json`(2024년 10월)과 `@eslint/css`(2025년 2월)를 출시하며 JavaScript 외 언어까지 린팅 영역을 확장하고 있다. ESLint Stylistic(`@stylistic/eslint-plugin`) 프로젝트는 Prettier 없이도 ESLint만으로 포매팅을 처리할 수 있는 옵션을 제공한다. Biome의 "올인원" 장점이 ESLint 생태계의 진화로 다소 희석되고 있는 구도인 것이다.
 
 또한 Rome에서 Biome으로 전환된 역사도 기억해 둘 필요가 있다. Rome이 아카이빙되면서 기존 사용자들이 겪은 불편함은 도구 선택에서 프로젝트의 지속 가능성이 얼마나 중요한지를 보여주는 사례이다. 다행히 Biome은 OpenCollective와 GitHub Sponsors를 통한 펀딩으로 운영되며, 꾸준한 릴리스 주기를 유지하고 있다.
 

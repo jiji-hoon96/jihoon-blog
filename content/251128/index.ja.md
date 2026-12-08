@@ -9,7 +9,7 @@ description: "react-error-boundary の再試行ボタンを押しても同じ fa
 keywords: "ErrorBoundary 再試行が効かない, QueryErrorResetBoundary, retryOnMount, resetErrorBoundary, onReset, React.lazy チャンク読み込み失敗, useSuspenseQuery エラー, react-error-boundary"
 locale: ja
 translationOf: '251128'
-sourceHash: fcf6001b4010f388052cef96f91df83091e0a33fd111de033ea9cf622021a566
+sourceHash: 8c4aa9c061177ff42d8478526cb765bbc1196f725521b5b4297507cfa23ab8d9
 ---
 
 今回の記事では、**`ErrorBoundary` の再試行ボタンがなぜ効かないのか**について話してみたい。
@@ -25,7 +25,7 @@ sourceHash: fcf6001b4010f388052cef96f91df83091e0a33fd111de033ea9cf622021a566
 
 ### reset が解くクエリのエラー
 
-`resetErrorBoundary()` がやることは、`ErrorBoundary` の内部状態（`didCatch`）を戻すことだけだ。children が再マウントされると、クエリのフックはキャッシュを読み直す。ところがそのクエリはキャッシュに **エラー状態で刺さっている。** だからフックはレンダー中に同じエラーをすぐ投げ、`ErrorBoundary` はまた fallback を描く。
+`resetErrorBoundary()` がやることは、`ErrorBoundary` の内部状態（`didCatch`）を戻すことだけだ。children が再マウントされると、クエリのフックはキャッシュを読み直す。ところがそのクエリはキャッシュにエラー状態で刺さっている。だからフックはレンダー中に同じエラーをすぐ投げ、`ErrorBoundary` はまた fallback を描く。
 
 なぜ再リクエストせずに古いエラーを使うのかもソースにある。`errorBoundaryUtils.js` が再マウント時の再リクエストをこう切る。
 
@@ -35,7 +35,7 @@ if (options.suspense || throwOnError) {
 }
 ```
 
-外側のガードから読まなければならない。**この条件は投げるクエリにだけかかる。** `suspense` であるか `throwOnError` を有効にしたクエリが、`isReset()` が偽のままマウントされると、`retryOnMount` が `false` になって再リクエストが切られる。投げない `useQuery` は該当しないので、再マウントすればそのまま再リクエストする。
+外側のガードから読まなければならない。この条件は投げるクエリにだけかかる。`suspense` であるか `throwOnError` を有効にしたクエリが、`isReset()` が偽のままマウントされると、`retryOnMount` が `false` になって再リクエストが切られる。投げない `useQuery` は該当しないので、再マウントすればそのまま再リクエストする。
 
 ただし `retryOnMount` を切ることが効くのは、キャッシュに一度もデータがなかったクエリ、つまり初回ロードで失敗したクエリだけだ。データがあったクエリは失敗すると `isInvalidated` が真になって stale として扱われ、再マウント時に `refetchOnMount` で再リクエストする。この記事が言うクエリのエラーは初回ロードの失敗だ。
 
@@ -43,7 +43,7 @@ if (options.suspense || throwOnError) {
 
 ![上は onReset をつながなかったときの流れで、再試行クリック、ErrorBoundary 解除、再マウント、キャッシュのエラーをまた投げるが続き、最後から最初の枠へ赤い矢印が戻ってきて同じ fallback と書かれている。下は onReset をつないだときで、再試行クリック、onReset と reset() の呼び出し、ErrorBoundary 解除と再マウント、再リクエストが青い矢印で一方向に続く](1.png?w=720)
 
-**`retryOnMount` が切られるのは `ErrorBoundary` に引き上げたクエリだけであり、だから `ErrorBoundary` とクエリを一緒に解かなければならない。** `isReset()` が読むフラグを立てるのが `QueryErrorResetBoundary` だ。ソースを開くと状態は boolean ひとつだ。
+`retryOnMount` が切られるのは `ErrorBoundary` に引き上げたクエリだけであり、だから `ErrorBoundary` とクエリを一緒に解かなければならない。`isReset()` が読むフラグを立てるのが `QueryErrorResetBoundary` だ。ソースを開くと状態は boolean ひとつだ。
 
 ```js
 reset: () => {

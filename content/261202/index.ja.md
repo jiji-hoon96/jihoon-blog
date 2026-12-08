@@ -8,7 +8,7 @@ description: 'Ohad Ravid の記事「The Big List of Slop」の翻訳。LLM が�
 keywords: 'AI slop, LLM コードレビュー, AI生成コード, コードレビュー アンチパターン, Parse don''t validate, change-detector test, Ohad Ravid, The Big List of Slop'
 locale: ja
 translationOf: '261202'
-sourceHash: c29bd69e281a0ddff4e722404742094cbad08e6b0f6c3c25b67b4128ffaa8fba
+sourceHash: 48ec49ed851b4ce4948e718dc7c775a4d98bfef8ed18caefb7f661047bd26acc
 ---
 
 今回の記事では、Ohad Ravid の記事 [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/) を翻訳してみたい。
@@ -87,7 +87,7 @@ bisect(data, 3)
  bisect(data, 3)
 ```
 
-- **🤖🤖⚪**: 典型的な slop だ。価値はないが間違ってもいないし、`make_sorted_list` のおかしなバージョンが出てきても捕まえてくれるだろう。一部の TDD のコードがこういう形をしているのも、おそらくそのせいだろう。
+- **🤖🤖⚪**: 価値はないが間違ってもいない典型的な slop で、`make_sorted_list` のおかしなバージョンが出てきても捕まえてくれるだろう。一部の TDD のコードがこういう形をしているのも、おそらくそのせいだろう。
 - **😐**: 読む行が増え、走らせるテストも増えるのに、一部の edge case は相変わらずすり抜けうる(すり抜けられないように見えるだけだ)。
 
 **処方**: 使っている言語の表現力に応じて、チェックを消すか、リストがソート済みであることを保証する型を使え。
@@ -173,7 +173,7 @@ def test_validate_stuff():
 
 **処方**: すべてのテストは株主価値を生まなければならない。株主はあなただ。価値を生まないテストは消せ。
 
-### ☣️ Insanity-Driven Tests (🤖🤖🤖)
+## ☣️ Insanity-Driven Tests (🤖🤖🤖)
 
 パラノイアのボリュームを11まで上げれば、関数のすべての行を一行ずつテストすることもできる。
 
@@ -222,7 +222,7 @@ def process_bar(bar: Bar) -> (int, dict):
     return 1, {"task_took_ms": now() - t0, "missed": ...}
 ```
 
-- **💥**: とても悪いやつで、流行が過ぎたのにはそれなりの理由がある。何としてでも避けよ。これを本番に上げたら後悔することになる。
+- **💥**: とても悪いやつで、流行が過ぎたのにはそれなりの理由がある。本番に上げたら後悔することになるので、何としてでも避けよ。
 
 **処方**: やるか、やらないかだ(Do or do not)。何かが重要なら、型を付け、ドキュメントを書き、関心と労力を注ぐべきだ。重要でないなら消すべきだ。
 

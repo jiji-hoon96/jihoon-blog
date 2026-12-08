@@ -9,7 +9,7 @@ description: "用已安装的源码核对在 react-error-boundary 的 fallback �
 keywords: "ErrorBoundary 重试不起作用, QueryErrorResetBoundary, retryOnMount, resetErrorBoundary, onReset, React.lazy 分块加载失败, useSuspenseQuery 错误, react-error-boundary"
 locale: zh-CN
 translationOf: '251128'
-sourceHash: fcf6001b4010f388052cef96f91df83091e0a33fd111de033ea9cf622021a566
+sourceHash: 8c4aa9c061177ff42d8478526cb765bbc1196f725521b5b4297507cfa23ab8d9
 ---
 
 这篇文章想聊聊 **`ErrorBoundary` 的重试按钮为什么不起作用**。
@@ -25,7 +25,7 @@ sourceHash: fcf6001b4010f388052cef96f91df83091e0a33fd111de033ea9cf622021a566
 
 ### reset 能解的查询错误
 
-`resetErrorBoundary()` 做的事只是把 `ErrorBoundary` 的内部状态（`didCatch`）恢复原样。children 重新挂载后，查询 hook 会重新读取缓存。可是那个查询在缓存里**以错误状态扎着**。于是 hook 在渲染中立刻抛出同一个错误，`ErrorBoundary` 又画出 fallback。
+`resetErrorBoundary()` 做的事只是把 `ErrorBoundary` 的内部状态（`didCatch`）恢复原样。children 重新挂载后，查询 hook 会重新读取缓存。可是那个查询在缓存里以错误状态扎着。于是 hook 在渲染中立刻抛出同一个错误，`ErrorBoundary` 又画出 fallback。
 
 为什么不重新请求而是用旧的错误，源码里也有。`errorBoundaryUtils.js` 是这样关掉重新挂载时的重新请求的。
 
@@ -35,7 +35,7 @@ if (options.suspense || throwOnError) {
 }
 ```
 
-得先读外层的守卫。**这个条件只作用在会抛出的查询上。** 开了 `suspense` 或者开了 `throwOnError` 的查询，如果在 `isReset()` 为假时挂载，`retryOnMount` 就会变成 `false`，重新请求被关掉。不抛出的 `useQuery` 不在此列，重新挂载后就照常重新请求。
+得先读外层的守卫。这个条件只作用在会抛出的查询上。开了 `suspense` 或者开了 `throwOnError` 的查询，如果在 `isReset()` 为假时挂载，`retryOnMount` 就会变成 `false`，重新请求被关掉。不抛出的 `useQuery` 不在此列，重新挂载后就照常重新请求。
 
 不过，关掉 `retryOnMount` 只对缓存里从来没有过数据的查询起作用，也就是首次加载就失败的查询。有过数据的查询失败时 `isInvalidated` 会变为真，被当作 stale 处理，重新挂载时会通过 `refetchOnMount` 重新请求。本文说的查询错误是首次加载的失败。
 
@@ -43,7 +43,7 @@ if (options.suspense || throwOnError) {
 
 ![上面是没有接上 onReset 时的流程，重试点击、ErrorBoundary 解除、重新挂载、再次抛出缓存里的错误依次相连，最后一格有一条红色箭头折回第一格，标注为同一个 fallback。下面是接上 onReset 时的流程，重试点击、onReset 与 reset() 调用、ErrorBoundary 解除与重新挂载、重新请求，用蓝色箭头朝一个方向依次相连](1.png?w=720)
 
-**`retryOnMount` 只会在抬到 `ErrorBoundary` 上的查询里被关掉，所以 `ErrorBoundary` 和查询必须一起解。** 立起 `isReset()` 所读标志的是 `QueryErrorResetBoundary`。打开源码，状态只是一个布尔值。
+`retryOnMount` 只会在抬到 `ErrorBoundary` 上的查询里被关掉，所以 `ErrorBoundary` 和查询必须一起解。立起 `isReset()` 所读标志的是 `QueryErrorResetBoundary`。打开源码，状态只是一个布尔值。
 
 ```js
 reset: () => {
