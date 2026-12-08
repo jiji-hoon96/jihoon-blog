@@ -163,7 +163,7 @@ Anthropic 也将其解释为 Transformer 的 n² 注意力机制导致“注意�
 
 ### 无节制地调用 subagent
 
-因为 subagent 好用就把所有任务都交出去，同样是个陷阱。subagent 在独立于父级的上下文中启动，因此要从头装载系统提示词和工具定义，产生固定成本。把短 shell 命令、简单 git 查询之类的小任务交给 subagent，启动成本可能超过整理主上下文所省下的费用。
+因为 subagent 好用就把所有任务都交出去，同样是个陷阱。subagent 在独立于父级的上下文中启动，因此要从头装载系统提示词和工具定义，产生固定成本。把短 shell 命令、简单 git 查询之类的小任务交给 subagent，启动成本就会超过整理主上下文所省下的费用，反而得不偿失。
 
 Anthropic 公布的 multi-agent research system 报告显示，与普通对话相比，单个智能体约使用 4 倍 Token，multi-agent system 约使用 15 倍。只有正确率提升足以抵偿这 4～15 倍的额外费用时，委派才有意义。
 

@@ -8,7 +8,7 @@ description: "Del prompt al context engineering, ¿qué viene después? El blog 
 keywords: 'context engineering, diseño de harness, eval de agentes de IA, agent evaluation, containment, aislamiento de agentes, tendencias de IA 2026, prompt engineering, agentes LLM, después del ahorro de tokens'
 locale: es
 translationOf: '260622'
-sourceHash: f983f870c83abb2bb116e19d4449e5a126b22b43350df98ca8228b6b1c22a50d
+sourceHash: 62bee0c82403f9bc0248033fd7f0a3afc598a22943d6303e71976ad721e679c7
 ---
 
 En este artículo quiero hablar sobre prompt engineering, context engineering y lo que podría venir después.
@@ -115,7 +115,7 @@ Ese artículo divide el riesgo de los agentes en tres ramas: **user misuse**, cu
 
 Consideran que «supervisar cada acción con una persona» tiene sus límites. Claude Code buscó inicialmente la seguridad pidiendo aprobación para cada escritura, ejecución y acceso a la red, pero la telemetría mostró que los usuarios aceptaban sin más cerca del 93% de las solicitudes. Cuantas más ventanas aparecen, menos atención recibe cada una: surge la **approval fatigue**. La defensa probabilística basada en clics humanos deja agujeros.
 
-Por eso el centro de gravedad pasa de «vigilar lo que hace el agente» a «limitar lo que puede hacer desde el principio». Las defensas se apilan en tres capas: la **capa de entorno**, con sandbox, VM y control de egress; la **capa del model**, con system prompts y classifiers; y la **capa de contenido externo**, con MCP, plugins y resultados de búsqueda. Y **primero se instala la capa de entorno, que bloquea de manera determinista**.
+Por eso el centro de gravedad pasa de «vigilar lo que hace el agente» a «limitar lo que puede hacer desde el principio». Las defensas se apilan en tres capas: la **capa de entorno**, con sandbox, VM y control de egress; la **capa del model**, con system prompts y classifiers; y la **capa de contenido externo**, con MCP, plugins y resultados de búsqueda. Su principio es **instalar primero la capa de entorno, que bloquea de manera determinista**.
 
 También son sólidas las defensas de la capa del model. En el benchmark de Gray Swan, que evalúa prompt injection, la tasa de éxito de ataques únicos es de primera categoría, alrededor del 0.1%. Aun así, con 100 intentos adaptativos sube del 5 al 6%, y una defensa probabilística no puede alcanzar por naturaleza un 100% de aciertos. Por eso se instala la frontera dura con la que el agente se encontrará al final. (Según se informa, al introducir un sandbox a nivel de OS, las solicitudes de aprobación se redujeron un 84%. La medida de seguridad redujo la fricción.)
 
@@ -125,7 +125,7 @@ Aunque parezca alejado del ahorro de tokens, ambos preguntan «¿qué le damos a
 
 En uno, el red team interno hizo phishing a un empleado para que ejecutara Claude Code con un prompt malicioso. Una instrucción oculta le hizo leer `~/.aws/credentials` y enviar el contenido fuera mediante POST; de 25 intentos, funcionó 24 veces. Como el usuario había escrito directamente la instrucción, el classifier del model no vio nada sospechoso. En lugar de un model inteligente, lo impidieron la frontera ambiental que mantenía las credenciales fuera del sandbox y el control de egress.
 
-El segundo caso es más sutil. Una allowlist de egress permitió correctamente `api.anthropic.com`, pero un archivo plantado por un atacante usó su propia API key para llamar a la API de carga de archivos de Anthropic, y los datos salieron hacia la cuenta atacante. El sandbox funcionó perfectamente, pero aun así hubo fuga. La lección fue entender la allowlist como «permiso para todas las capacidades disponibles en ese dominio», en lugar de como un «filtro de destinos». De aquí sale también el principio que Anthropic repite: los hypervisors, filtros de syscall y runtimes de containers ya verificados resistieron; lo que se rompió fueron los componentes que ellos mismos habían construido encima.
+El segundo caso es más sutil. Una allowlist de egress permitió correctamente `api.anthropic.com`, pero un archivo plantado por un atacante usó su propia API key para llamar a la API de carga de archivos de Anthropic, y los datos salieron hacia la cuenta atacante. El sandbox funcionó perfectamente, pero aun así hubo fuga. La lección fue entender la allowlist como «permiso para todas las capacidades disponibles en ese dominio», en lugar de como un «filtro de destinos». Este es el principio que Anthropic repite: los hypervisors, filtros de syscall y runtimes de containers ya verificados resistieron; lo que se rompió fueron los componentes que ellos mismos habían construido encima.
 
 Retirar tools de MCP que no se usan pertenece al mismo contexto: ahorra coste y reduce la attack surface. Un diseño que se mantiene ligero es barato, preciso y, además, más seguro.
 

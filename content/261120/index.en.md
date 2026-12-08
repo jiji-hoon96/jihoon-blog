@@ -8,7 +8,7 @@ description: 'Toss Bank’s homepage downloads 42 MB. Use Network’s Size and I
 keywords: 'Chrome DevTools Network panel, Network tab tutorial, Initiator async stack, Disable cache first visit, loading lazy images, Resource Timing transferSize, canvas getImageData CORS, image transfer size optimization'
 locale: en
 translationOf: '261120'
-sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
+sourceHash: 8f08b24ecf0b534ca84a999273c72a6259371ad6dab883e0f3f3ed8bc21c53fe
 ---
 In this post, I trace the transferred data for a page all the way through Chrome DevTools’ Network panel.
 
@@ -79,7 +79,7 @@ Here’s the process in one diagram. The same original file is requested through
 
 ![Two paths request the same original PNG. The card’s img loading lazy requests it with Initiator Parser when it gets close to the screen. Once the feed data arrives, the script’s new Image() requests all 24 images with Initiator Script, draws each original in a same-size canvas, then uses getImageData to read one pixel. For a 3200x2160 original, the canvas is about 27.6 MB. The second request is 0 B with cache enabled and is downloaded again with Disable cache](3.png?w=720)
 
-Only DevTools’ Initiator shows this distinction. Resource Timing on the page doesn’t distinguish between the two. The thumbnail loaded with `new Image()` also had `initiatorType` set to `"img"`. The specification classifies requests triggered when an img element’s `src` is processed as `img`, and `new Image()` is an img element too.
+DevTools’ Initiator is where this distinction shows. Resource Timing on the page doesn’t distinguish between the two. The thumbnail loaded with `new Image()` also had `initiatorType` set to `"img"`. The specification classifies requests triggered when an img element’s `src` is processed as `img`, and `new Image()` is an img element too.
 
 ## A canvas the size of the original and CORS
 

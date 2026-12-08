@@ -8,7 +8,7 @@ description: "ZustandがProviderなしで状態管理を実現する仕組みを
 keywords: "Zustandの仕組み, ZustandにProviderがない理由, React状態管理ライブラリ, Zustandソースコード分析, useSyncExternalStore, React Context API"
 locale: ja
 translationOf: '240818'
-sourceHash: eabad9fb6f84b626d4b23f7bde1b452a73ff1d799ada4245fa75af1085a5fee5
+sourceHash: 36644afacd586a886214da2cb099a878b0b332fd93b6aa2dbd845cb4a2665cb2
 ---
 
 今回の記事では、ZustandがどのようにProviderなしで状態管理を実現しているのかを取り上げる。
@@ -49,7 +49,7 @@ ZustandはFluxパターンに基づいて動作する。クロージャ内部の
 
 **ZustandのストアはReactコンポーネントツリーの外側、JavaScriptモジュールのスコープ内に存在する**。Zustandでよく言われる「コンポーネントツリーの外側」という表現は、状態がReactのFiberツリーとは無関係に独立して存在することを意味する。どのコンポーネントでも`import`さえすればストアにアクセスでき、Providerでアプリをラップする必要はない。（グローバル変数のようにどこからでもアクセスできる一方、クロージャによって適切に保護されているわけだ。）
 
-どうしてこれが可能なのだろうか？ 次のコードを見てみよう。
+どうしてこれが可能なのだろうか？次のコードを見てみよう。
 
 ```typescript
 import { create } from 'zustand';
@@ -173,7 +173,7 @@ const initialState = (state = createState(setState, getState, api))
 
 1行に多くの処理が凝縮されている。JavaScriptでは、代入演算子（`=`）は代入された値そのものを返す式（expression）だ。つまり、括弧内の`state = createState(...)`が先に実行されて`state`へ初期状態が代入され、その戻り値が再び`const initialState`に代入される。結果として、`state`と`initialState`は同じオブジェクトを参照する。
 
-では、なぜ同じ値をわざわざ2つの変数に分けて保持するのだろうか？ 2つの変数は役割が異なる。
+では、なぜ同じ値をわざわざ2つの変数に分けて保持するのだろうか？2つの変数は役割が異なる。
 
 - **`state`**: `let`で宣言された変数なので、`setState`が呼び出されるたびに新しい値へ置き換わる。つまり、現時点で生きている状態を表す。
 - **`initialState`**: `const`で宣言された変数なので、ストアが生成された時点の状態が永続的に保持される。その後どのような`setState`が呼び出されても変わらない、ストアの最初のスナップショットだ。

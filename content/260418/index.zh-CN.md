@@ -231,7 +231,7 @@ export function canAmend(filing: TaxFiling): boolean {
 
 ## API 响应与领域模型之间的转换层
 
-在实际工作中，后端 API 的响应结构不一定总与前端领域模型一致。如果是与国家机关对接的税务服务，就更是如此。韩国国税厅 Hometax 的对接数据充斥着缩写和代码值，几乎不可能以与前端领域模型相同的形式返回。
+在实际工作中，后端 API 的响应结构不一定总与前端领域模型一致。如果是与国家机关对接的税务服务，就更是如此。韩国国税厅 Hometax 的对接数据充斥着缩写和代码值，以与前端领域模型相同的形式返回的可能性很低。
 
 此时就需要**转换层（Mapper）**。不要让 API 响应类型原封不动地一路流入组件，而应先将其整理成领域类型，再交给组件使用。一个纯函数就足够了。
 
@@ -466,7 +466,7 @@ const [filing, setFiling] = useState(
 );
 ```
 
-仅仅更新 React 状态并不会让 `filing` 失去 `TaxFilingModel` 实例的身份。但如果 Redux/Zustand 持久化以 JSON 保存并恢复它，恢复后的值可能变成没有方法的普通对象，此时无意间调用 `filing.canAmend()` 就可能触发运行时错误。从 React Server Component 传递到 Client Component 时，失败会更早发生，因为类实例不是受支持的可序列化 props 值。
+仅仅更新 React 状态并不会让 `filing` 失去 `TaxFilingModel` 实例的身份。但如果 Redux/Zustand 持久化以 JSON 保存并恢复它，恢复后的值可能变成没有方法的普通对象，此时无意间调用 `filing.canAmend()` 就可能触发运行时错误。从 React Server Component 传递到 Client Component 时，类实例不是受支持的序列化形式，因此在传递阶段就会被拦下。
 
 ### 难以保证不可变性
 

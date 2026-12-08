@@ -6,7 +6,7 @@ date: "2026-05-26"
 updatedAt: "2026-10-08"
 locale: zh-CN
 translationOf: '260526'
-sourceHash: 04a61fb8e8d1874687c76f59048fa9543e9747cfc93f5032bd6485998513ffa9
+sourceHash: 5705e055aecf17f609f9c7eea0734726c8bd7e058dcc5a2d6352ef18af406f48
 categories: AI 开发工具 Claude MCP CodeGraph
 description: "将降低 AI 编程智能体查找相关代码成本的工具分为四个层级进行比较，梳理 Repomix 等上下文打包、Aider 的 tree-sitter 仓库地图、CodeGraph 知识图谱，以及 Serena 等基于 LSP 的工具分别能理解代码到什么程度。"
 keywords: "代码智能, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider repo map, AI 编程智能体 节省 token"
@@ -201,7 +201,7 @@ Serena 会给每个引用附上[前后各 1 行](https://github.com/oraios/seren
 
 总之，四个层级按对代码理解的深度区分，减少的成本也各不相同。
 
-context packing 把代码作为文本交出去，即使加上 `--compress` 也只保留到语法，减少的是输入的 token。tree-sitter repo map 知道 symbol 存在，用预算给输入的 token 设上限，至于用什么填满这个上限，则由那一刻的对话决定。知识图谱预先保存关系，减少 tool call 和处理的 token，但按厂商自己的测量，留在窗口里的量反而增加了。LSP 连 symbol 是什么都知道，在这个仓库里，它不返回文档中的同名内容，但给每个结果都附上了元数据。节省之处与其说在搜索结果，不如说在其后的阅读。
+context packing 把代码作为文本交出去，即使加上 `--compress` 也只保留到语法，减少的是输入的 token。tree-sitter repo map 知道 symbol 存在，用预算给输入的 token 设上限，至于用什么填满这个上限，则由那一刻的对话决定。知识图谱预先保存关系，减少 tool call 和处理的 token，但按厂商自己的测量，留在窗口里的量反而增加了。LSP 连 symbol 是什么都知道，在这个仓库里，它不返回文档中的同名内容，但给每个结果都附上了元数据。节省之处不在搜索结果，而在其后的阅读。
 
 所以，笔者在挑选工具时，比起层级有多深，会先看现在出问题的是哪一种成本。窗口小而会话长，就看留存的量；往返慢，就看 tool call 次数；如果仓库里文档和代码共用同样的名字，就看看到 grep 结果后还要多读多少文件。笔者把 Cursor 拿掉基于嵌入的语义搜索、改用本地文本索引（Instant Grep）这件事，也读作“昂贵的索引不一定总胜过模型自身的检索能力”的信号。
 

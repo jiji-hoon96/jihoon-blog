@@ -8,7 +8,7 @@ description: '从 prompt engineering 到 context engineering，下一步将走�
 keywords: 'context engineering, harness 设计, AI agent eval, agent evaluation, containment, agent 隔离, 2026 AI 趋势, prompt engineering, LLM agent, token 节省之后'
 locale: zh-CN
 translationOf: '260622'
-sourceHash: f983f870c83abb2bb116e19d4449e5a126b22b43350df98ca8228b6b1c22a50d
+sourceHash: 62bee0c82403f9bc0248033fd7f0a3afc598a22943d6303e71976ad721e679c7
 ---
 
 这篇文章想谈谈 prompt engineering、context engineering，以及再往后的方向。
@@ -83,7 +83,7 @@ Anthropic 提到的[案例](https://www.anthropic.com/engineering/managed-agents
 
 第二条线是我个人最感兴趣的部分。2026 年初的文章仿佛事先约好一样，全都聚向评估（eval）。
 
-想想原因就很自然。context 是否组织得当，harness 是否设计得好，cost 是否真的节省了，要用什么来确认？ agent 越是自主处理漫长而复杂的工作，人就越难逐项用肉眼确认。信任的依据会转向测量。因此，围绕评估的主题走到了前台。“如何设计 agent 评估”“如何消除评估本身的噪声”“如何处理 model 察觉评估后改变行为的 eval awareness”等等。
+想想原因就很自然。context 是否组织得当，harness 是否设计得好，cost 是否真的节省了，要用什么来确认？agent 越是自主处理漫长而复杂的工作，人就越难逐项用肉眼确认。信任的依据会转向测量。因此，围绕评估的主题走到了前台。“如何设计 agent 评估”“如何消除评估本身的噪声”“如何处理 model 察觉评估后改变行为的 eval awareness”等等。
 
 ![对比 pass@k 与 pass^k 的曲线图：试验次数增加时，pass@k 趋近 100%，pass^k 趋近 0%](4.png)
 
@@ -117,7 +117,7 @@ agent 掌握越多 tool、行动越自主，一次错误的影响范围（blast 
 
 因此重心从“监控 agent 正在做什么”移向“限制 agent 能做什么”。防御分三层叠加：sandbox、VM、egress control 等构成的**环境层**，system prompt、classifier 等构成的 **model 层**，以及 MCP、plugin、搜索结果等构成的**外部内容层**。并且**首先铺设能以确定方式阻断行为的环境层**。
 
-model 层防御也很强。在测试 prompt injection 的 Gray Swan benchmark 上，单次攻击成功率约为 0.1%，属于顶尖水平。即便如此，适应性地尝试 100 次后，成功率仍会升至 5～6%，而概率性防御本质上不可能达到 100% 命中率。因此，在最后会撞上的硬边界也被设置好。（引入 OS 级 sandbox 后，批准窗口减少了 84%。安全机制反而降低了摩擦。）
+model 层防御也很强。在测试 prompt injection 的 Gray Swan benchmark 上，单次攻击成功率约为 0.1%，属于顶尖水平。即便如此，适应性地尝试 100 次后，成功率仍会升至 5～6%，而概率性防御本质上不可能达到 100% 命中率。因此，在最后会撞上的硬边界也被设置好。（引入 OS 级 sandbox 后，据称批准窗口减少了 84%。安全机制反而降低了摩擦。）
 
 ![containment 3 层防御结构：在环境层（确定性、最后防线）之上叠加 model 层与外部内容层（概率性）](2.png?w=720)
 
@@ -125,7 +125,7 @@ model 层防御也很强。在测试 prompt injection 的 Gray Swan benchmark �
 
 其一，内部 red team 通过 phishing 让员工用恶意 prompt 运行 Claude Code。悄悄夹入的指令让它读取 `~/.aws/credentials` 并向外 POST，25 次中成功了 24 次。由于指令由用户亲自输入，模型分类器看不出可疑之处。阻止攻击的不是聪明的模型，而是从一开始就把凭据留在 sandbox 外的环境边界与 egress control。
 
-另一案例更微妙。egress allowlist 正常放行了 `api.anthropic.com`，但攻击者植入的文件使用攻击者自己的 API key 调用 Anthropic 的文件上传 API，让数据流向攻击者账户。sandbox 完美工作，数据却依然泄漏。教训是，allowlist 应被视为“允许使用该域名所有功能的权限”，而不是“目的地过滤器”。Anthropic 反复强调的原则也由此而来：经过验证的 hypervisor、syscall filter 和 container runtime 都安然无恙，真正出问题的是他们自己在其上构建的组件。
+另一案例更微妙。egress allowlist 正常放行了 `api.anthropic.com`，但攻击者植入的文件使用攻击者自己的 API key 调用 Anthropic 的文件上传 API，让数据流向攻击者账户。sandbox 完美工作，数据却依然泄漏。教训是，allowlist 应被视为“允许使用该域名所有功能的权限”，而不是“目的地过滤器”。Anthropic 反复强调的原则就是这一点：经过验证的 hypervisor、syscall filter 和 container runtime 都安然无恙，真正出问题的是他们自己在其上构建的组件。
 
 移除不用的 MCP 工具也是同一个道理：既节省成本，又减少 attack surface。保持轻量的设计更便宜、更准确，也更安全。
 

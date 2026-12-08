@@ -6,7 +6,7 @@ date: '2026-05-29'
 updatedAt: "2026-10-08"
 locale: en
 translationOf: '260529'
-sourceHash: 1d80e6d7b71178c6fa973ff50f3fd909e67b19a2f47f2f135903389cc0266efa
+sourceHash: db3f494f151e36bbfe81a4afdb96e2da30edf33d44e11eba8740fdaf786547c3
 categories: AI Developer-Tools Claude MCP CodeGraph
 description: "How agents load CLAUDE.md, AGENTS.md, SKILL.md, and Cursor rules, why instructions get lost, and what an ETH Zurich study says to put in context files."
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, Cursor rules, copilot-instructions.md, context files, AI coding agents, Claude Code, ETH Zurich AGENTS.md study"
@@ -162,7 +162,7 @@ Why, then, does a model follow only some of the instructions present in its cont
 
 If you have ever seen an AI agent confuse the conversational context or forget something that was clearly stated earlier, that is a form of **hallucination**. People usually think of hallucination first as “making up facts that do not exist,” but the academic literature divides it into three categories. A 2023 survey by Yue Zhang and colleagues (“Siren’s Song in the AI Ocean”) classifies them as **input-conflicting** (generating something inconsistent with what the user explicitly provided), **context-conflicting** (contradicting something the model previously generated), and **fact-conflicting** (disagreeing with world knowledge).
 
-Ignoring context-file instructions is the first of these, the input-conflicting kind. The model processes the input while treating part of its information as though it were not there.
+Ignoring context-file instructions is not the fact-conflicting kind but the first of these, the input-conflicting kind. The model processes the input while treating part of its information as though it were not there.
 
 And this hallucination cannot be eliminated in principle. A research team at the National University of Singapore proved this mathematically using learning theory. No LLM can learn every computable function; therefore, as long as it is used as a general-purpose problem solver, it must hallucinate at some point.
 
@@ -195,9 +195,9 @@ Aider’s “200-line recommendation” was practical advice to keep the file sh
 
 Context files differ from tool to tool in name, location, and when they are read. This article alone covered CLAUDE.md, AGENTS.md, SKILL.md, Cursor rules, copilot-instructions.md, and MEMORY.md. Which tools support which files keeps changing. Memorizing a list of files goes stale quickly.
 
-That is why this article does not recommend a particular file format; it tries to develop an eye for how agents actually read these files. Once you understand why CLAUDE.md is injected as a user message, why different tools read the same AGENTS.md differently, and why instructions weaken in the middle of the context, a new context file format becomes much easier to read: “This is when it gets loaded, and this is how strongly it acts.”
+So what I tried to do in this article was less to recommend a particular file format than to develop an eye for how agents actually read these files. Once you understand why CLAUDE.md is injected as a user message, why different tools read the same AGENTS.md differently, and why instructions weaken in the middle of the context, a new context file format becomes much easier to read: “This is when it gets loaded, and this is how strongly it acts.”
 
-**The model already knows a great deal.** As the ETH Zurich study showed, stuffing a context file with everything you can think of does not make the agent follow it more faithfully. It is better to keep only what the model is unlikely to know—project-specific conventions, nonstandard tools, and past mistakes—and remove the rest. Writing a long context file and writing a good one are different problems.
+**The model already knows a great deal.** That is the intuition I took from the ETH Zurich study. Stuffing a context file with everything you can think of does not make the agent follow it more faithfully. It is better to keep only what the model is unlikely to know—project-specific conventions, nonstandard tools, and past mistakes—and remove the rest. Writing a long context file and writing a good one are different problems.
 
 Rather than expanding CLAUDE.md to hundreds of lines right away, I encourage readers to dig, at least once, into when, where, and how strongly the tools they already use read that file. I believe that understanding provides a stable foundation, however file formats change.
 

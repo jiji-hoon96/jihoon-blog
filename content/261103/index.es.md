@@ -8,7 +8,7 @@ description: 'Qué priorizo como desarrollador en la era de la IA: el pensamient
 keywords: 'retrospectiva de desarrollador, desarrollador en la era de la IA, prioridades de un desarrollador, pensamiento crítico para desarrolladores, toma de decisiones, perfil en T, crecimiento como desarrollador frontend'
 locale: es
 translationOf: '261103'
-sourceHash: 93005a075be5a0e89ec55c6c3b001ffbca2154d05d992fb06261f5bd93db73be
+sourceHash: b5c351b81ebf0325c386788ee7410e62e34942c52e8b960378ab2d4411323bfc
 ---
 
 En este artículo quiero hablar de qué voy a poner en primer lugar ahora que la IA cambia tan rápido.
@@ -61,7 +61,7 @@ Sigo pensando que la dirección del perfil en T es importante: tener una especia
 
 Vuelvo a pensar en por qué quería ser bueno en el desarrollo frontend. No creo que fuera solo por querer llegar a un nivel más alto como desarrollador frontend. Me interesaba el proceso en sí: definir problemas con tecnología, entender estructuras complejas y encontrar la mejor dirección entre varias opciones.
 
-Al final, lo que quiero desarrollar es la capacidad de pensar, juzgar y resolver problemas a través de la tecnología. El desarrollo frontend es, ahora mismo, el trabajo y el entorno donde más puedo usar y desarrollar esa capacidad. Por eso quiero aprovechar al máximo mi trabajo actual y mi tiempo.
+Al final, lo que quiero desarrollar no es una competencia atada a una tecnología concreta, sino la capacidad de pensar, juzgar y resolver problemas a través de la tecnología. El desarrollo frontend es, ahora mismo, el trabajo y el entorno donde más puedo usar y desarrollar esa capacidad. Por eso quiero aprovechar al máximo mi trabajo actual y mi tiempo.
 
 Aunque la IA avance y cambien los paradigmas tecnológicos, la capacidad de definir problemas, recibir la información con espíritu crítico y elegir la solución adecuada seguirá siendo importante. Más que alguien que se sube a cada cambio, quiero ser alguien capaz de decidir por sí mismo qué elegir y qué dejar pasar. Lo que necesito no es saber más, sino tomar mejores decisiones a partir de lo que sé. Creo que esta es la dirección de crecimiento más importante en la que concentrarme ahora.
 

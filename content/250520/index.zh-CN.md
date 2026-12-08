@@ -9,7 +9,7 @@ description: "基于 React 源码，深入分析 React Fiber 架构，从 Stack 
 keywords: "React Fiber, React Fiber 架构, Stack Reconciler, Concurrent Mode, React 18 并发, useTransition, useDeferredValue, Suspense, React 渲染原理, React 源码分析, Virtual DOM, Reconciliation, Lane 优先级, 前端面试"
 locale: zh-CN
 translationOf: '250520'
-sourceHash: fb6e9bf2ef3dae96cca2666bcd43de89ba2a7e548dc0adcb52b3ec0e1aa84430
+sourceHash: 1039e3abf03bd95d1a4c92769a8d943ec322654e829b103bedb8c5a911f64a40
 ---
 
 这篇文章想聊聊堪称 React 心脏的 Fiber 架构。
@@ -125,14 +125,14 @@ ReactElement 只是一张 UI 的设计图。它只是一个“请使用这些 pr
 
 相较之下，FiberNode 是 React 根据这张设计图在内部创建的运行时工作单元。ReactElement 中没有的 `tag`、`stateNode`、`child/sibling/return`、`memoizedState`、`updateQueue`、`lanes` 等字段，都存在于 FiberNode 中。
 
-React 根据 ReactElement 的 `type` 创建 FiberNode 时，会确定 **tag** 的值。
+React 根据 ReactElement 的 `type` 创建 FiberNode 时，会确定 tag 的值。
 
 - 如果 `type` 是函数，且存在 `prototype.isReactComponent` → `tag = ClassComponent(1)`
 - 如果 `type` 是函数 → `tag = FunctionComponent(0)`
 - 如果 `type` 是字符串（如 `"div"`）→ `tag = HostComponent(5)`
 
 
-tag 是表示 FiberNode 类型的数字常量。它定义在 `ReactWorkTags.js` 中，包含 `FunctionComponent(0)`、`ClassComponent(1)`、`HostRoot(3)`、`HostComponent(5)`、`HostText(6)` 等 25 种以上的 tag。React 会根据这个 tag 值，决定在 `beginWork` 中执行哪一种处理逻辑。
+**tag** 是表示 FiberNode 类型的数字常量。它定义在 `ReactWorkTags.js` 中，包含 `FunctionComponent(0)`、`ClassComponent(1)`、`HostRoot(3)`、`HostComponent(5)`、`HostText(6)` 等 25 种以上的 tag。React 会根据这个 tag 值，决定在 `beginWork` 中执行哪一种处理逻辑。
 
 
 **type** 在协调（reconciliation）过程中起着关键作用。当 React 比较上一次渲染的 Fiber 和新元素时，最先检查的就是 type。（这个值会从 ReactElement 原样传递到 FiberNode。）

@@ -9,7 +9,7 @@ description: "React Router と TanStack Query を使う画面で、ErrorBoundary
 keywords: "React ErrorBoundary 配置, ネストルート ErrorBoundary, ErrorBoundary 設計, fallbackRender, useRouteError, revalidate, useSuspenseQuery エラー処理, TanStack Query retry 条件"
 locale: ja
 translationOf: '251203'
-sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
+sourceHash: b868987f06fcc5e8927a8e2d1129ab9975e54dc4c6e0fa64f749a5d2d0bd2747
 ---
 
 今回の記事では、`ErrorBoundary` をいくつ置き、どこに置くのかについて話してみたい。React Router と TanStack Query で画面を作りながら、失敗をルートの `ErrorBoundary`、`react-error-boundary`、`useQuery` の `isError` のどこで受けるかに悩んでいるフロントエンド開発者に向けた記事である。最後まで読めば、`ErrorBoundary` を置く場所を決める基準と、場所ごとに fallback と再試行の条件を合わせる方法が得られる。
@@ -38,7 +38,7 @@ sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
 
 ![ルート ErrorBoundary の中に画面 ErrorBoundary があり、その中に領域 ErrorBoundary とコンポーネントの中が並んで置かれた入れ子の四角形。左から、loader が投げたものはルート ErrorBoundary へ、レンダー中に投げられたものは画面 ErrorBoundary へ、その領域の失敗は領域 ErrorBoundary へ、投げないものはコンポーネントの中へ矢印が入ってくる。コンポーネントの中から上へ向かう矢印には赤いバツ印と、上がらないという表示が付いている](1.png?w=720)
 
-名前は四つだが種類は二つだ。ルート `ErrorBoundary` だけがルーターのもので、残りの二つはツリーに置く `ErrorBoundary` だ。画面 `ErrorBoundary` と領域 `ErrorBoundary` は同じコンポーネントであり、付いている場所だけが違う。いちばん下のコンポーネントの中は、コンポーネントが直接描く分岐だ。
+名前は四つだが種類は二つだ。ルート `ErrorBoundary` だけがルーターのもので、残りの二つはツリーに置く `ErrorBoundary` だ。画面 `ErrorBoundary` と領域 `ErrorBoundary` は同じコンポーネントであり、付いている場所だけが違う。いちばん下のコンポーネントの中は、`ErrorBoundary` ではなく、コンポーネントが直接描く分岐だ。
 
 以下の節では、この表の各行をなぜ消せないのかを見る。
 
@@ -240,7 +240,7 @@ mutation は `mutation.js` で直接 0 を入れる。
 retry: this.options.retry ?? 0,
 ```
 
-mutation が 0 だというのは、リクエストが一度エラーで終われば、その操作がすぐ失敗するという意味だ。 取り消しにくい操作に再試行がないのは安全な既定値だが、その操作が冪等なら、もう一度送るほうがユーザーにはよい。
+mutation が 0 だというのは、リクエストが一度エラーで終われば、その操作がすぐ失敗するという意味だ。取り消しにくい操作に再試行がないのは安全な既定値だが、その操作が冪等なら、もう一度送るほうがユーザーにはよい。
 
 両方に同じ条件を明示するほうがよい。
 
@@ -253,9 +253,9 @@ export function retryOnServerError(failureCount: number, error: unknown): boolea
 }
 ```
 
-`failureCount` は 0 から始まり、最初の失敗のときに 0 で問い合わせる。 だから `MAX_RETRY` が 2 なら、合計三回送って止まる。再試行の回数であって、試行の回数ではない。
+`failureCount` は 0 から始まり、最初の失敗のときに 0 で問い合わせる。だから `MAX_RETRY` が 2 なら、合計三回送って止まる。再試行の回数であって、試行の回数ではない。
 
-この条件は 4xx を再試行から外す。 リクエスト自体が誤っているので、何度送っても同じ答えが返ってくる。ところが外す理由は無駄だけではない。既定の遅延が指数的に伸びる。
+この条件は 4xx を再試行から外す。リクエスト自体が誤っているので、何度送っても同じ答えが返ってくる。ところが外す理由は無駄だけではない。既定の遅延が指数的に伸びる。
 
 ```js
 function defaultRetryDelay(failureCount) {
@@ -267,7 +267,7 @@ function defaultRetryDelay(failureCount) {
 
 レンダーのエラーとチャンクの失敗には、この時間がない。リクエストを送らないので再試行そのものがなく、投げた瞬間に `ErrorBoundary` が見る。だから同じ fallback が、ある失敗では 3 秒後に、ある失敗では即座に出る。
 
-再試行を有効にする前に、そのリクエストが冪等かを確かめる。 同じリクエストを二度送っても結果が同じでなければならない。サーバーがそれを保証しないなら、再試行はバグを作る機能だ。
+再試行を有効にする前に、そのリクエストが冪等かを確かめる。同じリクエストを二度送っても結果が同じでなければならない。サーバーがそれを保証しないなら、再試行はバグを作る機能だ。
 
 
 ## おわりに
@@ -281,7 +281,7 @@ function defaultRetryDelay(failureCount) {
 - 再試行は、投げた側の状態を解いてはじめて効く。クエリは `reset`、レンダーのエラーは `queryFn` へ引き上げて、チャンクは再読み込みだ。
 - `ErrorBoundary` が失敗を見る時刻は、再試行の条件が決める。4xx を除かなければ、直せない失敗を数秒隠すことになる。
 
-`ErrorBoundary` ひとつとトーストで十分ではないかと問うこともできる。画面が二つか三つの製品ならもっともな話で、実際、層の数は製品が決める。 画面が一枚なら明け渡すものも一枚だけなので、範囲の差が見えない。画面の中に独立した領域が増えるほど、その差は大きくなる。
+`ErrorBoundary` ひとつとトーストで十分ではないかと問うこともできる。画面が二つか三つの製品ならもっともな話で、実際、層の数は製品が決める。画面が一枚なら明け渡すものも一枚だけなので、範囲の差が見えない。画面の中に独立した領域が増えるほど、その差は大きくなる。
 
 ただし数とは無関係に残るものがある。ツリーに `ErrorBoundary` をいくつ置いても `loader` が投げたものはそこへは行かず、再試行は投げた側の状態を解かないかぎり効かない。**減らせるのは層であって、これらの事実ではない。**
 

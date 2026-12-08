@@ -9,7 +9,7 @@ description: "Cuántos ErrorBoundary usar y dónde, comprobado en el código: qu
 keywords: "dónde colocar ErrorBoundary, ErrorBoundary rutas anidadas, diseño de ErrorBoundary, fallbackRender, useRouteError, revalidate, manejo de errores con useSuspenseQuery, condición de retry en TanStack Query"
 locale: es
 translationOf: '251203'
-sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
+sourceHash: b868987f06fcc5e8927a8e2d1129ab9975e54dc4c6e0fa64f749a5d2d0bd2747
 ---
 
 En esta entrada quiero hablar de cuántos `ErrorBoundary` tener y dónde ponerlos. Está pensada para desarrolladores frontend que construyen pantallas con React Router y TanStack Query y no terminan de decidir si un fallo debe recibirlo el `ErrorBoundary` de la ruta, `react-error-boundary` o `useQuery` con su `isError`. Al terminar, tendrás un criterio para decidir dónde va cada `ErrorBoundary` y una forma de ajustar el fallback y la condición de retry a cada sitio.
@@ -38,7 +38,7 @@ Ese alcance se divide en cuatro niveles.
 
 ![Rectángulos anidados: un ErrorBoundary de ruta contiene un ErrorBoundary de pantalla, y este contiene un ErrorBoundary de región y una caja de dentro del componente, una al lado de la otra. Desde la izquierda entran flechas: lo que lanzó el loader va al ErrorBoundary de ruta, lo lanzado durante el render va al ErrorBoundary de pantalla, el fallo de esa región va al ErrorBoundary de región, y lo que no lanza va a la caja de dentro del componente. Una flecha que sale hacia arriba de la caja de dentro del componente está tachada en rojo y marcada como que no sube](1.png?w=720)
 
-Son cuatro nombres pero solo dos tipos. Solo el `ErrorBoundary` de ruta es del router; los otros dos son el `ErrorBoundary` que colocas en el árbol. El `ErrorBoundary` de pantalla y el `ErrorBoundary` de región son el mismo componente y solo cambia dónde está enganchado. La fila de abajo, dentro del componente, es una rama que el propio componente dibuja.
+Son cuatro nombres pero solo dos tipos. Solo el `ErrorBoundary` de ruta es del router; los otros dos son el `ErrorBoundary` que colocas en el árbol. El `ErrorBoundary` de pantalla y el `ErrorBoundary` de región son el mismo componente y solo cambia dónde está enganchado. La fila de abajo, dentro del componente, no es un `ErrorBoundary` sino una rama que el propio componente dibuja.
 
 Las secciones siguientes ven por qué no puedes borrar ninguna fila de esta tabla.
 

@@ -8,7 +8,7 @@ description: "Cómo crecer como ingeniero frontend cuando la IA escribe el códi
 keywords: 'frontend en la era de la IA, desarrolladores en la era de la IA, vibe coding, agentic engineering, herramientas de programación con IA, Product Engineer, hoja de ruta profesional para frontend'
 locale: es
 translationOf: '260302'
-sourceHash: 7135554697621ed75556a69220ba85649cd3c3aa479b2ba7fe6f4fd2887e936f
+sourceHash: abb71332d2cf2d484dbc2aea1896d76a2e69f9be14b20814d05c2e9599415aca
 ---
 
 En esta publicación quiero hablar, desde una perspectiva personal, de cómo pueden crecer y sobrevivir los ingenieros en la era de la IA.

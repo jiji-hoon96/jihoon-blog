@@ -8,7 +8,7 @@ description: "Refactoring the meeting room reservation app from the second Toss 
 keywords: "Toss Frontend Fundamentals, frontend refactoring, React component decomposition, code review, Toss mock exam, frontend architecture"
 locale: en
 translationOf: '260328'
-sourceHash: f995dda85160a153d6fe7fa9a32ffdcba4724b9ed77ec76796cbf63365e20000
+sourceHash: 9a775ac75ba3b71bcf0885509ea05422d397921c11314f6143690d13ef55845c
 ---
 
 In this post, I want to share my experience refactoring the project from the second Toss Frontend Fundamentals mock exam.
@@ -131,7 +131,7 @@ export interface Reservation {
 }
 ```
 
-Why is separating domain models important? When business logic is coupled to UI components, changing that logic requires inspecting the component's rendering logic as well. When it exists independently in a `models/` directory, changes to business rules can be made separately from the UI. Perfect separation is difficult in practice, of course, but you can at least create a structure where people can predict that “this logic will be here.”
+Why is separating domain models important? When business logic is coupled to UI components, changing that logic requires inspecting the component's rendering logic as well. When it exists independently in a `models/` directory, changes to business rules can be made separately from the UI. Perfect separation is difficult in practice, of course, but you should at least create a structure where people can predict that “this logic will be here.”
 
 Once the domain models were separated, how much lighter could the UI become?
 

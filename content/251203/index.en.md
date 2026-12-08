@@ -9,7 +9,7 @@ description: "How many ErrorBoundaries to use and where, checked in source: what
 keywords: "React ErrorBoundary placement, nested route ErrorBoundary, ErrorBoundary design, fallbackRender, useRouteError, revalidate, useSuspenseQuery error handling, TanStack Query retry condition"
 locale: en
 translationOf: '251203'
-sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
+sourceHash: b868987f06fcc5e8927a8e2d1129ab9975e54dc4c6e0fa64f749a5d2d0bd2747
 ---
 
 In this post, I want to talk about how many `ErrorBoundary` components to have and where to put them. This is for frontend developers building screens with React Router and TanStack Query who keep weighing whether a failure should be received by the route's `ErrorBoundary`, by `react-error-boundary`, or by `useQuery`'s `isError`. By the end, you will have a criterion for deciding where `ErrorBoundary` goes, and a way to match the fallback and the retry condition to each place.
@@ -38,7 +38,7 @@ That radius splits into four levels.
 
 ![Nested rectangles: a route ErrorBoundary contains a screen ErrorBoundary, which in turn contains a region ErrorBoundary and an inside-the-component box side by side. Arrows enter from the left: what the loader threw goes to the route ErrorBoundary, what was thrown during render goes to the screen ErrorBoundary, that region's failure goes to the region ErrorBoundary, and what never throws goes to the inside-the-component box. An arrow pointing upward out of the inside-the-component box is crossed out in red and labeled as not travelling upward](1.png?w=720)
 
-There are four names but only two kinds. Only the route `ErrorBoundary` belongs to the router; the other two are `ErrorBoundary` you place in the tree. The screen `ErrorBoundary` and the region `ErrorBoundary` are the same component, differing only in where they are attached. The bottom row, inside the component, is a branch the component draws itself.
+There are four names but only two kinds. Only the route `ErrorBoundary` belongs to the router; the other two are `ErrorBoundary` you place in the tree. The screen `ErrorBoundary` and the region `ErrorBoundary` are the same component, differing only in where they are attached. The bottom row, inside the component, is not an `ErrorBoundary` but a branch the component draws itself.
 
 The sections below look at why you cannot delete any row of this table.
 

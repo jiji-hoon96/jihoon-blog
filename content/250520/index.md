@@ -585,7 +585,7 @@ Commit Phase는 내부적으로 다음과 같은 세밀한 순서로 동작한�
 2. **Mutation Phase**: `commitMutationEffects()`
    - 실제 DOM 조작이 수행되는 단계로, 새 노드 삽입, 기존 노드 수정, 불필요한 노드 삭제가 모두 여기서 일어난다. `componentWillUnmount`도 이 시점에 실행되는데, 아직 `current`가 이전 트리를 가리키고 있으므로 이전 상태를 읽을 수 있기 때문이다.
 3. **트리 교체**: `root.current = finishedWork`
-   - double buffering에서 workInProgress 트리가 current 트리로 승격되는 순간이다. 이 교체가 Mutation 후, Layout 전에 실행되는 것은 `componentWillUnmount`는 이전 트리를 읽어야 하므로 Mutation 단계에서, `componentDidMount`/`componentDidUpdate`는 새 트리를 읽어야 하므로 Layout 단계에서 실행되어야 하기 때문이다.
+   - double buffering에서 workInProgress 트리가 current 트리로 승격되는 순간이며, 이 교체는 Mutation 뒤, Layout 앞에 온다. `componentWillUnmount`는 이전 트리를 읽어야 해서 Mutation 단계에서, `componentDidMount`/`componentDidUpdate`는 새 트리를 읽어야 해서 Layout 단계에서 돌아야 하기 때문이다.
 4. **Layout Phase**: `commitLayoutEffects()`
 
    DOM 변경이 완료된 후, 새 DOM 상태를 기반으로 하는 작업들이 실행된다.

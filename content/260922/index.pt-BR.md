@@ -177,18 +177,18 @@ Rodei localmente o Kev-9B mencionado antes. É uma implementação de reproduç�
 
 Os números abaixo não são os do Jev. Os dados de treino do Kev são tarefas de decisão em inglês, e na medição do próprio autor o Kev-9B fica atrás do Jev até em tarefas em inglês. A taxa de automação com orçamento de erro de 5% vai de 0.45 a 0.57, contra 0.70 do Jev, e no MMLU-Pro é 0.52 contra 0.84. Além disso, a documentação da TypeSafe também declara, sobre o Jev, que [o inglês é a língua principal de treino e o CJK não está no mesmo nível](https://docs.typesafe.ai/models).
 
-O conjunto de avaliação saiu de 18 posts em coreano deste repositório. O critério de verdade dos rótulos é qual grafia este repositório usa de forma consistente para aquela palavra. Isso significa que o critério é o costume deste blog, em vez do consenso da comunidade de documentação técnica em coreano. Nas palavras em que os dois divergem, o modelo pode estar certo pelo critério da comunidade e errado por este.
+O conjunto de avaliação saiu de 18 posts em coreano do meu blog. O critério de verdade dos rótulos é qual grafia este blog usa de forma consistente para aquela palavra. Isso significa que o critério é o costume deste blog, em vez do consenso da comunidade de documentação técnica em coreano. Nas palavras em que os dois divergem, o modelo pode estar certo pelo critério da comunidade e errado por este.
 
-- **Conjunto do gate, 102 frases**: São palavras que o gate já conhece, então o gate de regex atual acerta 100% por definição. Há 23 **positivos**, que são frases contrafactuais em que palavras escritas em inglês no texto original, como `calendar`, `picker` e `adapter`, foram revertidas para a transliteração coreana, e 79 **negativos**, que são frases em que de fato aparecem palavras marcadas como exceção pelo `write-post.md`, como `리렌더링` ou `콜 스택`.
-- **Conjunto pendente, 60 frases**: São palavras que o gate nunca viu, o que em machine learning se chama conjunto :term[held-out]{key="held-out-set"}, e aqui a regex não pega um único positivo. Há 30 positivos, em que `loader`, `mutation` e `prefill`, que o texto só escreve em inglês, foram revertidos para transliteração, e 30 negativos com `리듀서`, `스냅샷` e `런타임`, que o texto só escreve em coreano.
+- **Palavras que o gate conhece, 102 frases**: Como o gate já as conhece, o gate de regex atual acerta 100% por definição. Há 23 frases em que passei para a transliteração coreana palavras escritas em inglês no texto original, como `calendar`, `picker` e `adapter`, ou seja, **frases a reverter**, e 79 frases em que de fato aparecem palavras marcadas como exceção pelo `write-post.md`, como `리렌더링` ou `콜 스택`, ou seja, **frases a manter**.
+- **Palavras que o gate nunca viu, 60 frases**: É o lado que em machine learning se chama :term[held-out]{key="held-out-set"}, e aqui a regex não pega uma única frase a reverter. Há 30 frases a reverter, em que `loader`, `mutation` e `prefill`, que o texto só escreve em inglês, foram passados para transliteração, e 30 frases a manter em que de fato aparecem `리듀서`, `스냅샷` e `런타임`, que o texto só escreve em coreano.
 
-![Diagrama do conjunto gate de 102 frases e do conjunto reservado de 60 frases, sua composição de positivos e negativos, e como o gate de regex cobre todo o primeiro mas não pega nenhum positivo do segundo](6.png?w=720)
+![Diagrama de como as 102 frases com palavras que o gate conhece e as 60 frases com palavras que ele nunca viu se dividem em frases a reverter e frases a manter, e de como a regex pega tudo no primeiro lado e nada no segundo](6.png?w=720)
 
-Deixo claro desde já a assimetria de que os positivos são frases contrafactuais que eu mesmo construí e os negativos são frases reais. E a amostra efetiva não é o número de frases, e sim o número de palavras. Como o rótulo é definido por palavra, as frases que contêm a mesma palavra não podem ser consideradas observações independentes. O conjunto do gate tem 24 tipos e o conjunto pendente, 13.
+Deixo claro desde já a assimetria de que as frases a reverter fui eu mesmo que construí e as frases a manter são frases reais. E a amostra efetiva não é o número de frases, e sim o número de palavras. Como o rótulo é definido por palavra, as frases que contêm a mesma palavra não podem ser consideradas observações independentes. As palavras que o gate conhece são 24 tipos, e as que ele nunca viu, 13.
 
 A tabela abaixo agrega apenas uma pergunta `noul`, a que pergunta “esta palavra deve ser revertida para o inglês?”. Coloquei quatro perguntas na mesma requisição, mas as outras três eram a forma negativa, uma variante em `Choice` e um julgamento sobre compostos cujos rótulos eu não consegui definir direito, então não as misturei aqui. A **fração de automação com orçamento de 5%** é a maior fração tal que, cortando de cima para baixo pela certeza, o erro da faixa acima do corte não passa de 5%.
 
-| | Conjunto do gate | Conjunto pendente |
+| | Palavras que o gate conhece | Palavras que o gate nunca viu |
 |---|---|---|
 | Frases / palavras | 102 / 24 tipos | 60 / 13 tipos |
 | Gate de regex atual | **1.000** | 0.500 |
@@ -203,15 +203,15 @@ A tabela abaixo agrega apenas uma pergunta `noul`, a que pergunta “esta palavr
 
 O baseline da classe majoritária é a nota de quem não lê a frase e chuta sempre o rótulo mais frequente. O modelo está abaixo disso.
 
-A última linha é a resposta deste experimento. **No conjunto pendente, por mais alto que eu colocasse o limiar, não houve uma única decisão que desse para tratar automaticamente dentro de 5% de erro.**
+A última linha é a resposta deste experimento. **Nas palavras que o gate nunca viu, por mais alto que eu colocasse o limiar, não houve uma única decisão que desse para tratar automaticamente dentro de 5% de erro.**
 
-Olhando a distribuição das predições, aparece o que aconteceu. O modelo respondeu “deve ser revertida” a todas as 162 frases. A todos os 37 tipos de palavra. Todas as frases que deveriam ser revertidas foram classificadas corretamente e todas as que deveriam ser mantidas foram classificadas incorretamente.
+Olhando a distribuição das predições, aparece o que aconteceu. O modelo respondeu “deve ser revertida” a todas as 162 frases. A todos os 37 tipos de palavra. Acertou todas as frases a reverter e errou todas as frases a manter.
 
-Por isso, o 0.500 das palavras que não estão no gate vem do equilíbrio do conjunto, não revela a capacidade do modelo.
+Por isso, o 0.500 das palavras que o gate nunca viu vem do equilíbrio do conjunto, não revela a capacidade do modelo.
 
-E, ainda assim, a certeza média foi 0.876. No conjunto do gate, 49% passaram de 0.9 de certeza, e o acerto real dessa faixa é 0.240.
+E, ainda assim, a certeza média foi 0.876. Nas palavras que o gate conhece, 49% passaram de 0.9 de certeza, e o acerto real dessa faixa é 0.240.
 
-A identidade estrutural também não se sustentou. Somando as probabilidades de “deve ser revertida” e “deve ficar como está”, a média no conjunto do gate deu 1.655, e todas as 102 frases se afastaram de 1 por mais de 0.1.
+A soma das duas probabilidades também não deu 1. Somando as probabilidades de “deve ser revertida” e “deve ficar como está”, a média nas palavras que o gate conhece deu 1.655, e todas as 102 frases se afastaram de 1 por mais de 0.1.
 
 É assim por design. As duas perguntas são avaliações separadas que não leem uma à outra, e a própria TypeSafe publicou na [página sobre jaggedness](https://docs.typesafe.ai/model-jaggedness/jev-1.13) um exemplo em que `refund` 0.72 e `not_refund` 0.47 somam 1.19.
 
@@ -235,32 +235,32 @@ E se eu der diretamente o conhecimento necessário para distinguir? O método de
 
 Peguei o parágrafo de regras que já está escrito no `write-post.md`, coloquei junto no `state` e rodei de novo. A entrada subiu de 100 tokens por frase para 450.
 
-O lado das palavras que estão no gate é :term[vazamento de dados]{key="data-leakage"}. Isso porque o material de referência lista pelo nome as palavras do gate e as palavras de exceção. Por isso, esse lado é um grupo de controle para ver “ele ao menos lê o material de referência?”, e o conjunto de palavras que não estão no gate é o que está sendo testado.
+O lado das palavras que o gate conhece é :term[vazamento de dados]{key="data-leakage"}. Isso porque o material de referência lista pelo nome as palavras do gate e as palavras de exceção. Por isso, esse lado é um grupo de controle para ver “ele ao menos lê o material de referência?”, e o que está sendo testado são as palavras que o gate nunca viu.
 
-| | Gate (vazamento) | Gate +regras | Pendente | Pendente +regras |
+| | Palavras conhecidas (vazamento) | Palavras conhecidas +regras | Palavras não vistas | Palavras não vistas +regras |
 |---|---|---|---|---|
 | Acurácia em `noul` | 0.225 | 0.676 | **0.500** | **0.500** |
 | Acurácia por palavra | 6/24 | | 7/13 | **5/13** |
-| Positivos corretos | 23/23 | 1/23 | 30/30 | 8/30 |
-| Negativos corretos | 0/79 | 68/79 | 0/30 | 22/30 |
+| Frases a reverter corretas | 23/23 | 1/23 | 30/30 | 8/30 |
+| Frases a manter corretas | 0/79 | 68/79 | 0/30 | 22/30 |
 | Automação com orçamento de 5% | 0.010 | 0.314 | 0.000 | 0.050 |
 | Latência mediana | 2,924ms | 6,903ms | 2,908ms | 6,918ms |
 
 A latência é inferência local rodada num M2 Max, então está em outro eixo em relação à latência da API do Jev vista antes. O que interessa aqui é que a inclusão do material de referência a multiplica por 2.4.
 
-No conjunto pendente, que é balanceado, a acurácia por frase foi de 0.500 para 0.500: não se moveu em nada. Por palavra, chegou a cair de 7/13 para 5/13.
+Nas palavras que o gate nunca viu, que são balanceadas, a acurácia por frase foi de 0.500 para 0.500: não se moveu em nada. Por palavra, chegou a cair de 7/13 para 5/13.
 
-![Antes e depois de colocar o parágrafo de regras no state, nas 60 frases fora do gate. Antes acertou as 30 frases a reverter e errou as 30 a manter; depois acertou 8 e 22. O total de acertos é 30 nas duas vezes](7.png?w=720)
+![Antes e depois de colocar o parágrafo de regras no state, nas 60 frases com palavras que o gate nunca viu. Antes acertou as 30 frases a reverter e errou as 30 a manter; depois acertou 8 e 22. O total de acertos é 30 nas duas vezes](7.png?w=720)
 
-O salto de 0.225 para 0.676 no conjunto do gate não pode ser interpretado como ganho de competência. Antes, ele dizia “reverter” para todas as 102 frases; com o material de referência, passou a responder isso em apenas 12. Os negativos subiram de 0/79 para 68/79, mas os positivos desabaram de 23/23 para 1/23.
+O salto de 0.225 para 0.676 nas palavras que o gate conhece não pode ser interpretado como ganho de competência. Antes, ele dizia “reverter” para todas as 102 frases; com o material de referência, passou a responder isso em apenas 12. As frases a manter subiram de 0/79 para 68/79, mas as frases a reverter desabaram de 23/23 para 1/23.
 
-Como naquele conjunto os negativos são 79 contra 23, uma constante do tipo “em geral, deixe como está” recebe automaticamente uma nota mais alta. Não aprendeu a distinguir, apenas mudou a inclinação.
+Como naquele conjunto as frases a manter são 79 contra 23, uma constante do tipo “em geral, deixe como está” recebe automaticamente uma nota mais alta. Não aprendeu a distinguir, apenas mudou a inclinação.
 
 Nem por isso o modelo deixa de ler as frases. São as mesmas frases das mesmas palavras, mas, ao receber o material de referência, as predições se espalharam frase a frase. O desvio padrão de `로더` foi de 0.096 para 0.217, e o de `뮤테이션`, de 0.042 para 0.236. Ele lê, mas não consegue distinguir.
 
 E este resultado também abala a interpretação da seção anterior. Se um único texto no state vira a saída inteira do avesso, o “reverte tudo” da primeira execução pode ter vindo da insuficiência do enunciado da pergunta, em vez de ser um limite do modelo. Este texto não conseguiu descartar essa possibilidade.
 
-Uma coisa melhorou bastante. A soma das probabilidades de “reverter” e “deixar” no conjunto pendente se aproximou, de 1.508 para 0.963, e as frases muito afastadas de 1 caíram de 59 para 18. Só que a acurácia não se moveu. Uma coisa é as probabilidades das duas perguntas baterem entre si; outra é essas probabilidades estarem certas.
+Uma coisa melhorou bastante. A soma das probabilidades de “reverter” e “deixar” nas palavras que o gate nunca viu se aproximou, de 1.508 para 0.963, e as frases muito afastadas de 1 caíram de 59 para 18. Só que a acurácia não se moveu. Uma coisa é as probabilidades das duas perguntas baterem entre si; outra é essas probabilidades estarem certas.
 
 ## O lugar dos modelos de decisão
 
@@ -275,7 +275,7 @@ Chegando até aqui é fácil pender para a conclusão de que essa categoria inte
 
 Só a linha de rerank é um indicador de qualidade de ranking de busca, então está num eixo diferente da acurácia das outras linhas.
 
-Dentro da distribuição, a regex ou um classificador ajustado ganham ou empatam. É o mesmo lugar em que a regex ganhou por 1.000 a 0.225 no meu conjunto do gate. Se dá para juntar rótulos, treinar um modelo pequeno sai mais barato, mais rápido e mais preciso. Isso é o que já se faz há muito tempo.
+Dentro da distribuição, a regex ou um classificador ajustado ganham ou empatam. É o mesmo lugar em que a regex ganhou por 1.000 a 0.225 nas palavras que o meu gate conhece. Se dá para juntar rótulos, treinar um modelo pequeno sai mais barato, mais rápido e mais preciso. Isso é o que já se faz há muito tempo.
 
 **A distância se abre quando a distribuição é nova e não há rótulos.** No spam :term[fora da distribuição]{key="out-of-distribution"}, 98.6% contra 73.0%. O classificador ajustado desmorona diante de um formato que nunca viu, e este lado aguenta. O lugar dos modelos de decisão é a decisão para a qual não dá para juntar dados, rotular e treinar. É onde a situação é nova toda vez, os rótulos não se acumulam e mesmo assim a decisão precisa sair em segundos.
 
@@ -307,7 +307,7 @@ Se, em vez de por categoria, reagrupamos por “o que se pergunta”, saem três
 
 ### Classificação e roteamento
 
-Classificar 1,500 e-mails, classificar documentos fiscais, classificar 1,891 anúncios de concorrentes em 19 segundos por $0.12, 14 typed checks num único diff de PR, detectar propaganda em notificações do Android, classificar 26 plantas de construção em 2.9 segundos. É a mesma forma do gate de transliteração do início. Como a tabela da seção anterior mostrou, é um lugar onde rótulos se acumulam todo dia, então, com o tempo, um classificador pequeno treinado nos próprios rótulos vence ou empata. A vantagem do Jev está no primeiro dia, quando ainda não há rótulos.
+Classificar 1,500 e-mails, classificar documentos fiscais, classificar 1,891 anúncios de concorrentes em 19 segundos por $0.12, 14 typed checks num único diff de PR, detectar propaganda em notificações do Android, classificar 26 plantas de construção em 2.9 segundos. Como a tabela da seção anterior mostrou, é um lugar onde rótulos se acumulam todo dia, então, com o tempo, um classificador pequeno treinado nos próprios rótulos vence ou empata. A vantagem do Jev está no primeiro dia, quando ainda não há rótulos.
 
 ### Loops de escolha de ação
 

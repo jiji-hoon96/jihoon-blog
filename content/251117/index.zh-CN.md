@@ -9,7 +9,7 @@ description: '把同一个错误从七个位置抛出去，只有四个能到达
 keywords: "前端错误处理, 错误传播, React ErrorBoundary, ErrorBoundary 接不住的东西, startTransition 错误, unhandledrejection, window onerror, React 19 onCaughtError, TanStack Query throwOnError, useSuspenseQuery 错误, react-router loader ErrorBoundary, React.lazy 分块加载失败, fetch 不会因为 404 而 reject"
 locale: zh-CN
 translationOf: '251117'
-sourceHash: 5c63a03393567fcb711dacf02ed65e14b7e3ce4bd5d7496499d312b3529c3d7b
+sourceHash: 315a7678a48a7955755e737ba3bcb497ab9d44e25e1562a2e863799d08547083
 ---
 
 这篇文章想聊聊前端里的错误能往上走到哪里。
@@ -27,7 +27,7 @@ sourceHash: 5c63a03393567fcb711dacf02ed65e14b7e3ce4bd5d7496499d312b3529c3d7b
 
 七个里只有四个到达 `ErrorBoundary`。剩下三个明明是在 `ErrorBoundary` 内部抛出的，却照样穿过 `ErrorBoundary` 跑到了全局。
 
-这篇文章按错误的种类逐个确认这个分叉是怎么产生的。编译期就结束的、渲染与生命周期里出现的、来自服务端数据的、页面切换时出现的、外部库抛出的，以及事件与异步里出现的。要查的是它们各自传播到哪里。接住的位置要分成几层、怎么恢复，这里不讨论。不了解传播路径就先画层，那些层会变成空盒子，所以顺序是这样安排的。
+这篇文章按错误的种类逐个确认这个分叉是怎么产生的。编译期就结束的、渲染与生命周期里出现的、来自服务端数据的、页面切换时出现的、外部库抛出的，以及事件与异步里出现的。接住的位置要分成几层、怎么恢复，这里不讨论。不了解传播路径就先画层，那些层会变成空盒子，所以顺序是这样安排的。
 
 确认用了两种方式。库的行为不靠记忆，而是打开本地安装的源码来读；能靠抛出来确认的，就在上面的组件里真的跑一遍。
 
@@ -65,7 +65,7 @@ Event handlers, Server side rendering, Errors thrown in the error boundary itsel
 
 `startTransition` 之所以是例外，是因为它内部的工作会经过 React 的调度器。React 亲手包住了那次执行，所以能接住并送回树里。同样的道理，`setTimeout` 接不住。那个回调运行的时候，React 已经不在那里了。
 
-而且，函数组件做不出 `ErrorBoundary`。
+首先要知道一件事：函数组件做不出 `ErrorBoundary`。
 
 React 遇到抛出的错误时，会从那个位置朝父级往上走，寻找接住它的边界。负责这次遍历的 `throwException` 看的是每个 fiber 上挂的 `tag`，而它会停下来的值只有类组件和根两个。函数组件的 `tag` 不是这两个，所以查找就这么走过去了。**它当不了边界，不是因为没有 API，而是因为查找压根就不往里看**。
 

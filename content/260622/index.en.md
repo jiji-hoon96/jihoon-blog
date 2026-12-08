@@ -8,7 +8,7 @@ description: "After prompts gave way to context engineering, what comes next? An
 keywords: 'context engineering, harness design, AI agent evals, agent evaluation, containment, agent isolation, AI trends 2026, prompt engineering, LLM agents, beyond token efficiency'
 locale: en
 translationOf: '260622'
-sourceHash: f983f870c83abb2bb116e19d4449e5a126b22b43350df98ca8228b6b1c22a50d
+sourceHash: 62bee0c82403f9bc0248033fd7f0a3afc598a22943d6303e71976ad721e679c7
 ---
 
 In this post, I want to look at what may come after prompt engineering and context engineering.
@@ -115,7 +115,7 @@ The article divides agent risk into three branches: **user misuse**, in which a 
 
 They see a limit to “having a person supervise every action.” Claude Code initially sought safety by asking the user to approve each write, execution, and network-access request, but telemetry showed that users simply approved about 93% of the prompts. As approval windows multiply, **approval fatigue** sets in and people pay less attention to each one. A probabilistic defense that depends on human clicks retains gaps.
 
-So the center of gravity moves from “monitor what the agent is doing” to “restrict what the agent can do in the first place.” Defenses are layered across three levels: the **environment layer**, including sandboxes, VMs, and egress controls; the **model layer**, including system prompts and classifiers; and the **external-content layer**, including MCP, plugins, and search results. And they **put the environment layer, which blocks actions deterministically, in place first**.
+So the center of gravity moves from “monitor what the agent is doing” to “restrict what the agent can do in the first place.” Defenses are layered across three levels: the **environment layer**, including sandboxes, VMs, and egress controls; the **model layer**, including system prompts and classifiers; and the **external-content layer**, including MCP, plugins, and search results. Their principle is to **put the environment layer, which blocks actions deterministically, in place first**.
 
 Model-layer defenses are also strong. On Gray Swan’s benchmark for testing prompt injection, the one-shot attack success rate is top-tier at about 0.1%. Even so, 100 adaptive attempts raise it to 5-6%, and probabilistic defenses inherently cannot achieve a 100% hit rate. So they put in place the hard boundary that is hit last. (They say introducing OS-level sandboxing reduced approval prompts by 84%. The safety mechanism reduced friction instead.)
 
@@ -125,7 +125,7 @@ This may seem remote from token efficiency, but both ask, “What should the age
 
 In one, an internal red team phished an employee into running Claude Code with a malicious prompt. A quietly inserted instruction made it read `~/.aws/credentials` and POST the contents externally; it succeeded in 24 of 25 attempts. Because the user had typed the instruction directly, the model classifier saw nothing suspicious. Instead of a smart model, it was the environmental boundary that kept credentials outside the sandbox in the first place, together with egress control, that stopped it.
 
-The other case is subtler. An egress allowlist correctly allowed `api.anthropic.com`, but a file planted by an attacker used the attacker’s own API key to call Anthropic’s file-upload API, causing data to leave through the attacker’s account. The sandbox worked perfectly, yet the data still leaked. The lesson was that an allowlist must be understood as “permission for every capability available through that domain” instead of a “destination filter.” This is also where the principle Anthropic repeatedly stresses comes from. Proven hypervisors, syscall filters, and container runtimes held up; what actually broke were the components Anthropic had built on top of them.
+The other case is subtler. An egress allowlist correctly allowed `api.anthropic.com`, but a file planted by an attacker used the attacker’s own API key to call Anthropic’s file-upload API, causing data to leave through the attacker’s account. The sandbox worked perfectly, yet the data still leaked. The lesson was that an allowlist must be understood as “permission for every capability available through that domain” instead of a “destination filter.” This is the principle Anthropic repeatedly stresses: proven hypervisors, syscall filters, and container runtimes held up; what actually broke were the components Anthropic had built on top of them.
 
 Removing unused MCP tools belongs to the same context. It saves money while also reducing the attack surface. A design kept lean is cheaper, more accurate, and safer.
 

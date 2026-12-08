@@ -9,7 +9,7 @@ description: 'Lanza el mismo error desde siete sitios y solo cuatro llegan al Er
 keywords: "manejo de errores frontend, propagación de errores, React ErrorBoundary, qué no captura ErrorBoundary, error en startTransition, unhandledrejection, window onerror, React 19 onCaughtError, TanStack Query throwOnError, error en useSuspenseQuery, react-router loader ErrorBoundary, React.lazy fallo al cargar chunk, fetch no rechaza con 404"
 locale: es
 translationOf: '251117'
-sourceHash: 5c63a03393567fcb711dacf02ed65e14b7e3ce4bd5d7496499d312b3529c3d7b
+sourceHash: 315a7678a48a7955755e737ba3bcb497ab9d44e25e1562a2e863799d08547083
 ---
 
 En este artículo quiero hablar de hasta dónde sube un error en el frontend.
@@ -27,7 +27,7 @@ El widget de abajo es ese experimento. Si eliges a la izquierda el sitio desde e
 
 De los siete, solo cuatro llegan al `ErrorBoundary`. Los otros tres se lanzan dentro del `ErrorBoundary` y aun así atraviesan ese mismo `ErrorBoundary` y salen al ámbito global.
 
-En este artículo compruebo por qué aparece esa división, tipo de error por tipo de error: los que terminan en tiempo de compilación, los que salen del render y del ciclo de vida, los que vienen de los datos del servidor, los que salen en la navegación, los que lanzan las bibliotecas externas y los que salen de eventos y código asíncrono. La idea es averiguar hacia dónde propaga cada uno. En cuántas capas dividir el lado que recibe, y cómo deshacer el fallo, no se tratan aquí. Dibujar capas sin conocer las rutas de propagación deja esas capas vacías, y por eso el orden es este.
+En este artículo compruebo por qué aparece esa división, tipo de error por tipo de error: los que terminan en tiempo de compilación, los que salen del render y del ciclo de vida, los que vienen de los datos del servidor, los que salen en la navegación, los que lanzan las bibliotecas externas y los que salen de eventos y código asíncrono. En cuántas capas dividir el lado que recibe, y cómo deshacer el fallo, no se tratan aquí. Dibujar capas sin conocer las rutas de propagación deja esas capas vacías, y por eso el orden es este.
 
 Lo comprobé de dos maneras. El comportamiento de las bibliotecas lo leí abriendo las fuentes instaladas en lugar de fiarme de la memoria, y todo lo que podía confirmarse lanzando lo ejecuté de verdad en el widget de arriba.
 
@@ -65,7 +65,7 @@ El resultado del widget encaja exactamente con esa frase. Siete sitios se repart
 
 `startTransition` es la excepción porque el trabajo que hay dentro pasa por el planificador de React. React envuelve esa ejecución con sus propias manos, así que puede capturarla y devolverla al árbol. Por la misma razón `setTimeout` no se puede capturar: cuando ese callback se ejecuta, React ya no está ahí.
 
-Además, con un componente de función no se puede construir un `ErrorBoundary`.
+Antes hay que saber una cosa: con un componente de función no se puede construir un `ErrorBoundary`.
 
 Cuando React se encuentra con un error lanzado, sube desde ese punto hacia el padre buscando el límite que lo reciba. `throwException`, que se encarga de ese recorrido, mira el `tag` que lleva cada fiber, y los únicos valores en los que se detiene son componente de clase y raíz. El `tag` de un componente de función no es ninguno de los dos, así que la búsqueda pasa de largo. **No llega a ser un límite no porque falte la API, sino porque la búsqueda ni siquiera lo mira.**
 

@@ -9,7 +9,7 @@ description: '同じエラーを七か所から投げてみると、ErrorBoundar
 keywords: "フロントエンド エラーハンドリング, エラー伝播, React ErrorBoundary, ErrorBoundary が捕まえないもの, startTransition エラー, unhandledrejection, window onerror, React 19 onCaughtError, TanStack Query throwOnError, useSuspenseQuery エラー, react-router loader ErrorBoundary, React.lazy チャンク読み込み失敗, fetch は 404 で reject しない"
 locale: ja
 translationOf: '251117'
-sourceHash: 5c63a03393567fcb711dacf02ed65e14b7e3ce4bd5d7496499d312b3529c3d7b
+sourceHash: 315a7678a48a7955755e737ba3bcb497ab9d44e25e1562a2e863799d08547083
 ---
 
 今回の記事では、フロントエンドでエラーがどこまで登るのかについて話してみたい。
@@ -27,7 +27,7 @@ sourceHash: 5c63a03393567fcb711dacf02ed65e14b7e3ce4bd5d7496499d312b3529c3d7b
 
 七つのうち四つだけが `ErrorBoundary` に届く。残りの三つは `ErrorBoundary` の中で投げられたのに、`ErrorBoundary` をそのまま素通りしてグローバルへ出ていく。
 
-この記事では、その分かれ目がなぜ生まれるのかをエラーの種類ごとに確認する。コンパイル時に終わるもの、レンダーとライフサイクルで出るもの、サーバーデータから来るもの、ページ遷移で出るもの、外部ライブラリが投げるもの、イベントと非同期で出るものだ。それぞれがどこへ伝播するのかを調べていく。受け取る場所を何層に分けるのか、どう戻すのかは扱わない。伝播経路を知らないまま層から描くと、その層が空の箱になるので順番をこうした。
+この記事では、その分かれ目がなぜ生まれるのかをエラーの種類ごとに確認する。コンパイル時に終わるもの、レンダーとライフサイクルで出るもの、サーバーデータから来るもの、ページ遷移で出るもの、外部ライブラリが投げるもの、イベントと非同期で出るものだ。受け取る場所を何層に分けるのか、どう戻すのかは扱わない。伝播経路を知らないまま層から描くと、その層が空の箱になるので順番をこうした。
 
 確認は二通りで行った。ライブラリの挙動は記憶ではなくインストール済みのソースを開いて読み、投げて確かめられるものは上のウィジェットで実際に動かした。
 
@@ -65,7 +65,7 @@ Event handlers, Server side rendering, Errors thrown in the error boundary itsel
 
 `startTransition` が例外である理由は、その中の作業が React のスケジューラを通るからだ。React がその実行を自分の手で包んでいるので、捕まえてツリーへ戻せる。同じ理由で `setTimeout` は捕まえられない。そのコールバックが回る時点では、React はもうその場にいない。
 
-そして、関数コンポーネントでは `ErrorBoundary` を作れない。
+まず知っておくことが一つある。関数コンポーネントでは `ErrorBoundary` を作れない。
 
 React は投げられたエラーに出会うと、その場所から親の方向へ登りながら受け取る境界を探す。その巡回を担う `throwException` は fiber ごとに付いている `tag` を見るのだが、立ち止まる値はクラスコンポーネントとルートの二つだけだ。関数コンポーネントの `tag` はその二つではないので、探索はそのまま通り過ぎる。**境界になれない理由は API がないからではなく、探索がそもそも覗き込まないからだ**。
 

@@ -9,7 +9,7 @@ description: "Como agentes carregam CLAUDE.md, AGENTS.md, SKILL.md e regras do C
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, regras do Cursor, copilot-instructions.md, arquivos de contexto, agente de programação com IA, Claude Code, estudo ETH Zurich AGENTS.md"
 locale: pt-BR
 translationOf: '260529'
-sourceHash: 1d80e6d7b71178c6fa973ff50f3fd909e67b19a2f47f2f135903389cc0266efa
+sourceHash: db3f494f151e36bbfe81a4afdb96e2da30edf33d44e11eba8740fdaf786547c3
 ---
 
 Neste post, quero falar sobre os arquivos de contexto que os agentes de programação com IA leem.
@@ -162,7 +162,7 @@ Então, por que o modelo segue apenas parte das instruções presentes no contex
 
 Se você já viu um agente de IA confundir o contexto da conversa ou esquecer mais adiante algo que foi dito claramente antes, isso é uma forma de **alucinação (Hallucination)**. Em geral, pensamos primeiro em alucinação como “inventar fatos inexistentes”, mas academicamente ela se divide em três tipos. O survey de 2023 da equipe de Yue Zhang (“Siren's Song in the AI Ocean”) os classifica como **conflito com a entrada** (gerar algo diferente do que o usuário informou explicitamente), **conflito com o contexto** (contradizer algo que o próprio modelo gerou antes) e **conflito factual** (discordar do conhecimento de mundo).
 
-Ignorar instruções de arquivos de contexto é o primeiro desses tipos, o conflito com a entrada. Ao processar a entrada, o modelo trata parte das informações como se elas “não existissem”.
+Ignorar instruções de arquivos de contexto não é conflito factual, e sim o primeiro desses tipos, o conflito com a entrada. Ao processar a entrada, o modelo trata parte das informações como se elas “não existissem”.
 
 E essa alucinação não pode ser eliminada por completo. Uma equipe da Universidade Nacional de Singapura demonstrou isso matematicamente por meio da teoria da aprendizagem. Nenhum LLM consegue aprender todas as funções computáveis e, portanto, enquanto for usado como solucionador de problemas de propósito geral, inevitavelmente alucinará em algum ponto.
 
@@ -195,9 +195,9 @@ A recomendação do Aider mencionada antes, de “200 linhas” e “como entra 
 
 Os arquivos de contexto mudam de uma ferramenta para outra no nome, no local e no momento em que são lidos. Só neste artigo vimos CLAUDE.md, AGENTS.md, SKILL.md, regras do Cursor, copilot-instructions.md e MEMORY.md. Qual ferramenta oferece suporte a qual arquivo continua mudando. Decorar uma lista de arquivos fica obsoleto rapidamente.
 
-Por isso, este artigo não recomenda um formato de arquivo específico; ele tentou desenvolver um olhar capaz de enxergar como os agentes leem esses arquivos. Depois de entender por que CLAUDE.md é injetado como user message, por que cada ferramenta lê o mesmo AGENTS.md de um jeito diferente e por que as instruções se enfraquecem no meio do contexto, fica mais fácil olhar para um novo formato de arquivo de contexto e perceber rapidamente “quando ele é carregado e com que força atua”.
+Por isso, o que tentei fazer neste artigo foi, mais do que recomendar um formato de arquivo específico, desenvolver um olhar capaz de enxergar como os agentes leem esses arquivos. Depois de entender por que CLAUDE.md é injetado como user message, por que cada ferramenta lê o mesmo AGENTS.md de um jeito diferente e por que as instruções se enfraquecem no meio do contexto, fica mais fácil olhar para um novo formato de arquivo de contexto e perceber rapidamente “quando ele é carregado e com que força atua”.
 
-**O modelo já sabe muitas coisas.** Como mostrou o estudo da ETH Zurich, encher um arquivo de contexto com todo tipo de informação não faz o agente segui-lo melhor. É preferível manter apenas o que o modelo provavelmente não conhece — convenções específicas do projeto, ferramentas não convencionais e erros do passado — e remover o restante. Escrever um arquivo de contexto longo e escrevê-lo bem são problemas diferentes.
+**O modelo já sabe muitas coisas.** É a intuição que tirei do estudo da ETH Zurich. Encher um arquivo de contexto com todo tipo de informação não faz o agente segui-lo melhor. É preferível manter apenas o que o modelo provavelmente não conhece — convenções específicas do projeto, ferramentas não convencionais e erros do passado — e remover o restante. Escrever um arquivo de contexto longo e escrevê-lo bem são problemas diferentes.
 
 Em vez de ampliar CLAUDE.md para centenas de linhas agora mesmo, recomendo que quem leu este artigo investigue ao menos uma vez quando, onde e com que força as ferramentas que já usa leem esse arquivo. Acredito que essa compreensão cria uma base estável, independentemente de como os formatos de arquivo mudarem.
 

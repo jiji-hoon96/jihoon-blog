@@ -9,7 +9,7 @@ description: "梳理 TanStack Query 的 queryKey 管理方式如何从内联数�
 keywords: "queryKey, query key factory, TanStack Query queryKey, queryKey 编写规则, queryOptions, setQueryData, TkDodo query keys, query-key-factory, React Query v5, 查询失效"
 locale: zh-CN
 translationOf: '260104'
-sourceHash: a5a57ebc29b379a418f5d2873f65c0bfc73e73cbfee3cf33434db28aff531635
+sourceHash: 17117d2b3e0941122e8a1bc6cefe3a1816f69ac4f4e1a8f7ef2d3e8f606081a8
 ---
 
 这篇文章想聊一聊 TanStack Query 的 queryKey。
@@ -350,7 +350,7 @@ const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // Use
 
 **queryOptions 的类型推断完全依赖于 queryKey 和 queryFn 在同一处声明。** 要把 queryFn 的返回类型刻进 queryKey，两者就必须在同一个地方定义。
 
-这一点改变了 query key factory 的设计方向。上一代模式更注重把 queryKey 管理拆分成独立的抽象单元，而 v5 恰好相反，建议重新把 queryKey 和 queryFn 绑定为一个单元。TkDodo 甚至表示，“拆开 queryKey 和 queryFn 是一个错误”。键归根结底是函数依赖的集合，两者本来就无法割裂。
+这一点也会影响 query key factory 该如何设计。上一代模式更注重把 queryKey 管理拆分成独立的抽象单元，而 v5 恰好相反，建议重新把 queryKey 和 queryFn 绑定为一个单元。TkDodo 甚至表示，“拆开 queryKey 和 queryFn 是一个错误”。键归根结底是函数依赖的集合，两者本来就无法割裂。
 
 
 ## 实践中的 queryOptions 组合模式

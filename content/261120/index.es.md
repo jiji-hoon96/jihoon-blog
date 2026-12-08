@@ -8,7 +8,7 @@ description: 'La pantalla inicial de Toss Bank descarga 42 MB. Size e Initiator 
 keywords: 'Chrome DevTools Network, cómo usar la pestaña Network, pila asíncrona Initiator, Disable cache primera visita, imágenes loading lazy, Resource Timing transferSize, canvas getImageData CORS, optimizar transferencia de imágenes'
 locale: es
 translationOf: '261120'
-sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
+sourceHash: 8f08b24ecf0b534ca84a999273c72a6259371ad6dab883e0f3f3ed8bc21c53fe
 ---
 En este artículo voy a seguir hasta el final la cantidad de datos transferidos por una página con el panel Network de Chrome DevTools.
 
@@ -79,7 +79,7 @@ Así se resume el proceso en un diagrama. El mismo PNG original se solicita por 
 
 ![Dos rutas solicitan el mismo PNG original. El img de la tarjeta con loading lazy hace una solicitud cuando se acerca a la pantalla, con Initiator Parser. new Image() del script solicita las 24 imágenes en cuanto llegan los datos del feed, con Initiator Script; después dibuja los originales recibidos en canvas del mismo tamaño y usa getImageData para leer un píxel. Con un original de 3200x2160, el canvas ocupa unos 27.6 MB. La segunda solicitud ocupa 0 B si la caché está activada y vuelve a descargarse con Disable cache](3.png?w=720)
 
-Esta diferencia solo se puede ver en Initiator de DevTools. Resource Timing dentro de la página no permite distinguirlas. Las miniaturas recibidas con `new Image()` también aparecen con `initiatorType` igual a `"img"`. La especificación clasifica las solicitudes creadas al procesar el `src` de un elemento img como `img`, y `new Image()` también es un elemento img.
+Esta diferencia se ve en Initiator de DevTools. Resource Timing dentro de la página no permite distinguirlas. Las miniaturas recibidas con `new Image()` también aparecen con `initiatorType` igual a `"img"`. La especificación clasifica las solicitudes creadas al procesar el `src` de un elemento img como `img`, y `new Image()` también es un elemento img.
 
 ## Un canvas del tamaño original y CORS
 

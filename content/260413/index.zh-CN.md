@@ -8,7 +8,7 @@ description: '以 Eric Evans 与 Martin Fowler 的定义，梳理领域、领域
 keywords: "领域模型, 领域对象, 领域对象模型, 领域模型 数据模型 区别, 实体 值对象, 领域驱动设计 术语, DDD 前端, Eric Evans"
 locale: zh-CN
 translationOf: '260413'
-sourceHash: 1b3ce0aa6168ca0e252af3ea27ece63961a4af7639cf092b2a1ef3826d86d78e
+sourceHash: c21d546db4172a598ee21fd22598d7270d789882f25761b9daed904fecbb1edf
 ---
 
 这篇文章想聊聊领域、领域模型、领域对象与领域对象模型之间到底有什么区别。

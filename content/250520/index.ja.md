@@ -9,7 +9,7 @@ description: "React Fiberアーキテクチャを、Stack ReconcilerからFiber�
 keywords: "React Fiber, React Fiberアーキテクチャ, Stack Reconciler, Concurrent Mode, React 18 concurrency, useTransition, useDeferredValue, Suspense, Reactレンダリングの仕組み, Reactソースコード解析, Virtual DOM, Reconciliation, Lane優先度, フロントエンド面接"
 locale: ja
 translationOf: '250520'
-sourceHash: fb6e9bf2ef3dae96cca2666bcd43de89ba2a7e548dc0adcb52b3ec0e1aa84430
+sourceHash: 1039e3abf03bd95d1a4c92769a8d943ec322654e829b103bedb8c5a911f64a40
 ---
 
 今回は、Reactの心臓部ともいえるFiberアーキテクチャについて話したい。
@@ -634,8 +634,7 @@ Concurrent Modeでは、中断中のコンポーネントの兄弟ノードを�
 React 18の`renderToPipeableStream`はSuspense境界を活用する。
 
 - **サーバー**：Suspense境界が中断すると、フォールバックHTMLを先に送信し、データの準備ができたら後から`<script>` タグで実際の内容をストリーミングする
-- **クライアント（Selective Hydration）**：各Suspense境界を独立してハイドレーションできる。ユーザーがまだハイドレーションされていない領域をクリックすると、`SelectiveHydrationLane`を通じてその境界のハイドレーションを優先的に処理
-してからイベントをディスパッチする
+- **クライアント（Selective Hydration）**：各Suspense境界を独立してハイドレーションできる。ユーザーがまだハイドレーションされていない領域をクリックすると、`SelectiveHydrationLane`を通じてその境界のハイドレーションを優先的に処理してからイベントをディスパッチする
 
 これらすべてが可能なのは、各Suspense境界が独立してスケジュール可能なFiberノードだからだ。結局のところ、Fiberアーキテクチャの「作業を分割し、優先度を付け、中断・再開できる」という中心的な設計が、こうした機能の土台となっている。
 

@@ -8,7 +8,7 @@ description: '在 AI 代替人编写代码的时代，前端工程师该如何�
 keywords: 'AI 时代前端, AI 时代开发者, vibe coding, agentic engineering, AI 编程工具, Product Engineer, 前端职业路线图'
 locale: zh-CN
 translationOf: '260302'
-sourceHash: 7135554697621ed75556a69220ba85649cd3c3aa479b2ba7fe6f4fd2887e936f
+sourceHash: abb71332d2cf2d484dbc2aea1896d76a2e69f9be14b20814d05c2e9599415aca
 ---
 
 这篇文章想从个人视角聊一聊：在 AI 时代，工程师该如何成长并生存下去。

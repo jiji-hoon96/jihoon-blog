@@ -6,7 +6,7 @@ date: '2026-03-02'
 categories: frontend carreira IA
 locale: pt-BR
 translationOf: '260302'
-sourceHash: 7135554697621ed75556a69220ba85649cd3c3aa479b2ba7fe6f4fd2887e936f
+sourceHash: abb71332d2cf2d484dbc2aea1896d76a2e69f9be14b20814d05c2e9599415aca
 description: "Como crescer como engenheiro frontend quando a IA escreve o código: validação, especificação e discernimento, a partir de Karpathy, Vercel v0 e METR."
 keywords: 'frontend na era da IA, desenvolvedor na era da IA, vibe coding, agentic engineering, ferramentas de programação com IA, Product Engineer, plano de carreira para frontend'
 ---

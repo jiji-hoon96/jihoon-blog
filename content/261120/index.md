@@ -76,7 +76,7 @@ Initiator 열은 누가 이 요청을 만들었는지 보여준다. 레퍼런스
 
 ![같은 원본 PNG 를 요청하는 두 경로. 카드의 img loading lazy 는 화면에 가까워지면 Initiator Parser 로 요청한다. 스크립트의 new Image() 는 피드 데이터가 오면 24장 전부를 Initiator Script 로 요청하고, 받은 원본을 같은 크기의 canvas 에 그린 뒤 getImageData 로 픽셀 1개를 읽는다. 3200x2160 원본이면 canvas 는 약 27.6 MB 다. 두 번째 요청은 캐시가 켜져 있으면 0 B 이고 Disable cache 면 다시 받는다](3.png?w=720)
 
-이 구분은 DevTools 의 Initiator 에서만 볼 수 있다. 페이지 안의 Resource Timing 으로는 구분되지 않는다. `new Image()` 로 받은 썸네일도 `initiatorType` 이 `"img"` 로 찍혔다. 명세가 img 요소의 `src` 를 처리하며 생긴 요청을 `img` 로 분류하고, `new Image()` 도 img 요소이기 때문이다.
+이 구분을 볼 수 있는 곳은 DevTools 의 Initiator 다. 페이지 안의 Resource Timing 으로는 구분되지 않는다. `new Image()` 로 받은 썸네일도 `initiatorType` 이 `"img"` 로 찍혔다. 명세가 img 요소의 `src` 를 처리하며 생긴 요청을 `img` 로 분류하고, `new Image()` 도 img 요소이기 때문이다.
 
 ## 원본 크기 canvas 와 CORS
 

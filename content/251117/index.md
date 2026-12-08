@@ -62,7 +62,7 @@ Event handlers, Server side rendering, Errors thrown in the error boundary itsel
 
 `startTransition` 이 예외인 이유는 그 안의 작업이 React 의 스케줄러를 거치기 때문이다. React 가 그 실행을 자기 손으로 감싸고 있으므로 잡아서 트리로 되돌릴 수 있다. 같은 이유로 `setTimeout` 은 못 잡는다. 그 콜백이 도는 시점에는 React 가 그 자리에 없다.
 
-그리고 함수 컴포넌트로는 `ErrorBoundary` 를 만들 수 없다.
+우선 알아 둘 것이 하나 있다. 함수 컴포넌트로는 `ErrorBoundary` 를 만들 수 없다.
 
 React 는 던져진 에러를 만나면 그 자리에서 부모 방향으로 올라가며 받을 경계를 찾는다. 그 순회를 맡은 `throwException` 은 fiber 마다 붙어 있는 `tag` 를 보는데, 멈춰 서는 값은 클래스 컴포넌트와 루트 둘뿐이다. 함수 컴포넌트의 `tag` 는 그 둘이 아니라서 탐색이 그냥 지나친다. **경계가 되지 못하는 이유는 API 가 없어서가 아니라 탐색이 애초에 들여다보지 않기 때문이다.**
 

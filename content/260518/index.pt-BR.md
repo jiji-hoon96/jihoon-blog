@@ -8,7 +8,7 @@ description: "Gerenciamento de estado no frontend em sete categorias (local, glo
 keywords: "gerenciamento de estado no frontend, gerenciamento de estado React, TanStack Query, Server State Client State, State Colocation, Single Source of Truth"
 locale: pt-BR
 translationOf: '260518'
-sourceHash: 7b03882cbf72611c4465bda86f9527ccb3c7707e126ad4073222ccdf39062e5b
+sourceHash: 527724cd303769bc264fa492755911553afaf7cc6a20aed64519d2f17cd2946a
 ---
 
 Neste post, quero falar sobre **gerenciamento de estado (State Management)**. Não se trata de uma comparação entre bibliotecas. Mais importante do que decidir qual ferramenta é melhor é desenvolver uma percepção sobre como enxergar o estado e onde traçar seus limites.
@@ -45,7 +45,7 @@ Com essa pergunta em mente, abra uma página do serviço em que você trabalha h
 
 Quantos componentes existem nessa página? Mesmo em uma página simples, provavelmente há de dezenas a centenas de componentes formando uma árvore. Cada componente pode manter seu próprio estado, compartilhá-lo com componentes irmãos ou recebê-lo do pai. O estado também transita entre páginas; alguns valores precisam sobreviver a um refresh, enquanto outros devem desaparecer quando a aba é fechada.
 
-Por isso, **não conseguimos visualizar de imediato onde os inúmeros estados são declarados, como são atualizados e quando deixam de existir**. Conforme aumenta o número de componentes com papéis semelhantes, torna-se mais difícil tanto nomear estados quanto rastrear o código que os altera.
+O estado é difícil de gerenciar porque **não conseguimos visualizar de imediato onde os inúmeros estados são declarados, como são atualizados e quando deixam de existir**. Conforme aumenta o número de componentes com papéis semelhantes, torna-se mais difícil tanto nomear estados quanto rastrear o código que os altera.
 
 É assim que surge uma teia invisível. Um clique no componente A invalida os dados de B; a invalidação de B fecha a UI de C; ao fechar C, os dados digitados no formulário desaparecem. Se essa cadeia não estiver explicitada em nenhum lugar do código, teremos de reconstruir mentalmente toda a teia ao depurar um bug.
 
@@ -103,7 +103,7 @@ Por isso, o primeiro princípio do estado local é: **para tornar o código mais
 
 Estado global é aquele que precisa estar acessível de qualquer ponto da aplicação. Informações de login, tema, idioma e notificações (toasts) são possíveis candidatos.
 
-Estado local e estado global diferem no **contrato de referência**. O estado local assume o compromisso de que “isso só tem significado dentro deste componente”; já o estado global publica para todo o código o compromisso de que “esse valor pode ser acessado por esse nome em qualquer lugar da aplicação”. O compromisso do estado global é caro.
+A diferença entre estado local e estado global não para em “onde eles vivem”. Eles diferem no **contrato de referência**. O estado local assume o compromisso de que “isso só tem significado dentro deste componente”; já o estado global publica para todo o código o compromisso de que “esse valor pode ser acessado por esse nome em qualquer lugar da aplicação”. O compromisso do estado global é caro.
 
 Criar um estado global significa, na prática, adicionar **uma dependência implícita em toda a aplicação**.
 

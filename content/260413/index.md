@@ -123,7 +123,7 @@ const isSameMoney = (a: Money, b: Money) =>
   a.amount === b.amount && a.currency === b.currency;
 ```
 
-TaxFiling 은 id를 정체성의 기준으로 삼기에 Entity이다. (id 필드를 가졌다고 Entity가 되지는 않는다. "그 id로 같은지 다른지를 판단한다"는 점이 Entity를 정한다) Money 는 id 없이 amount와 currency의 조합으로만 식별되고, 모든 속성이 같으면 같은 값으로 간주된다.
+TaxFiling 은 id를 정체성의 기준으로 삼기에 Entity이다. id 필드를 가졌다고 Entity가 되지는 않고, "그 id로 같은지 다른지를 판단한다"는 점이 Entity를 정한다. Money 는 id 없이 amount와 currency의 조합으로만 식별되고, 모든 속성이 같으면 같은 값으로 간주된다.
 
 Entity는 ID 기반 비교, Value Object는 속성 기반 비교. 이 구분을 명확히 하면 상태 관리에서 "이 데이터가 같은 건지 다른 건지"를 판단하는 로직이 자연스럽게 정리된다. 리스트에서 아이템을 갱신할 때 Entity라면 ID로 찾아서 교체하고, Value Object라면 불변 교체(immutable replace)를 하는 식이다.
 

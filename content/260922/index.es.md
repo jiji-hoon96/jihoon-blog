@@ -177,18 +177,18 @@ Ejecuté en local el Kev-9B que mencioné antes. Es una implementación de repro
 
 Las cifras de abajo no son las de Jev. Los datos de entrenamiento de Kev son tareas de decisión en inglés, y en la medición de su propio autor Kev-9B queda por detrás de Jev incluso en tareas en inglés: su proporción de automatización con un presupuesto de error del 5% va de 0.45 a 0.57, mientras que la de Jev es 0.70, y en MMLU-Pro es 0.52 frente a 0.84. Además, la propia documentación de TypeSafe declara sobre Jev que [el inglés es su lengua principal de entrenamiento y el CJK no está al mismo nivel](https://docs.typesafe.ai/models).
 
-El conjunto de evaluación lo saqué de 18 artículos en coreano de este repositorio. El criterio de verdad de las etiquetas es con qué grafía escribe este repositorio esa palabra de forma consistente. Es decir, la referencia es la costumbre de este blog en lugar del consenso de la comunidad de documentación técnica coreana. En las palabras donde ambas cosas divergen, el modelo puede acertar según el criterio de la comunidad y fallar según este.
+El conjunto de evaluación lo saqué de 18 artículos en coreano de mi blog. El criterio de verdad de las etiquetas es con qué grafía escribe este blog esa palabra de forma consistente. Es decir, la referencia es la costumbre de este blog en lugar del consenso de la comunidad de documentación técnica coreana. En las palabras donde ambas cosas divergen, el modelo puede acertar según el criterio de la comunidad y fallar según este.
 
-- **Conjunto de la compuerta, 102 frases**: Son palabras que la compuerta ya conoce, así que la compuerta de expresiones regulares actual acierta el 100% por definición. Los **positivos** son 23 frases contrafácticas en las que palabras que el texto escribe en inglés, como `calendar`, `picker` o `adapter`, se han devuelto a su transcripción en hangul; los **negativos** son 79 frases en las que aparecen de verdad palabras que `write-post.md` declara como excepción, como `리렌더링` o `콜 스택`.
-- **Conjunto en reserva, 60 frases**: Son palabras que la compuerta no ha visto nunca, lo que en machine learning se llama conjunto :term[held-out]{key="held-out-set"}, y aquí la expresión regular no atrapa ni un solo positivo. Los positivos son 30 casos en los que `loader`, `mutation` y `prefill`, que el texto escribe solo en inglés, se han devuelto a su transcripción; los negativos son 30 casos con `리듀서`, `스냅샷` y `런타임`, que el texto escribe solo en hangul.
+- **Palabras que la compuerta conoce, 102 frases**: Como la compuerta ya las conoce, la compuerta de expresiones regulares actual acierta el 100% por definición. Hay 23 frases en las que pasé a su transcripción en hangul palabras que el texto escribe en inglés, como `calendar`, `picker` o `adapter`, es decir, **frases a revertir**; y 79 frases en las que aparecen de verdad palabras que `write-post.md` declara como excepción, como `리렌더링` o `콜 스택`, es decir, **frases a conservar**.
+- **Palabras que la compuerta nunca ha visto, 60 frases**: Es el lado que en machine learning se llama :term[held-out]{key="held-out-set"}, y aquí la expresión regular no atrapa ni una sola frase a revertir. Hay 30 frases a revertir en las que `loader`, `mutation` y `prefill`, que el texto escribe solo en inglés, pasan a su transcripción, y 30 frases a conservar en las que aparecen de verdad `리듀서`, `스냅샷` y `런타임`, que el texto escribe solo en hangul.
 
-![Diagrama del conjunto compuerta de 102 frases y el conjunto reservado de 60 frases, su composición de positivos y negativos, y cómo la compuerta regex cubre todo el primero pero no atrapa ningún positivo del segundo](6.png?w=720)
+![Diagrama de cómo las 102 frases con palabras que la compuerta conoce y las 60 frases con palabras que nunca ha visto se dividen en frases a revertir y frases a conservar, y de cómo la expresión regular atrapa todo en el primer lado y nada en el segundo](6.png?w=720)
 
-Dejo dicho de entrada el desequilibrio de que los positivos son frases contrafácticas escritas por mí y los negativos son frases reales. Y la muestra efectiva no es el número de frases, sino el número de palabras. Como la etiqueta se decide por palabra, las frases en las que aparece la misma palabra no son observaciones independientes. El conjunto de la compuerta tiene 24 palabras distintas y el conjunto en reserva, 13.
+Dejo dicho de entrada el desequilibrio de que las frases a revertir las escribí yo y las frases a conservar son frases reales. Y la muestra efectiva no es el número de frases, sino el número de palabras. Como la etiqueta se decide por palabra, las frases en las que aparece la misma palabra no son observaciones independientes. Las palabras que la compuerta conoce son 24 distintas, y las que nunca ha visto, 13.
 
 La tabla de abajo agrega solo una pregunta `noul`, la que pregunta «¿hay que devolver esta palabra al inglés?». Metí cuatro preguntas en la misma petición, pero las otras tres eran la forma negativa, una variante de `Choice` y un juicio sobre compuestos cuya etiqueta no conseguí fijar bien, así que no las mezclo aquí. La **proporción de automatización con presupuesto del 5%** es la proporción máxima que se obtiene cortando desde la confianza más alta hacia abajo sin que el error del tramo superior pase del 5%.
 
-| | Conjunto de la compuerta | Conjunto en reserva |
+| | Palabras que la compuerta conoce | Palabras que la compuerta nunca ha visto |
 |---|---|---|
 | Frases / palabras | 102 / 24 tipos | 60 / 13 tipos |
 | Compuerta de expresiones regulares actual | **1.000** | 0.500 |
@@ -203,15 +203,15 @@ La tabla de abajo agrega solo una pregunta `noul`, la que pregunta «¿hay que d
 
 La línea base de clase mayoritaria es la puntuación que se obtiene sin leer la frase, estampando siempre la etiqueta más frecuente. El modelo queda por debajo de eso.
 
-La última fila es la respuesta de este experimento. **En el conjunto en reserva, por muy alto que pusiera el umbral, no hubo ni una sola decisión que pudiera procesarse automáticamente dentro de un 5% de error.**
+La última fila es la respuesta de este experimento. **En las palabras que la compuerta nunca ha visto, por muy alto que pusiera el umbral, no hubo ni una sola decisión que pudiera procesarse automáticamente dentro de un 5% de error.**
 
-Mirando la distribución de predicciones se ve qué ocurrió. El modelo respondió «hay que devolverla» en las 162 frases. En las 37 palabras distintas, todas. Acertó todos los positivos y falló todos los negativos.
+Mirando la distribución de predicciones se ve qué ocurrió. El modelo respondió «hay que devolverla» en las 162 frases. En las 37 palabras distintas, todas. Acertó todas las frases a revertir y falló todas las frases a conservar.
 
-Por eso el 0.500 del conjunto en reserva es una cifra que sale del equilibrio del conjunto; no refleja la capacidad del modelo.
+Por eso el 0.500 de las palabras que la compuerta nunca ha visto es una cifra que sale del equilibrio del conjunto; no refleja la capacidad del modelo.
 
-Y con eso la confianza media era 0.876. En el conjunto de la compuerta, el 49% superó una confianza de 0.9, y el acierto real de ese tramo es 0.240.
+Y con eso la confianza media era 0.876. En las palabras que la compuerta conoce, el 49% superó una confianza de 0.9, y el acierto real de ese tramo es 0.240.
 
-Tampoco se cumplió la identidad estructural. Al sumar las probabilidades de «¿hay que devolverla?» y «¿hay que dejarla como está?», en el conjunto de la compuerta salió una media de 1.655, y las 102 frases se desviaron de 1 en más de 0.1.
+Tampoco se cumplió que las dos probabilidades sumaran 1. Al sumar las probabilidades de «¿hay que devolverla?» y «¿hay que dejarla como está?», en las palabras que la compuerta conoce salió una media de 1.655, y las 102 frases se desviaron de 1 en más de 0.1.
 
 Es así por diseño. Las dos preguntas son evaluaciones separadas que no se leen entre sí, y la propia TypeSafe incluye en su [página sobre jaggedness](https://docs.typesafe.ai/model-jaggedness/jev-1.13) un ejemplo en el que `refund` 0.72 y `not_refund` 0.47 suman 1.19.
 
@@ -235,32 +235,32 @@ Entonces, ¿cambia algo si le doy directamente el conocimiento que hace falta pa
 
 Cogí los párrafos de reglas que ya están escritos en `write-post.md`, los metí también en el `state` y volví a ejecutarlo. La entrada pasó de 100 tokens por frase a 450.
 
-El lado de las palabras de la compuerta es una :term[filtración de datos]{key="data-leakage"}, porque ese material de referencia enumera por su nombre tanto las palabras de la compuerta como las excepciones. Por eso ese lado es el grupo de control que sirve para ver «si al menos lee el material de referencia», y la prueba son las palabras que no están en la compuerta.
+El lado de las palabras que la compuerta conoce es una :term[filtración de datos]{key="data-leakage"}, porque ese material de referencia enumera por su nombre tanto las palabras de la compuerta como las excepciones. Por eso ese lado es el grupo de control que sirve para ver «si al menos lee el material de referencia», y la prueba son las palabras que la compuerta nunca ha visto.
 
-| | Compuerta (filtración) | Compuerta + reglas | Reserva | Reserva + reglas |
+| | Palabras conocidas (filtración) | Palabras conocidas + reglas | Palabras no vistas | Palabras no vistas + reglas |
 |---|---|---|---|---|
 | Exactitud de `noul` | 0.225 | 0.676 | **0.500** | **0.500** |
 | Exactitud por palabra | 6/24 | | 7/13 | **5/13** |
-| Positivos correctos | 23/23 | 1/23 | 30/30 | 8/30 |
-| Negativos correctos | 0/79 | 68/79 | 0/30 | 22/30 |
+| Frases a revertir correctas | 23/23 | 1/23 | 30/30 | 8/30 |
+| Frases a conservar correctas | 0/79 | 68/79 | 0/30 | 22/30 |
 | Automatización con presupuesto del 5% | 0.010 | 0.314 | 0.000 | 0.050 |
 | Latencia mediana | 2,924ms | 6,903ms | 2,908ms | 6,918ms |
 
 La latencia corresponde a inferencia local en un M2 Max, así que está en un eje distinto al de la latencia de la API de Jev que vimos antes. Aquí lo que importa es el factor de 2.4 al meter el material de referencia.
 
-En el conjunto en reserva, que está equilibrado, la exactitud por frase pasó de 0.500 a 0.500: no se movió en absoluto. Por palabra incluso bajó, de 7/13 a 5/13.
+En las palabras que la compuerta nunca ha visto, que están equilibradas, la exactitud por frase pasó de 0.500 a 0.500: no se movió en absoluto. Por palabra incluso bajó, de 7/13 a 5/13.
 
-![Antes y después de añadir el párrafo de reglas al state, en las 60 frases fuera de la compuerta. Antes acertó las 30 frases a revertir y falló las 30 a conservar; después acertó 8 y 22. El total de aciertos es 30 en ambos casos](7.png?w=720)
+![Antes y después de añadir el párrafo de reglas al state, en las 60 frases con palabras que la compuerta nunca ha visto. Antes acertó las 30 frases a revertir y falló las 30 a conservar; después acertó 8 y 22. El total de aciertos es 30 en ambos casos](7.png?w=720)
 
-El salto de 0.225 a 0.676 en el conjunto de la compuerta no puede interpretarse como una mejora de habilidad. Antes respondía «se devuelve» en las 102 frases, y al darle el material de referencia solo respondió así en 12. Los negativos subieron de 0/79 a 68/79, pero los positivos se hundieron de 23/23 a 1/23.
+El salto de 0.225 a 0.676 en las palabras que la compuerta conoce no puede interpretarse como una mejora de habilidad. Antes respondía «se devuelve» en las 102 frases, y al darle el material de referencia solo respondió así en 12. Las frases a conservar subieron de 0/79 a 68/79, pero las frases a revertir se hundieron de 23/23 a 1/23.
 
-En ese conjunto los negativos ganan por 79 a 23, así que una constante del tipo «déjalo casi siempre» recibe automáticamente una puntuación más alta. No aprendió a distinguir, solo cambió la inclinación.
+En ese conjunto las frases a conservar ganan por 79 a 23, así que una constante del tipo «déjalo casi siempre» recibe automáticamente una puntuación más alta. No aprendió a distinguir, solo cambió la inclinación.
 
 Aun así, no es que el modelo no lea las frases. Con las mismas frases de las mismas palabras, al darle el material de referencia las predicciones se dispersaron frase a frase. La desviación típica de `로더` subió de 0.096 a 0.217, y la de `뮤테이션` de 0.042 a 0.236. Lee, pero no distingue.
 
 Y este resultado también sacude la interpretación de la sección anterior. Si un solo texto del state da la vuelta por completo a la salida, el «devolverlas todas» de la primera ejecución pudo deberse a una carencia en la redacción de la pregunta, en vez de a un límite del modelo. Este artículo no ha podido descartar esa posibilidad.
 
-Una cosa sí mejoró mucho. La suma de las probabilidades de «se devuelve» y «se deja» se acercó, en el conjunto en reserva, de 1.508 a 0.963, y las frases que se alejaban mucho de 1 bajaron de 59 a 18. Pero la exactitud no se movió. Que las probabilidades de dos preguntas encajen entre sí y que esas probabilidades sean correctas son cosas distintas.
+Una cosa sí mejoró mucho. La suma de las probabilidades de «se devuelve» y «se deja» se acercó, en las palabras que la compuerta nunca ha visto, de 1.508 a 0.963, y las frases que se alejaban mucho de 1 bajaron de 59 a 18. Pero la exactitud no se movió. Que las probabilidades de dos preguntas encajen entre sí y que esas probabilidades sean correctas son cosas distintas.
 
 ## El lugar de los modelos de decisión
 
@@ -275,7 +275,7 @@ Visto hasta aquí, es fácil inclinarse a concluir que toda esta categoría de m
 
 Solo la fila de rerank es una métrica de calidad de ranking de búsqueda, así que está en un eje distinto del de la exactitud de las demás filas.
 
-Dentro de la distribución, una expresión regular o un clasificador ya ajustado gana o empata. Es el mismo lugar en el que, en mi conjunto de la compuerta, la expresión regular ganó por 1.000 a 0.225. Si puedes reunir etiquetas, entrenar un modelo pequeño sale más barato, más rápido y más exacto. Eso es algo que se hace desde hace mucho.
+Dentro de la distribución, una expresión regular o un clasificador ya ajustado gana o empata. Es el mismo lugar en el que, en las palabras que mi compuerta conoce, la expresión regular ganó por 1.000 a 0.225. Si puedes reunir etiquetas, entrenar un modelo pequeño sale más barato, más rápido y más exacto. Eso es algo que se hace desde hace mucho.
 
 **La brecha se abre cuando la distribución es nueva y no hay etiquetas.** En el spam :term[fuera de la distribución]{key="out-of-distribution"}, 98.6% frente a 73.0%. El clasificador ajustado se viene abajo ante una forma que no ha visto nunca, y este aguanta. El lugar de los modelos de decisión son las decisiones para las que no se pueden reunir datos, etiquetarlos y entrenar. Es el sitio donde cada situación es nueva, no se logran reunir etiquetas y aun así hay que decidir en cuestión de segundos.
 
@@ -307,7 +307,7 @@ Si en vez de por categoría se reagrupan por «qué se le pregunta», salen tres
 
 ### Clasificación y enrutamiento
 
-Clasificar 1,500 correos, clasificar documentos fiscales, clasificar 1,891 anuncios de la competencia en 19 segundos por $0.12, 14 typed checks sobre un único diff de PR, detectar publicidad en las notificaciones de Android, clasificar 26 planos de construcción en 2.9 segundos. Es la misma forma que la compuerta de transcripciones del principio. Como decía la tabla de la sección anterior, son lugares donde las etiquetas se acumulan cada día, así que con el tiempo un clasificador pequeño entrenado con tus propias etiquetas gana o empata. La ventaja de Jev está en el primer día, cuando no hay etiquetas.
+Clasificar 1,500 correos, clasificar documentos fiscales, clasificar 1,891 anuncios de la competencia en 19 segundos por $0.12, 14 typed checks sobre un único diff de PR, detectar publicidad en las notificaciones de Android, clasificar 26 planos de construcción en 2.9 segundos. Como decía la tabla de la sección anterior, son lugares donde las etiquetas se acumulan cada día, así que con el tiempo un clasificador pequeño entrenado con tus propias etiquetas gana o empata. La ventaja de Jev está en el primer día, cuando no hay etiquetas.
 
 ### Bucles de selección de acciones
 

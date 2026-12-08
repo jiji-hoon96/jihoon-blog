@@ -8,7 +8,7 @@ description: 'prompt engineeringからcontext engineeringへ、その次はど�
 keywords: 'context engineering, harness設計, AI agent eval, agent evaluation, containment, agent隔離, AIトレンド2026, prompt engineering, LLM agent, token節約の次'
 locale: ja
 translationOf: '260622'
-sourceHash: f983f870c83abb2bb116e19d4449e5a126b22b43350df98ca8228b6b1c22a50d
+sourceHash: 62bee0c82403f9bc0248033fd7f0a3afc598a22943d6303e71976ad721e679c7
 ---
 
 今回は、prompt engineeringとcontext engineering、そしてその次について考えてみたい。
@@ -83,7 +83,7 @@ Anthropicが示す[事例](https://www.anthropic.com/engineering/managed-agents)
 
 二つ目の流れは、個人的に最も興味深かった。2026年初頭の記事は、申し合わせたかのように評価（eval）へ集まっている。
 
-理由を考えると自然だ。contextを適切に構成したのか、harnessをうまく設計したのか、本当にcostを削減できたのかを、何で確認するのか？ agentが長く複雑な仕事を自律的に処理するほど、人が一つずつ目で確かめるのは難しくなる。信頼の根拠は測定へ移る。だから評価をめぐるテーマが前面に出てきた。「agent評価をどう設計するか」「評価自体のnoiseをどう除くか」「modelが評価に気づいて行動を変えるeval awarenessをどう扱うか」といったものだ。
+理由を考えると自然だ。contextを適切に構成したのか、harnessをうまく設計したのか、本当にcostを削減できたのかを、何で確認するのか？agentが長く複雑な仕事を自律的に処理するほど、人が一つずつ目で確かめるのは難しくなる。信頼の根拠は測定へ移る。だから評価をめぐるテーマが前面に出てきた。「agent評価をどう設計するか」「評価自体のnoiseをどう除くか」「modelが評価に気づいて行動を変えるeval awarenessをどう扱うか」といったものだ。
 
 ![pass@k と pass^k の違いを示すグラフ。試行回数が増えると pass@k は 100% に近づき、pass^k は 0% に落ちる](4.png)
 
@@ -115,7 +115,7 @@ agentがより多くのtoolを持ち、より自律的に動くほど、一度�
 
 彼らは「人が毎回監督する方式」には限界があると考えている。Claude Codeは当初、書き込み・実行・network accessのたびにuserへ承認を求めて安全を確保したが、telemetryではuserが承認要求の約93%をそのまま許可していた。承認画面が増えるほど一つひとつへの注意が薄れる**approval fatigue**が起きたのだ。人のclickに頼る確率的防御には穴が残る。
 
-そこで重心は「agentが何をしているか監視する」から「agentがそもそも何をできるか制限する」へ移る。防御は三層に重ねる。sandbox・VM・egress controlなどの**environment layer**、system prompt・classifierなどの**model layer**、MCP・plugin・検索結果などの**external content layer**だ。そして、**決定論的に阻止するenvironment layerを最初に敷く**。
+そこで重心は「agentが何をしているか監視する」から「agentがそもそも何をできるか制限する」へ移る。防御は三層に重ねる。sandbox・VM・egress controlなどの**environment layer**、system prompt・classifierなどの**model layer**、MCP・plugin・検索結果などの**external content layer**だ。彼らの原則は、**決定論的に阻止するenvironment layerを最初に敷くこと**だ。
 
 model layerの防御も強い。prompt injectionをテストするGray Swan benchmarkでは、単発攻撃の成功率が約0.1%と最高水準だ。それでも100回適応的に攻撃すると5〜6%まで上がり、確率的防御は本質的に命中率100%にはなれない。だから最後にぶつかる硬い境界を敷いておく。（OS-level sandboxを導入すると承認画面が84%減ったという。安全装置がかえって摩擦を減らした。）
 
@@ -125,7 +125,7 @@ token節約とは遠く見えるが、どちらも「エージェントに何を
 
 一つは社内レッドチームが社員をフィッシングし、悪意あるプロンプトでClaude Codeを実行させた事例だ。ひそかに差し込んだ指示は`~/.aws/credentials`を読み、外部へPOSTさせ、25回中24回成功した。ユーザーが直接入力した指示だったためモデルの分類器には不審な点がなかった。賢いモデルの代わりに、認証情報を最初からサンドボックス外に置く環境境界とegress controlが防いだ。
 
-もう一つはより微妙だ。egress許可リストは`api.anthropic.com`を正常に通したが、攻撃者が仕込んだファイルが攻撃者自身のAPIキーでAnthropicのファイルアップロードAPIを呼び、データが攻撃者のアカウントへ流出した。サンドボックスは完全に動作したのにデータは漏れた。許可リストは「宛先フィルター」の代わりに「そのドメインで可能なすべての機能を許可する権限」と見るべきだったという教訓だ。Anthropicが繰り返し強調する原則もここから来ている。検証済みのハイパーバイザー、システムコールフィルター、コンテナランタイムは正常に耐え、実際に壊れたのは、その上に自分たちが作った部品だった。
+もう一つはより微妙だ。egress許可リストは`api.anthropic.com`を正常に通したが、攻撃者が仕込んだファイルが攻撃者自身のAPIキーでAnthropicのファイルアップロードAPIを呼び、データが攻撃者のアカウントへ流出した。サンドボックスは完全に動作したのにデータは漏れた。許可リストは「宛先フィルター」の代わりに「そのドメインで可能なすべての機能を許可する権限」と見るべきだったという教訓だ。Anthropicが繰り返し強調する原則はこうだ。検証済みのハイパーバイザー、システムコールフィルター、コンテナランタイムは正常に耐え、実際に壊れたのは、その上に自分たちが作った部品だった。
 
 使わないMCPツールを外すことも同じ文脈にある。コストを節約すると同時に攻撃対象領域を減らす。軽量に保った設計は、安く正確で、より安全だ。
 

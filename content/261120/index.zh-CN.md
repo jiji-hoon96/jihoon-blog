@@ -8,7 +8,7 @@ description: 'Toss Bank 首页传输了 42 MB。我沿着 Network 面板底部�
 keywords: 'Chrome DevTools Network 面板用法，开发者工具 Network 请求分析，Initiator 调用栈，Disable cache 首次访问，loading lazy 图片，Resource Timing transferSize，canvas getImageData CORS，图片传输量优化'
 locale: zh-CN
 translationOf: '261120'
-sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
+sourceHash: 8f08b24ecf0b534ca84a999273c72a6259371ad6dab883e0f3f3ed8bc21c53fe
 ---
 这篇文章将使用 Chrome DevTools 的 Network 面板，追踪一个页面的传输量到底来自哪里。
 
@@ -44,7 +44,7 @@ transferred 是响应头和压缩后的正文实际经过网络传输的数据�
 
 排序列表顶部是横幅和信息流卡片缩略图。三张大横幅的原始尺寸是 5120x2800，显示时绘制为 1600x1000。以 `bankfeed-` 开头的卡片缩略图原始尺寸是 3200x2160，显示时绘制为 302x170。即使按 Retina 屏幕这类将一个 CSS 像素绘制为两个物理像素的环境（设备像素比为 2）计算，横幅需要 3,200 px 宽，却收到了 5,120 px；卡片需要 604 px，却收到了 3,200 px。我通过页面中的 `naturalWidth` 确认了原始尺寸。
 
-我还用其他工具测量了 Size 的上方数值。本文的传输量是将 Chrome DevTools Protocol（CDP）为每个请求提供的 `encodedDataLength` 相加所得，与底部摘要行的数值精确到字节一致。
+Size 的上方数值用其他工具测量也一样。本文的传输量是将 Chrome DevTools Protocol（CDP）为每个请求提供的 `encodedDataLength` 相加所得，与底部摘要行的数值精确到字节一致。
 
 也可以通过页面中的 JavaScript 读取。查看最大的卡片缩略图时，`performance.getEntriesByType('resource')` 显示其 `transferSize` 比 `encodedBodySize` 大 300。[Resource Timing 规范](https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-transfersize)规定，为避免暴露实际响应头大小，要在正文大小上加一个固定的 300。之所以能在来自其他 origin 的图片上看到这个值，是因为请求通过 CORS 发出，而且服务器将 `access-control-allow-origin` 和 `timing-allow-origin` 都设为 `*` 开放访问。
 
@@ -79,7 +79,7 @@ Initiator 列显示是谁发起了请求。参考文档列出的值有 Parser、
 
 ![通过两条路径请求同一个原始 PNG。卡片的 img loading lazy 会在接近屏幕时由 Initiator Parser 发起请求。脚本中的 new Image() 会在信息流数据到达后一次请求全部 24 张，Initiator 为 Script；然后将收到的原始图片绘制到同尺寸的 canvas 上，并通过 getImageData 读取一个像素。对于 3200x2160 的原始图片，canvas 约占 27.6 MB。启用缓存时，第二个请求为 0 B；启用 Disable cache 时则会再次下载](3.png?w=720)
 
-只有 DevTools 的 Initiator 能区分这两条路径。页面内的 Resource Timing 无法区分。通过 `new Image()` 下载的缩略图，其 `initiatorType` 也显示为 `"img"`。规范将处理 img 元素 `src` 时产生的请求归类为 `img`，而 `new Image()` 本身也是 img 元素。
+能看出这两条路径区别的地方是 DevTools 的 Initiator。页面内的 Resource Timing 无法区分。通过 `new Image()` 下载的缩略图，其 `initiatorType` 也显示为 `"img"`。规范将处理 img 元素 `src` 时产生的请求归类为 `img`，而 `new Image()` 本身也是 img 元素。
 
 ## 原始尺寸的 canvas 与 CORS
 
