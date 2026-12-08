@@ -44,7 +44,7 @@ transferred 是响应头和压缩后的正文实际经过网络传输的数据�
 
 排序列表顶部是横幅和信息流卡片缩略图。三张大横幅的原始尺寸是 5120x2800，显示时绘制为 1600x1000。以 `bankfeed-` 开头的卡片缩略图原始尺寸是 3200x2160，显示时绘制为 302x170。即使按 Retina 屏幕这类将一个 CSS 像素绘制为两个物理像素的环境（设备像素比为 2）计算，横幅需要 3,200 px 宽，却收到了 5,120 px；卡片需要 604 px，却收到了 3,200 px。我通过页面中的 `naturalWidth` 确认了原始尺寸。
 
-我还用其他工具测量了 Size 的上方数值。本文的传输量是将 Chrome DevTools Protocol（CDP）为每个请求提供的 `encodedDataLength` 相加所得，与底部摘要行的数值精确到字节一致。
+Size 的上方数值用其他工具测量也一样。本文的传输量是将 Chrome DevTools Protocol（CDP）为每个请求提供的 `encodedDataLength` 相加所得，与底部摘要行的数值精确到字节一致。
 
 也可以通过页面中的 JavaScript 读取。查看最大的卡片缩略图时，`performance.getEntriesByType('resource')` 显示其 `transferSize` 比 `encodedBodySize` 大 300。[Resource Timing 规范](https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-transfersize)规定，为避免暴露实际响应头大小，要在正文大小上加一个固定的 300。之所以能在来自其他 origin 的图片上看到这个值，是因为请求通过 CORS 发出，而且服务器将 `access-control-allow-origin` 和 `timing-allow-origin` 都设为 `*` 开放访问。
 

@@ -70,7 +70,7 @@ There is a case where this scale drifted after going through it. In Figure 8 of 
 
 The report does not state the cause, and I have not found a primary source that establishes one either. I wrote up the definitions and how much of the cause is known separately in [LLM Calibration and Overconfidence](/260917).
 
-**But ECE alone is not enough.** A constant predictor that stamps 0.6 on every input also has an ECE of 0 as long as its real hit rate is 60%. If the probabilities are merely honest and do not separate from case to case, there is nowhere to draw a line. So alongside calibration you also have to watch **whether the probabilities actually separate**. The "share that can be automated inside an error budget" I use later on is the metric that folds those two into one number.
+**But ECE alone is not enough.** A constant predictor that stamps 0.6 on every input also has an ECE of 0 as long as its real hit rate is 60%. If the probabilities are merely honest and do not separate from case to case, there is nowhere to draw a line. So alongside calibration you also have to watch whether the probabilities actually separate. The "share that can be automated inside an error budget" I use later on is the metric that folds those two into one number.
 
 If the probabilities are honest and they separate, you can draw a line. You get a structure where anything above 0.95 is handled automatically and anything below goes to a person.
 
@@ -277,7 +277,7 @@ Only the rerank row is a search ranking quality metric, so it sits on a differen
 
 Inside the distribution, a regular expression or a fitted classifier wins or ties. It is the same place where the regular expressions beat the model 1.000 to 0.225 on the words my gate covers. If you can collect labels, training a small model is cheaper, faster, and more accurate. That is something we have been doing for a long time.
 
-The gap opens when the distribution is new and there are no labels. On :term[out-of-distribution]{key="out-of-distribution"} spam it is 98.6% against 73.0%. The fitted classifier collapses in front of a shape it has never seen, while this side holds. The place for decision models is judgments you cannot collect data for, label, and train on. It is where every situation is new, so labels cannot be gathered, yet the judgment has to be made within seconds.
+**The gap opens when the distribution is new and there are no labels.** On :term[out-of-distribution]{key="out-of-distribution"} spam it is 98.6% against 73.0%. The fitted classifier collapses in front of a shape it has never seen, while this side holds. The place for decision models is judgments you cannot collect data for, label, and train on. It is where every situation is new, so labels cannot be gathered, yet the judgment has to be made within seconds.
 
 This frame also explains why my transliteration judgment failed. What that judgment needs is not general reasoning, but specific domain knowledge of which words have settled in Korean technical writing, and for the 9B reimplementation trained on English decision tasks, that is not out of distribution, it is simply knowledge that is not there. That is why giving it the rules in prose did not work either.
 
@@ -307,7 +307,7 @@ Regrouping by "what is being asked" rather than by category gives three shapes. 
 
 ### Classification and routing
 
-Sorting 1,500 emails, classifying tax documents, classifying 1,891 competitor ads in 19 seconds for $0.12, 14 typed checks on a single PR diff, spotting ads among Android notifications, classifying 26 construction drawings in 2.9 seconds. This is the same shape as the loanword gate at the start of this post. As the table in the previous section said, these are places where labels pile up every day, so given time a small classifier trained on your own labels wins or ties. Jev's advantage is on day one, when there are no labels.
+Sorting 1,500 emails, classifying tax documents, classifying 1,891 competitor ads in 19 seconds for $0.12, 14 typed checks on a single PR diff, spotting ads among Android notifications, classifying 26 construction drawings in 2.9 seconds. As the table in the previous section said, these are places where labels pile up every day, so given time a small classifier trained on your own labels wins or ties. Jev's advantage is on day one, when there are no labels.
 
 ### Action selection loops
 

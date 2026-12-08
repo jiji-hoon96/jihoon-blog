@@ -44,7 +44,7 @@ transferredは、レスポンスヘッダーと圧縮された本文が実際に
 
 並べ替えた一覧の上のほうには、トップバナーとフィードカードのサムネイルが並ぶ。大きなバナー3枚は元画像が5120x2800で、画面上では1600x1000に描画される。`bankfeed-`で始まるカードサムネイルは元画像が3200x2160で、画面上では302x170に描画される。CSSピクセル1つを物理ピクセル2つで描画するRetina画面のような環境（デバイスピクセル比2）を基準にしても、バナーには必要な幅3,200 pxに対して5,120 px、カードには604 pxに対して3,200 pxの画像が届く。元画像のサイズは、ページで`naturalWidth`を読み取って確認した。
 
-別の方法でもSizeの上段の値を照合した。この記事の転送量は、Chrome DevTools Protocol（CDP）がリクエストごとに返す`encodedDataLength`を合計した値で、下部の行とバイト単位で一致した。
+Sizeの上段の値は、別のツールで測っても同じだ。この記事の転送量は、Chrome DevTools Protocol（CDP）がリクエストごとに返す`encodedDataLength`を合計した値で、下部の行とバイト単位で一致した。
 
 ページ内のJavaScriptからも読み取れる。`performance.getEntriesByType('resource')`で最大のカードサムネイルを見ると、`transferSize`は`encodedBodySize`より300大きい。[Resource Timing仕様](https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-transfersize)では、実際のヘッダーサイズが明らかにならないように、本文サイズに定数300を加えると定めている。この値が別originの画像で確認できたのは、リクエストがCORSで送信され、サーバーが`access-control-allow-origin`と`timing-allow-origin`の両方を`*`に設定していたからだ。
 

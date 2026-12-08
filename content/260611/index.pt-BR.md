@@ -133,7 +133,7 @@ Medi a diferença com 27 ferramentas MCP de uma sessão — 10 do Serena, oito d
 
 ![A mesma pergunta feita sem servidores MCP e com 27 conectados: os tokens de entrada vão de 41 para 10.335 e o custo por chamada sobe cerca de 11,7 vezes](6.png)
 
-Com mesma pergunta, modelo e sentido da resposta, a entrada foi de 41 → 10,335 (+10,294) tokens no Opus 4.7. O custo subiu de $0.0048 → $0.0563, cerca de 12 vezes; o aumento de 250 vezes na entrada adicionou +783ms de latência de prefill.
+Com mesma pergunta, modelo e sentido da resposta, a entrada foi de 41 → 10,335 (+10,294) tokens no Opus 4.7. O custo subiu de $0.0048 → $0.0563, cerca de 12 vezes; com a entrada 250 vezes maior, o custo de prefill cresceu junto e o tempo de resposta subiu +783ms.
 
 Mais do que o valor em si, o que chamou atenção foi o custo pago em todas as chamadas mesmo sem usar MCP naquele turno. É esse custo que o Tool Search do parágrafo anterior evita. (Desde a medição, removo continuamente servidores que não uso.)
 
@@ -183,7 +183,7 @@ Os resultados foram estes. (Recall indica quão completas foram as respostas cor
 - **Somente Serena (LSP)**: recall de 1,00 por $0.38, a opção individual mais eficiente
 - **As quatro ferramentas**: o recall caiu para 0,89 e o custo subiu para $0.47
 
-Em perguntas multi-hop, o resultado igualou CodeGraph sozinho (0.78 / 0.88): o modelo preferiu uma ferramenta e herdou suas fraquezas.
+Em perguntas multi-hop, com as quatro ferramentas anexadas, a pontuação ficou idêntica à do CodeGraph sozinho (0.78 / 0.88) até a segunda casa decimal: o modelo preferiu uma ferramenta e herdou suas fraquezas.
 
 Tanto para subagent quanto para ferramentas, o custo extra só faz sentido se for justificado por maior precisão. **Escolher com precisão a ferramenta adequada ao domínio é mais barato e preciso que ativar tudo por garantia.**
 
@@ -279,7 +279,7 @@ O campo `model` do subagent, que vimos antes, segue esse padrão. O subagent Exp
 
 ![Gráfico publicado pela Cursor com a pontuação CursorBench 3.1 em relação ao custo médio por tarefa, com o Composer 2.5 perto das melhores notas na ponta mais barata](10.webp)
 
-Outra opção é usar um agente como Cursor. [Composer 2.5, lançado em 18 de maio de 2026,](https://cursor.com/blog/composer-2-5) usa o checkpoint aberto Kimi K2.5 da Moonshot AI e foi ajustado para código. A Cursor afirma desempenho comparável ao Claude Opus 4.7 por cerca de um décimo do preço. A tarifa é $0.50 de entrada e $2.50 de saída, exatamente uma ordem abaixo dos $5.00 e $25.00 do Opus 4.8.
+Outra opção é usar um agente como Cursor. [Composer 2.5, lançado em 18 de maio de 2026,](https://cursor.com/blog/composer-2-5) usa o checkpoint aberto Kimi K2.5 da Moonshot AI e foi ajustado para código. Segundo os próprios benchmarks da Cursor, o desempenho é comparável ao do Claude Opus 4.7 por cerca de um décimo do preço. A tarifa é $0.50 de entrada e $2.50 de saída, exatamente uma ordem abaixo dos $5.00 e $25.00 do Opus 4.8.
 
 Como o benchmark é da própria Cursor, é mais seguro ler os números não como valores absolutos, mas como uma tendência: um modelo pequeno treinado para código pode oferecer desempenho comparável ao de um modelo geral de fronteira na mesma tarefa, com custo uma ordem de grandeza menor. Essa é uma das tendências de economia mais claras de 2026.
 
@@ -293,7 +293,7 @@ memory tool e context editing, lançados com Sonnet 4.5, seguem a mesma filosofi
 
 A interface é surpreendentemente simples: permite criar, ler, atualizar e excluir arquivos num diretório da infraestrutura do usuário. Ou seja, em vez de "anotar em algum lugar do texto", o modelo trata notas como sistema de arquivos.
 
-Como o armazenamento fica na infraestrutura do usuário, Claude ganha uma memória persistente fora da janela de contexto, e o usuário controla armazenamento e retenção. A memória de sessão é volátil dentro; esta permanece fora.
+Como o armazenamento fica na infraestrutura do usuário, Claude ganha uma memória persistente fora da janela de contexto, e o usuário controla armazenamento e retenção. A memória de sessão se perde dentro do contexto; esta permanece fora dele e dura até a próxima sessão.
 
 context editing faz o inverso: perto do limite, remove resultados antigos de ferramentas sem interromper a conversa, permitindo que o agente rode mais.
 

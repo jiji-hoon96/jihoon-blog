@@ -398,7 +398,7 @@ By contrast, `TaxFiling` can change independently of tax calculation. A change t
 
 ## Class vs. Functional Style
 
-At this point, a fundamental question may come to mind. Every example so far has used a combination of `interface` and pure functions. Would cohesion be more natural if we represented the domain with a class?
+Every example so far has used a combination of `interface` and pure functions. Would cohesion be more natural if we represented the domain with a class?
 
 That is a fair point. A class-based representation of the domain binds data and behavior into a single object, making cohesion immediately visible in the code structure.
 

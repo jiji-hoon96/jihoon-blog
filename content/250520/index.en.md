@@ -125,14 +125,14 @@ A ReactElement is only a blueprint for the UI. It is a request saying, "Render t
 
 By contrast, a FiberNode is the runtime unit of work that React creates internally from that blueprint. It contains fields that do not exist on a ReactElement, including `tag`, `stateNode`, `child/sibling/return`, `memoizedState`, `updateQueue`, and `lanes`.
 
-When React examines a ReactElement's `type` and creates a FiberNode, it determines the **tag** value.
+When React examines a ReactElement's `type` and creates a FiberNode, it determines the tag value.
 
 - If `type` is a function with `prototype.isReactComponent` → `tag = ClassComponent(1)`
 - If `type` is a function → `tag = FunctionComponent(0)`
 - If `type` is a string (such as `"div"`) → `tag = HostComponent(5)`
 
 
-tag is a numeric constant indicating the kind of FiberNode. It is defined in `ReactWorkTags.js`, and there are more than 25 tags, including `FunctionComponent(0)`, `ClassComponent(1)`, `HostRoot(3)`, `HostComponent(5)`, and `HostText(6)`. React uses this tag value in `beginWork` to decide which processing logic to run.
+**tag** is a numeric constant indicating the kind of FiberNode. It is defined in `ReactWorkTags.js`, and there are more than 25 tags, including `FunctionComponent(0)`, `ClassComponent(1)`, `HostRoot(3)`, `HostComponent(5)`, and `HostText(6)`. React uses this tag value in `beginWork` to decide which processing logic to run.
 
 
 **type** plays a central role in reconciliation. When React compares a Fiber from the previous render with a new element, type is the very first thing it checks. (The value is passed directly from the ReactElement to the FiberNode.)
