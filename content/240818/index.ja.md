@@ -8,7 +8,7 @@ description: "ZustandがProviderなしで状態管理を実現する仕組みを
 keywords: "Zustandの仕組み, ZustandにProviderがない理由, React状態管理ライブラリ, Zustandソースコード分析, useSyncExternalStore, React Context API"
 locale: ja
 translationOf: '240818'
-sourceHash: eabad9fb6f84b626d4b23f7bde1b452a73ff1d799ada4245fa75af1085a5fee5
+sourceHash: 36644afacd586a886214da2cb099a878b0b332fd93b6aa2dbd845cb4a2665cb2
 ---
 
 今回の記事では、ZustandがどのようにProviderなしで状態管理を実現しているのかを取り上げる。

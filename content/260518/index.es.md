@@ -8,7 +8,7 @@ description: "Gestión del estado en frontend en siete categorías (local, globa
 keywords: "gestión del estado frontend, gestión del estado React, TanStack Query, Server State Client State, State Colocation, Single Source of Truth"
 locale: es
 translationOf: '260518'
-sourceHash: dc9ed9c26f539d69b52c548e82ee3849d020045c33c758ebc88389d1c804589b
+sourceHash: 2288e08a1373cc65c0b37485e40b543f0ea469c7aa4f8cf9dad20a1c13dd96d3
 ---
 
 En esta publicación quiero hablar sobre la **gestión del estado (State Management)**. No es una comparativa de librerías. Más que decidir qué herramienta es mejor, el objetivo es ordenar el criterio con el que entendemos el estado y determinamos dónde trazar sus límites.
@@ -45,7 +45,7 @@ Con esta pregunta en mente, abramos una página del servicio en el que estamos t
 
 ¿Cuántos componentes contiene? Incluso una página sencilla puede tener desde decenas hasta cientos de componentes organizados en forma de árbol. Cada componente puede mantener su propio estado, compartirlo con componentes hermanos o recibirlo de su padre. El estado también se transfiere entre páginas; parte debe sobrevivir a una recarga y parte debe desaparecer al cerrar la pestaña.
 
-Por eso cuesta gestionar el estado: **no podemos ver de un vistazo dónde se declaran todos esos estados, cómo se actualizan ni cuándo desaparecen**. Cuantos más componentes con funciones similares aparecen, más difícil resulta nombrar el estado y rastrear el código que lo modifica.
+Gestionar el estado es difícil porque **no podemos ver de un vistazo dónde se declaran todos esos estados, cómo se actualizan ni cuándo desaparecen**. Cuantos más componentes con funciones similares aparecen, más difícil resulta nombrar el estado y rastrear el código que lo modifica.
 
 Así se forma una telaraña invisible. Un clic en el componente A invalida los datos de B; esa invalidación cierra la UI de C; y al cerrarse C desaparece el contenido de un formulario. Si esta cadena no está expresada explícitamente en ninguna parte del código, cuando depuramos un error tenemos que reconstruir la telaraña en nuestra cabeza.
 

@@ -8,7 +8,7 @@ description: 'prompt engineeringからcontext engineeringへ、その次はど�
 keywords: 'context engineering, harness設計, AI agent eval, agent evaluation, containment, agent隔離, AIトレンド2026, prompt engineering, LLM agent, token節約の次'
 locale: ja
 translationOf: '260622'
-sourceHash: 8a5e2c6ffad5151f7f959a0d34408b9321b9e0c625a3c7ebfe16fee596a7cce2
+sourceHash: 996d0ee8288c730654670fc3f494bae35690f90018b588ce4606db54f17e61c6
 ---
 
 今回は、prompt engineeringとcontext engineering、そしてその次について考えてみたい。

@@ -175,7 +175,7 @@ const initialState = (state = createState(setState, getState, api))
 - **`state`**: `let`으로 선언된 변수라 `setState`가 호출될 때마다 새로운 값으로 교체된다. 즉 현재 시점의 살아있는 상태를 나타낸다.
 - **`initialState`**: `const`로 선언된 변수라 스토어가 생성된 시점의 상태가 영구히 보존된다. 이후 어떤 `setState`가 호출되더라도 변하지 않는 스토어의 최초 스냅샷이다.
 
-이 `initialState`는 `getInitialState()` 메서드를 통해 외부에 노출되고, `react.ts`에서 `useSyncExternalStore`의 세 번째 인자(서버 스냅샷) 로 전달된다.
+이 `initialState`는 `getInitialState()` 메서드를 통해 외부에 노출되고, `react.ts`에서 `useSyncExternalStore`의 세 번째 인자(서버 스냅샷)로 전달된다.
 
 ```typescript
 const slice = React.useSyncExternalStore(
@@ -257,7 +257,7 @@ Jotai는 Redux나 Zustand와 근본적으로 다른 **원자적(atomic) 상태 �
 
 두 라이브러리는 렌더링 최적화 방식이 다르다. Zustand는 하나의 스토어에서 selector를 통해 필요한 부분만 추출하는 **하향식(top-down)** 접근이다. 개발자가 `useStore((state) => state.count)`처럼 selector를 직접 작성해야 하고, 참조 동일성(referential equality)을 유지하기 위해 때로는 메모이제이션이 필요하다.
 
-반면 Jotai는 atom 간의 의존성 그래프(dependency graph) 를 자동으로 구축하여, 특정 atom이 변경되면 그 atom에 의존하는 컴포넌트만 정확히 리렌더링하는 **상향식(bottom-up)** 전파를 수행한다. 스프레드시트나 캔버스 에디터처럼 수십 개의 상태가 서로 얽혀 있는 경우에 이 자동 의존성 추적이 큰 힘을 발휘한다.
+반면 Jotai는 atom 간의 의존성 그래프(dependency graph)를 자동으로 구축하여, 특정 atom이 변경되면 그 atom에 의존하는 컴포넌트만 정확히 리렌더링하는 **상향식(bottom-up)** 전파를 수행한다. 스프레드시트나 캔버스 에디터처럼 수십 개의 상태가 서로 얽혀 있는 경우에 이 자동 의존성 추적이 큰 힘을 발휘한다.
 
 Provider 측면에서 Jotai는 흥미로운 중간 지점에 위치한다. 기본적으로 전역 스토어를 사용하여 Provider 없이 동작하지만, 필요하다면 `<Provider>`로 감싸서 격리된 스토어 스코프를 만들 수 있다. Jotai 공식 문서의 표현을 빌리면, Jotai는 "context first, module second" 이고, Zustand는 "module first, context second" 인 것이다.
 
@@ -391,7 +391,7 @@ Zustand는 상태를 React 밖에 두고, 상태가 필요한 컴포넌트만 `u
 
 위 내용을 찾아보다 알게 된 사실인데, **Zustand v5.0.0이 2024년 10월에 정식 릴리스**되었다.
 
-흥미로운 점은 v5에 새로운 기능이 거의 없다는 것이다. v4.x에서 이미 새로운 기능들을 추가하면서 기존 API를 deprecated 처리해왔고, v5는 그 정리(cleanup) 릴리스의 성격이 강하다. 주요 변경사항은 아래와 같다. (자세한 내용은 [릴리스 페이지](https://github.com/pmndrs/zustand/releases) 와 [마이그레이션 가이드](https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5) 를 참고하기 바란다.)
+흥미로운 점은 v5에 새로운 기능이 거의 없다는 것이다. v4.x에서 이미 새로운 기능들을 추가하면서 기존 API를 deprecated 처리해왔고, v5는 그 정리(cleanup) 릴리스의 성격이 강하다. 주요 변경사항은 아래와 같다. (자세한 내용은 [릴리스 페이지](https://github.com/pmndrs/zustand/releases)와 [마이그레이션 가이드](https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5)를 참고하기 바란다.)
 
 - React 18, TypeScript 4.5 이상으로 최소 요구사항이 상향되었다.
 - `getServerState`가 삭제되었다. (`useSyncExternalStore`의 세 번째 인자로 대체)

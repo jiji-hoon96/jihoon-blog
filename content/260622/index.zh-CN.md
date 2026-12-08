@@ -8,7 +8,7 @@ description: '从 prompt engineering 到 context engineering，下一步将走�
 keywords: 'context engineering, harness 设计, AI agent eval, agent evaluation, containment, agent 隔离, 2026 AI 趋势, prompt engineering, LLM agent, token 节省之后'
 locale: zh-CN
 translationOf: '260622'
-sourceHash: 8a5e2c6ffad5151f7f959a0d34408b9321b9e0c625a3c7ebfe16fee596a7cce2
+sourceHash: 996d0ee8288c730654670fc3f494bae35690f90018b588ce4606db54f17e61c6
 ---
 
 这篇文章想谈谈 prompt engineering、context engineering，以及再往后的方向。

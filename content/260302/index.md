@@ -75,7 +75,7 @@ Google Sundar Pichai가  [2024년 10월 Q3 어닝콜에서 "새로운 코드의 
 - 그런데 AI 도구에 대한 호감도(positive sentiment)는 오히려 떨어졌다. 2023, 2024년 70% 이상이었던 호감도가 2025년에는 60%까지 내려왔다.
 - 10년 이상 경력 시니어 개발자들이 AI 출력물에 대한 신뢰도가 가장 낮다.
 
-요약하면 "쓰긴 다 쓰는데, 시간이 갈수록 더 못 미덥다" 는 거다.
+요약하면 "쓰긴 다 쓰는데, 시간이 갈수록 더 못 미덥다"는 거다.
 
 [METR](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/)이라는 비영리 연구소에서 2025년에 진행한 실험은 이 인식과 현실의 간극을 더 극적으로 보여준다. 평균 5년 경력 + 평균 1,500커밋의 숙련된 오픈소스 개발자 16명에게 246개 작업을 시키고, 무작위로 AI 사용 여부를 배정한 통제 실험이었다. 결과는 다음과 같다.
 
@@ -208,7 +208,7 @@ AI는 한 번에 한 파일을 잘 다루고, 흐름과 연관에 대해 인지�
 
 ### AI 오케스트레이션 능력
 
-AI 자체를 다루는 역량도 별도의 스킬셋으로 분리되고 있다. 프롬프트를 잘 쓰는 것을 넘어, 작업을 작은 티켓으로 잘게 쪼개는 능력, 같은 작업에 어떤 모델을 쓸지 고르는 능력, 에이전트 평가/검증 파이프라인 설계 능력, 에이전트 실패 시 회복(rollback) 전략까지 한 묶음으로 다뤄야 하는 영역이 됐다. [Steve Yegge](https://sourcegraph.com/blog/revenge-of-the-junior-developer)는 이 흐름을 6개의 wave(traditional → completions → chat → coding agents → agent clusters → agent fleets) 로 정리한다.
+AI 자체를 다루는 역량도 별도의 스킬셋으로 분리되고 있다. 프롬프트를 잘 쓰는 것을 넘어, 작업을 작은 티켓으로 잘게 쪼개는 능력, 같은 작업에 어떤 모델을 쓸지 고르는 능력, 에이전트 평가/검증 파이프라인 설계 능력, 에이전트 실패 시 회복(rollback) 전략까지 한 묶음으로 다뤄야 하는 영역이 됐다. [Steve Yegge](https://sourcegraph.com/blog/revenge-of-the-junior-developer)는 이 흐름을 6개의 wave(traditional → completions → chat → coding agents → agent clusters → agent fleets)로 정리한다.
 
 ### Context Engineering
 
