@@ -9,24 +9,32 @@ description: "Jev returns probabilities instead of text. Its confidence is arith
 keywords: 'Jev, TypeSafe AI, System One model, RLCD, model calibration, ECE, confidence threshold, decision model, Kev open source, Jev use cases'
 locale: en
 translationOf: '260922'
-sourceHash: 863df4546ebc6df14df3740c3cf2fe4deb52bdbad378d7a18732b427ce0c554c
+sourceHash: 76f1537133ab2e86917953971fb7dc006153dbb71ad96972f7d66243d31659d0
 ---
 
 In this post, I want to talk about Jev, a model TypeSafe AI released last week that returns probabilities instead of text. This is for developers who want to put a threshold on a model's returned probability and handle cases automatically without a human check. By the end, you will know how Jev's `confidence` is calculated, how much calibration moves with the distribution, and a procedure for setting the threshold on your own data.
 
-The first use that caught my eye was browser automation. Browserbase opened a [PR](https://github.com/browserbase/stagehand/pull/2953) that wires Jev into Stagehand's `act()`. The page's :term[accessibility tree]{key="accessibility-tree"} goes in as `state`, and the question "which element should be clicked next" is asked as a set of options. Across 40 tasks the median `act()` latency dropped from 1.97 seconds to 0.46, and of 147 actions only 4 fell back to an LLM. The spot where a Playwright script breaks the moment one selector changes was filled with a call that returns a single probability. As I write this, the PR has not been merged.
+The first use that caught my eye was browser automation. Browserbase opened a [PR](https://github.com/browserbase/stagehand/pull/2953) that wires Jev into Stagehand's `act()`. The page's :term[accessibility tree]{key="accessibility-tree"} goes in as `state`, and the question "which element should be clicked next" is asked as a set of options.
+
+Across 40 tasks the median `act()` latency dropped from 1.97 seconds to 0.46, and of 147 actions only 4 fell back to an LLM. The spot where a Playwright script breaks the moment one selector changes was filled with a call that returns a single probability.
+
+As I write this, the PR has not been merged.
 
 ![How Stagehand act() uses Jev. A candidate list is built from the instruction and the accessibility tree, Jev is asked which one and whether none applies, the element is clicked when the none probability is low, and the step falls back to an LLM when it is high. 143 of 147 actions finished with Jev](1.png?w=720)
 
 The line that PR drew is the question of this post. It accepts Jev's answer at a [probability of 0.7](https://www.browserbase.com/blog/what-is-jev) and hands anything below that to an LLM. **Can you trust the probabilities that model returns and draw a line in your code?**
 
-Someone else's benchmark cannot settle that, so I want to verify it on my own data. This blog has a gate that blocks transliterated loanwords. The rule says to write `피커` instead of `picker`, but the regular expressions only catch the half that is certain, and words that sit inside a compound or are already settled in Korean, like `멀티스레드` or `콜 스택`, I judge by hand every time. There are only two answers, revert or keep, anyone who knows decides in a second, and the pass or fail has to be decided inside a build script with no human checking. It has the same shape as Stagehand's selector decision.
+Someone else's benchmark cannot settle that, so I want to verify it on my own data.
+
+This blog has a gate that blocks transliterated loanwords. The rule says to write `피커` instead of `picker`, but the regular expressions only catch the half that is certain, and words that sit inside a compound or are already settled in Korean, like `멀티스레드` or `콜 스택`, I judge by hand every time. There are only two answers, revert or keep, anyone who knows decides in a second, and the pass or fail has to be decided inside a build script with no human checking. It has the same shape as Stagehand's selector decision.
 
 So the order is this. What Jev returns, what kind of training produces that probability, what numbers come out when I hand it my gate, and where those numbers can be used.
 
 ## A model that produces no text
 
-Jev was released on September 15, 2026. The company does not call it an LLM; it calls it a System One Model, a new category. In this post I call them decision models. Founder Diogo Almeida was the fourth author of the [InstructGPT paper](https://arxiv.org/abs/2203.02155) at OpenAI. He was on the team that built ChatGPT, and he now stands on the side that points out that method's limits.
+Jev was released on September 15, 2026. The company does not call it an LLM; it calls it a System One Model, a new category. In this post I call them decision models.
+
+Founder Diogo Almeida was the fourth author of the [InstructGPT paper](https://arxiv.org/abs/2203.02155) at OpenAI. He was on the team that built ChatGPT, and he now stands on the side that points out that method's limits.
 
 Jev does not generate sentences. You fix the shape of the answer in advance, and it picks from that shape and returns probabilities along with it. There are only three question types.
 
@@ -48,13 +56,19 @@ The speed and the price come first, but the question Almeida raised in the launc
 
 His answer is that the two kinds of work are different. Chatbots, copilots, and coding agents have the goal of satisfying a person watching from beside you. A judgment that runs quietly on a server with nobody watching does not. If you call the former assistant and the latter automation, every model released so far was built for the former.
 
-I drew a similar distinction while writing up [harness design](/260622). An agent system contains countless judgments nobody looks at. Should this request be handed to a human? Is this command safe to run? Right now we put all of them to an expensive LLM. The other half that my regular expression gate cannot cover is that kind of judgment too.
+I drew a similar distinction while writing up [harness design](/260622). An agent system contains countless judgments nobody looks at. Should this request be handed to a human? Is this command safe to run?
+
+Right now we put all of them to an expensive LLM. The other half that my regular expression gate cannot cover is that kind of judgment too.
 
 ## What RLHF left behind
 
 But why did this call for a new training method? Could you not simply make an existing model answer yes or no?
 
-The clue lies in :term[calibration]{key="calibration"}. If accuracy is what percentage you get right, calibration is whether you know what percentage you will get right. The metric for that gap is :term[ECE]{key="ece"} (expected calibration error). It averages the difference between the stated probability and the actual hit rate in each probability bin, weighted by sample share, so 0 is perfect. :term[RLHF]{key="rlhf"} (reinforcement learning from human feedback) is a method for optimizing human preference. There is a case where this scale drifted after going through it. In Figure 8 of the [GPT-4 technical report](https://arxiv.org/abs/2303.08774), the pre-trained model's ECE was 0.007, while the post-trained model's was 0.074, more than ten times worse. The report does not state the cause, and I have not found a primary source that establishes one either. I wrote up the definitions and how much of the cause is known separately in [LLM Calibration and Overconfidence](/260917).
+The clue lies in :term[calibration]{key="calibration"}. If accuracy is what percentage you get right, calibration is whether you know what percentage you will get right. The metric for that gap is :term[ECE]{key="ece"} (expected calibration error). It averages the difference between the stated probability and the actual hit rate in each probability bin, weighted by sample share, so 0 is perfect. :term[RLHF]{key="rlhf"} (reinforcement learning from human feedback) is a method for optimizing human preference.
+
+There is a case where this scale drifted after going through it. In Figure 8 of the [GPT-4 technical report](https://arxiv.org/abs/2303.08774), the pre-trained model's ECE was 0.007, while the post-trained model's was 0.074, more than ten times worse.
+
+The report does not state the cause, and I have not found a primary source that establishes one either. I wrote up the definitions and how much of the cause is known separately in [LLM Calibration and Overconfidence](/260917).
 
 **But ECE alone is not enough.** A constant predictor that stamps 0.6 on every input also has an ECE of 0 as long as its real hit rate is 60%. If the probabilities are merely honest and do not separate from case to case, there is nowhere to draw a line. So alongside calibration you also have to watch **whether the probabilities actually separate**. The "share that can be automated inside an error budget" I use later on is the metric that folds those two into one number.
 
@@ -87,9 +101,15 @@ def choice_confidence(probs: list[float]) -> float:
 
 There is no model call and no learned parameter. One `probabilities` vector goes in and one real number comes out. Written as a formula it is `c = (p_max − 1/K) / (1 − 1/K)`, and with three options and a peak probability of 0.8 it comes to 0.7.
 
-This repository, unlike the production Jev server, is a substitute implementation that imitates the same API with an LLM. So this alone cannot settle it. But there are two more pieces of evidence pointing to the same formula. The [confidence page](https://docs.typesafe.ai/confidence) in TypeSafe's official documentation describes this value as "a statistic computed from the probability distribution." The demo code gives `(3 × largest probability − 1) / 2` as an approximation for three options. With K at 3, that is the formula above. And a [claims audit ledger](https://github.com/SamuelSacco/jev-exploration) recorded a response on the real API given only two options that were both wrong. The winner of that response was 0.52, and `confidence` came back as 0.04. With K at 2, `(0.52 − 0.5) / (1 − 0.5) = 0.04`. It matches the formula.
+This repository, unlike the production Jev server, is a substitute implementation that imitates the same API with an LLM. So this alone cannot settle it.
 
-In the same repository, `Score` uses an entirely different formula. It divides the mean absolute distance from the modal level by the same quantity for a uniform distribution and then subtracts the result from 1. The documentation does not publish the formula for `Score`. So there are two formulas under the single name `confidence`, and with a different type the same number means something different. `Noul` having no `confidence` is for the same reason. There is no distribution to fold.
+But there are two more pieces of evidence pointing to the same formula. The [confidence page](https://docs.typesafe.ai/confidence) in TypeSafe's official documentation describes this value as "a statistic computed from the probability distribution." The demo code gives `(3 × largest probability − 1) / 2` as an approximation for three options. With K at 3, that is the formula above.
+
+And a [claims audit ledger](https://github.com/SamuelSacco/jev-exploration) recorded a response on the real API given only two options that were both wrong. The winner of that response was 0.52, and `confidence` came back as 0.04. With K at 2, `(0.52 − 0.5) / (1 − 0.5) = 0.04`. It matches the formula.
+
+In the same repository, `Score` uses an entirely different formula. It divides the mean absolute distance from the modal level by the same quantity for a uniform distribution and then subtracts the result from 1. The documentation does not publish the formula for `Score`.
+
+So there are two formulas under the single name `confidence`, and with a different type the same number means something different. `Noul` having no `confidence` is for the same reason. There is no distribution to fold.
 
 ![Diagram of the p_max scale being stretched into the confidence scale, pulling 1/K to 0 and 1 to 1. With three options 0.80 lands on 0.7, everything below 1/3 is discarded, and the order is unchanged](4.png?w=720)
 
@@ -97,15 +117,21 @@ The documentation does not hide this either. It goes as far as telling you that 
 
 The comparison table in the [launch post](https://typesafe.ai/blog/introducing-system-one-models-and-jev), however, puts the two right next to each other. It says "Calibrated: higher confidence means higher accuracy." The reader takes that to mean `confidence` is the calibrated value, whereas the side the calibration claim actually attaches to is `probabilities`.
 
-There is a measurement of how far this distinction opens up in numbers. An [independent calibration measurement](https://github.com/scienthoon/jev-ood-calibration) published by a developer called `scienthoon` separately measured the ECE you get when you read `confidence` as "the probability of being right." It is 0.035 on OpenBookQA, 0.078 on HellaSwag, and 0.18 on a synthetic set. The raw probabilities on the same sets were 0.024, 0.029, and 0.107 respectively. On all three sets the `confidence` side is worse.
+There is a measurement of how far this distinction opens up in numbers. An [independent calibration measurement](https://github.com/scienthoon/jev-ood-calibration) published by a developer called `scienthoon` separately measured the ECE you get when you read `confidence` as "the probability of being right." It is 0.035 on OpenBookQA, 0.078 on HellaSwag, and 0.18 on a synthetic set.
 
-Why it gets worse is in the formula. With K fixed, `c` is a monotonically increasing transform of `p_max`, so the ordering is preserved. Discriminative power stays the same, and you only rewrite the threshold. **What breaks is not the information but the scale.** If K differs from question to question, one more problem appears. The stretching factor differs too. The same `p_max` of 0.8 becomes 0.6 with two options and 0.75 with five. The moment you use a single threshold on a workload with mixed option counts, that becomes a problem.
+The raw probabilities on the same sets were 0.024, 0.029, and 0.107 respectively. On all three sets the `confidence` side is worse.
+
+Why it gets worse is in the formula. With K fixed, `c` is a monotonically increasing transform of `p_max`, so the ordering is preserved. Discriminative power stays the same, and you only rewrite the threshold.
+
+**What breaks is not the information but the scale.** If K differs from question to question, one more problem appears. The stretching factor differs too. The same `p_max` of 0.8 becomes 0.6 with two options and 0.75 with five. The moment you use a single threshold on a workload with mixed option counts, that becomes a problem.
 
 ## Calibration that shifts with the distribution
 
 So can the `probabilities` side be trusted?
 
-There is a published record of someone actually calling Jev and measuring. The repository for [Kev](https://github.com/jaredpalmer/kev), an open source reimplementation built by Jared Palmer, has a `runs/jev-*` directory. `usage.json` records with `"model": "typesafe-ai/jev"` that these were real calls made through the Vercel AI Gateway. Adding up the six `jev-*` directories' `usage.json` files, across September 18 and 20, 2026, it made 5,364 calls on 2,418,260 input tokens. Of the seven sets below, `scienthoon` was imported by converting that developer's result files, so it is not in this total.
+There is a published record of someone actually calling Jev and measuring. The repository for [Kev](https://github.com/jaredpalmer/kev), an open source reimplementation built by Jared Palmer, has a `runs/jev-*` directory. `usage.json` records with `"model": "typesafe-ai/jev"` that these were real calls made through the Vercel AI Gateway.
+
+Adding up the six `jev-*` directories' `usage.json` files, across September 18 and 20, 2026, it made 5,364 calls on 2,418,260 input tokens. Of the seven sets below, `scienthoon` was imported by converting that developer's result files, so it is not in this total.
 
 That the pricing really charges for input only is confirmed elsewhere. The author of the phishing benchmark looked at the TypeSafe dashboard and wrote it down. Of the 4.56 million tokens across two runs, 3.66 million were input and 900,000 were output, and the bill was $0.15, which matched the figure you get by counting input alone.
 
@@ -123,7 +149,9 @@ Pulling the metrics for seven evaluation sets out of `report.json` in the same d
 
 Two things read out of it.
 
-First, the ECE moves by nearly ten times. From 0.011 to 0.105. Same scorer, same model. "Calibrated" is not a property of the model, but a relationship between the model and the distribution. That calibration collapses when the distribution shifts is itself a known result. What is new here is that the same shape appears even in a model that puts calibration forward as its training objective.
+First, the ECE moves by nearly ten times. From 0.011 to 0.105. Same scorer, same model.
+
+"Calibrated" is not a property of the model, but a relationship between the model and the distribution. That calibration collapses when the distribution shifts is itself a known result. What is new here is that the same shape appears even in a model that puts calibration forward as its training objective.
 
 The 0.105 of the set with the largest ECE is bigger even than the 0.074 of the post-RLHF GPT-4 seen earlier. Still, you must not read these two as a ranking. The tasks differ, and ECE is an estimator whose value moves with how many bins you split into and which bins the samples pile up in, so placing numbers from different scorers side by side does not make a valid comparison.
 
@@ -133,15 +161,21 @@ Reading down the columns shows why. Leave out `semif` and six of the mean peak p
 
 ![Chart of seven Jev evaluation sets from real API calls: mean confidence clusters between 0.851 and 0.906 while accuracy alone moves from 0.753 to 0.965, and the gap nearly equals ECE](5.png?w=720)
 
-Another benchmark shows how this property surfaces in practice. In a [measurement](https://github.com/anisselbd/jev-phishing-bench) on 2,000 phishing emails with Claude Haiku 4.5 as the control, Jev's accuracy was 62.6% and Haiku's was 81.3%. The ECE is 0.154 for Jev and 0.097 for Haiku as reported in the repository, and when the claims audit ledger re-bins Jev's `P(phishing)` values into 10 bins from 0 to 1, it comes to 0.170. Read either way, a model that puts calibration forward as its training objective lost on calibration to an LLM built with RLHF. The same author got 91.6% from the link host list rule alone.
+Another benchmark shows how this property surfaces in practice. In a [measurement](https://github.com/anisselbd/jev-phishing-bench) on 2,000 phishing emails with Claude Haiku 4.5 as the control, Jev's accuracy was 62.6% and Haiku's was 81.3%. The ECE is 0.154 for Jev and 0.097 for Haiku as reported in the repository, and when the claims audit ledger re-bins Jev's `P(phishing)` values into 10 bins from 0 to 1, it comes to 0.170.
 
-Looking at the same metric across several sets makes the spread plainer. The share that can be handled automatically at a 5% :term[error budget]{key="error-budget"} is 0.486 on the `scienthoon` set, 0.695 on `transfer-v9`, and 1.000 on `semif`. Kev's scorer notes that this value is the maximum with the threshold chosen inside the sample. This value cannot be used as a guarantee of post-deployment error. You must not cite any one of them as if it were the model's spec.
+Read either way, a model that puts calibration forward as its training objective lost on calibration to an LLM built with RLHF. The same author got 91.6% from the link host list rule alone.
+
+Looking at the same metric across several sets makes the spread plainer. The share that can be handled automatically at a 5% :term[error budget]{key="error-budget"} is 0.486 on the `scienthoon` set, 0.695 on `transfer-v9`, and 1.000 on `semif`.
+
+Kev's scorer notes that this value is the maximum with the threshold chosen inside the sample. This value cannot be used as a guarantee of post-deployment error. You must not cite any one of them as if it were the model's spec.
 
 ## The transliteration gate
 
 Reading someone else's benchmark and measuring on my own data are different things. So I put the gate from the opening through it for real.
 
-I ran Kev-9B locally, the reimplementation mentioned above. It puts a rank-16 :term[LoRA]{key="lora"} and a pointer head on Qwen3.5-9B-Base and is Apache-2.0. The numbers below are not Jev's numbers. Kev's training data is English decision tasks, and in the same author's measurements Kev-9B trails Jev even on English tasks. Its automation share at a 5% error budget is 0.45 to 0.57 against Jev's 0.70, and on MMLU-Pro it is 0.52 against 0.84. The TypeSafe documentation also states, about Jev, that [English is the primary training language and CJK is not equivalent](https://docs.typesafe.ai/models).
+I ran Kev-9B locally, the reimplementation mentioned above. It puts a rank-16 :term[LoRA]{key="lora"} and a pointer head on Qwen3.5-9B-Base and is Apache-2.0.
+
+The numbers below are not Jev's numbers. Kev's training data is English decision tasks, and in the same author's measurements Kev-9B trails Jev even on English tasks. Its automation share at a 5% error budget is 0.45 to 0.57 against Jev's 0.70, and on MMLU-Pro it is 0.52 against 0.84. The TypeSafe documentation also states, about Jev, that [English is the primary training language and CJK is not equivalent](https://docs.typesafe.ai/models).
 
 The evaluation sets were drawn from 18 Korean posts in this repository. The ground truth for a label is which spelling this repository consistently uses for that word. This means the blog's convention is the standard here instead of a consensus of the Korean technical writing community. On words where the two diverge, the model can be right by the community standard and wrong by this one.
 
@@ -171,7 +205,9 @@ The majority class baseline is the score you get by never reading the sentence a
 
 The last row is this experiment's answer. **On the held-out set, no matter how high I set the threshold, there was not a single decision that could be handled automatically within a 5% error.**
 
-The prediction distribution shows what happened. The model answered "it should be turned back" on all 162 sentences. All 37 distinct words. Every positive right and every negative wrong. So the 0.500 on the held-out set is a number that comes from the set being balanced; it says nothing about the model's skill.
+The prediction distribution shows what happened. The model answered "it should be turned back" on all 162 sentences. All 37 distinct words. Every positive right and every negative wrong.
+
+So the 0.500 on the held-out set is a number that comes from the set being balanced; it says nothing about the model's skill.
 
 And while doing that, its mean peak probability was 0.876. On the gate set, 49% came in above a peak probability of 0.9, and the actual hit rate in that band is 0.240.
 
@@ -197,7 +233,9 @@ It reads Korean, it says "no," and it separates 0.02 from 0.98. It is not a glob
 
 Would it change, then, if I handed it the knowledge the judgment needs? This is the domain adaptation method the TypeSafe documentation recommends: leave the weights alone and ship the reference material inside `state`.
 
-I took the rules paragraph already written in `write-post.md`, put it into `state` alongside the sentence, and ran it again. The input grew from 100 tokens per sentence to 450. The gate set is :term[leakage]{key="data-leakage"}. That reference material lists the gate words and the exception words by name. So that side is a control for "does it read the reference material at all," and the test is the held-out set.
+I took the rules paragraph already written in `write-post.md`, put it into `state` alongside the sentence, and ran it again. The input grew from 100 tokens per sentence to 450.
+
+The gate set is :term[leakage]{key="data-leakage"}. That reference material lists the gate words and the exception words by name. So that side is a control for "does it read the reference material at all," and the test is the held-out set.
 
 | | Gate, leaked | Gate + rules | Held-out | Held-out + rules |
 |---|---|---|---|---|
@@ -214,7 +252,9 @@ On the balanced held-out set, sentence-level accuracy went from 0.500 to 0.500, 
 
 ![Before and after adding the rule paragraph to state, on the 60 held-out sentences. Before, all 30 revert sentences were right and all 30 keep sentences wrong; after, 8 and 22 were right. The total correct is 30 both times](7.png?w=720)
 
-The 0.225 to 0.676 on the gate set cannot be read as an improvement in skill. Before, it said "turn it back" on all 102 sentences; once given the reference material it answered that way on only 12. Negatives climbed from 0/79 to 68/79, but positives collapsed from 23/23 to 1/23. That set has more negatives, 79 against 23, so a constant that says "mostly leave it" automatically scores higher. It did not learn the distinction; it only changed which way it leans.
+The 0.225 to 0.676 on the gate set cannot be read as an improvement in skill. Before, it said "turn it back" on all 102 sentences; once given the reference material it answered that way on only 12. Negatives climbed from 0/79 to 68/79, but positives collapsed from 23/23 to 1/23.
+
+That set has more negatives, 79 against 23, so a constant that says "mostly leave it" automatically scores higher. It did not learn the distinction; it only changed which way it leans.
 
 That does not mean the model does not read the sentences. For the same sentences containing the same word, the predictions scattered sentence by sentence once the reference material was given. The standard deviation for `로더` grew from 0.096 to 0.217, and `뮤테이션` from 0.042 to 0.236. It reads, but it cannot distinguish.
 
@@ -249,7 +289,9 @@ It has not removed hallucination; rather, it has handed the judgment to the deve
 
 ## The 194 projects on jevable
 
-Since it failed on my data, I looked at where other people are using it. [jevable.com](https://jevable.com/) is an independent curation by a developer named Nikunj, who reviews Jev projects posted on X and collects them. As of September 23, 2026 it lists 194, and the registration dates cluster between September 16 and 20. 152 of them arrived on September 18 alone, three days after the release.
+Since it failed on my data, I looked at where other people are using it.
+
+[jevable.com](https://jevable.com/) is an independent curation by a developer named Nikunj, who reviews Jev projects posted on X and collects them. As of September 23, 2026 it lists 194, and the registration dates cluster between September 16 and 20. 152 of them arrived on September 18 alone, three days after the release.
 
 | Category | Count |
 |---|---|
@@ -269,13 +311,17 @@ Sorting 1,500 emails, classifying tax documents, classifying 1,891 competitor ad
 
 ### Action selection loops
 
-A browser agent that hooked into Browser Use and finished a flight search in 7 seconds for $0.0039, computer use that drives a Mac by voice, a game that forks the VM four ways every time Mario dies and picks the branch that survives, an expression engine that decides ten things per message for a 3D character, including its mouth, eyebrows, and gaze. The action space changes at every step, so you cannot collect labels, and the judgment has to come in under a second. This is the same place where the gap opened up on out-of-distribution spam. I think it is also why Games, at 39, is the largest category. A game is an action selection loop where being wrong can be undone.
+A browser agent that hooked into Browser Use and finished a flight search in 7 seconds for $0.0039, computer use that drives a Mac by voice, a game that forks the VM four ways every time Mario dies and picks the branch that survives, an expression engine that decides ten things per message for a 3D character, including its mouth, eyebrows, and gaze. The action space changes at every step, so you cannot collect labels, and the judgment has to come in under a second. This is the same place where the gap opened up on out-of-distribution spam.
+
+I think it is also why Games, at 39, is the largest category. A game is an action selection loop where being wrong can be undone.
 
 ### UI that shows the probability
 
 Ask Jev, which returns only a verdict instead of an answer; JevForm, a branching form that picks the next question by probability; Upweight, which re-sorts the Hacker News front page with six sliders such as technical depth and drama. Since no threshold is hard-coded and a person reads the probability, these have the lowest calibration requirement of anything this post has taken issue with.
 
-Of the 194 blurbs, 30 mention cost and 53 mention speed, but only 7 mention accuracy or a baseline. This is a lower bound because the blurbs only carry the start of each post, but the direction is clear. Fast and cheap you can know on day one; whether it is right you can only know by measuring, and the measuring side is rare. One of those 7 is `jevcal`. It says everyone picks thresholds by feel, and given your data and a target accuracy it returns a threshold and an automation rate. It is the procedure the next section recommends, turned into a tool.
+Of the 194 blurbs, 30 mention cost and 53 mention speed, but only 7 mention accuracy or a baseline. This is a lower bound because the blurbs only carry the start of each post, but the direction is clear. Fast and cheap you can know on day one; whether it is right you can only know by measuring, and the measuring side is rare.
+
+One of those 7 is `jevcal`. It says everyone picks thresholds by feel, and given your data and a target accuracy it returns a threshold and an automation rate. It is the procedure the next section recommends, turned into a tool.
 
 ## How to draw the line
 
@@ -283,7 +329,9 @@ This post's conclusion is this. **Do not read the probabilities a model returns 
 
 The measuring procedure goes like this. Gather 100 or so labeled items, build a table of the actual hit rate per probability bin, and lower the threshold from the top while watching the error rate above it. Once you have set an error budget, the maximum coverage that keeps that budget is the share you can automate. In my experiment, the fact that the actual hit rate above a peak probability of 0.9 was 0.240 was exposed by 102 sentences.
 
-A scale that is off can usually be fixed. If the overconfidence is spread evenly across all the bins, a single temperature straightens out most of it. Kev did exactly that and brought its ECE down from 0.106 to 0.042. The catch is that fitting that temperature requires labels from that distribution, and what you do not have in production is precisely that. On top of that, temperature cannot change the ordering of the probabilities, so the automatable share does not rise by the same amount. Which is why ordering matters more than scale, and error budget coverage is a more practical metric than ECE.
+A scale that is off can usually be fixed. If the overconfidence is spread evenly across all the bins, a single temperature straightens out most of it. Kev did exactly that and brought its ECE down from 0.106 to 0.042.
+
+The catch is that fitting that temperature requires labels from that distribution, and what you do not have in production is precisely that. On top of that, temperature cannot change the ordering of the probabilities, so the automatable share does not rise by the same amount. Which is why ordering matters more than scale, and error budget coverage is a more practical metric than ECE.
 
 Had I hardcoded the 0.9 the documentation uses in its example, this gate would have quietly mis-corrected 38 items. No error is raised, so it is a failure that is hard to notice. The TypeSafe documentation does say, right below that example, to test it on your own data. The number above often stays in the code, while the sentence below does not.
 

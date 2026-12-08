@@ -12,7 +12,7 @@ keywords: "Biome vs ESLint, Biome vs Prettier, Biome 마이그레이션, JavaScr
 
 필자가 속한 팀에서는 서로 다른 IDE(WebStorm, VSCode 등)를 사용하는 환경에서 일관된 코드 스타일을 유지하는 데 꽤 어려움을 겪고 있었다. IDE별로 설정 파일을 따로 관리해야 하는 번거로움도 있었고, 포매팅 차이로 인해 코드 리뷰에서 로직과 무관한 지적이 오가는 일도 잦았다.
 
-이런 상황에서 ESLint의 포매팅 관련 규칙들이 Deprecated되면서 새로운 대안을 찾아야 했다. **Prettier + ESLint** 조합은 도구 간 충돌을 방지하기 위한 추가 설정이 필요했고, **@stylistic/eslint-plugin-ts**는 아직 커뮤니티 초기 단계라 안정성 검증이 부족했다. 그러던 중 Biome이라는 도구에 관심을 가지게 되었다.
+이런 상황에서 ESLint의 포매팅 관련 규칙들이 Deprecated되면서 새로운 대안을 찾아야 했다. Prettier + ESLint 조합은 도구 간 충돌을 방지하기 위한 추가 설정이 필요했고, @stylistic/eslint-plugin-ts는 아직 커뮤니티 초기 단계라 안정성 검증이 부족했다. 그러던 중 Biome이라는 도구에 관심을 가지게 되었다.
 
 그렇다면 Biome은 정확히 어떤 도구이고, 정말로 ESLint와 Prettier를 대체할 수 있는 걸까?
 
@@ -20,7 +20,7 @@ keywords: "Biome vs ESLint, Biome vs Prettier, Biome 마이그레이션, JavaScr
 
 Biome은 웹 프로젝트를 위한 올인원(All-in-One) 툴체인이다. JavaScript, TypeScript, JSX, CSS, JSON, GraphQL 등의 코드 포매팅과 린팅을 하나의 도구에서 통합적으로 제공한다. ESLint와 Prettier가 각각 담당하던 역할을 단일 바이너리로 해결하겠다는 것이 핵심 철학이다.
 
-Biome의 전신은 [Rome](https://github.com/rome/tools)이다. **Rome Tools Inc.** 에서 2021년 $4.5M 벤처 투자를 유치하며 야심차게 출발했지만, 2023년 중반 전 직원이 해고되고 레포지토리가 아카이브되었다. 이후 핵심 컨트리뷰터들이 프로젝트를 포크하여 2023년 8월 Biome으로 새 출발을 했다. Rome 시절의 "과대 약속, 저달성" 이미지에서 벗어나, 실용적이고 꾸준한 릴리스로 신뢰를 쌓아가고 있다.
+Biome의 전신은 [Rome](https://github.com/rome/tools)이다. Rome Tools Inc.에서 2021년 $4.5M 벤처 투자를 유치하며 야심차게 출발했지만, 2023년 중반 전 직원이 해고되고 레포지토리가 아카이브되었다. 이후 핵심 컨트리뷰터들이 프로젝트를 포크하여 2023년 8월 Biome으로 새 출발을 했다. Rome 시절의 "과대 약속, 저달성" 이미지에서 벗어나, 실용적이고 꾸준한 릴리스로 신뢰를 쌓아가고 있다.
 
 가장 큰 특징은 Rust로 작성되었다는 점이다. 이것이 성능에서 어떤 차이를 만들어내는지는 뒤에서 자세히 다루겠다.
 
@@ -83,20 +83,20 @@ IDE 확장 프로그램도 설치해야 한다. VSCode를 사용한다면 [VSCod
 ![Biome 를 쓴 Vite 개발 서버 실행 결과. 506ms 만에 준비됨](biome1.png)  ![ESLint 와 Prettier 를 쓴 Vite 개발 서버 실행 결과. 630ms 만에 준비됨](lint1.png)
 
 
-Biome: **506ms** / ESLint + Prettier: **630ms**로 약 20% 더 빠른 실행 시간을 보여주었다.
+Biome: 506ms / ESLint + Prettier: 630ms로 약 20% 더 빠른 실행 시간을 보여주었다.
 
 ### Vite 프로젝트 빌드 시간
 
 ![Biome 를 쓴 Vite 빌드 결과. 117.13초](biome2.png) ![ESLint 와 Prettier 를 쓴 Vite 빌드 결과. 131.48초](lint2.png)
 
 
-Biome는 **117.13s** / ESLint + Prettier: **131.48s** 로 약 10% 더 빠른 빌드 시간을 보여주었다.
+Biome는 117.13s / ESLint + Prettier: 131.48s로 약 10% 더 빠른 빌드 시간을 보여주었다.
 
 ### Lint 작업
 
 ![Biome 의 린트 실행 결과. 0.79초, CPU 0.470초](biome3.png) ![ESLint 의 린트 실행 결과. 16.32초, CPU 8.600초](lint3.png)
 
-가장 큰 차이는 Lint 작업에서 나타났다. Biome: **0.79s** (CPU 0.470s), ESLint: **16.32s** (CPU 8.600s)로, **Biome이 약 20배 더 빠른 성능**을 보여주었다. CPU 사용량도 훨씬 효율적이었다.
+가장 큰 차이는 Lint 작업에서 나타났다. Biome: 0.79s (CPU 0.470s), ESLint: 16.32s (CPU 8.600s)로, **Biome이 약 20배 더 빠른 성능**을 보여주었다. CPU 사용량도 훨씬 효율적이었다.
 
 개발 환경에서의 체감 차이도 크지만, CI/CD 파이프라인에서 수백 개의 파일을 검사할 때 이 차이는 더 극적으로 벌어진다. Biome은 npm 설치 없이 바이너리를 직접 실행할 수 있어, CI 콜드 스타트 시간까지 절약할 수 있다.
 
@@ -145,7 +145,7 @@ Biome의 성능과 편의성은 분명 매력적이다. 하지만 모든 프로�
 
 ### Biome이 적합한 경우
 
-- **대규모 코드베이스**를 운영하고 있어 빌드/린트 성능이 중요한 경우
+- 대규모 코드베이스를 운영하고 있어 빌드/린트 성능이 중요한 경우
 - CI/CD 파이프라인에서 코드 검사 시간을 줄이고 싶은 경우
 - ESLint + Prettier 설정의 복잡성에 지친 경우
 - 새 프로젝트를 시작하면서 간결한 도구 설정을 원하는 경우

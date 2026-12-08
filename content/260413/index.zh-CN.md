@@ -8,7 +8,7 @@ description: '以 Eric Evans 与 Martin Fowler 的定义，梳理领域、领域
 keywords: "领域模型, 领域对象, 领域对象模型, 领域模型 数据模型 区别, 实体 值对象, 领域驱动设计 术语, DDD 前端, Eric Evans"
 locale: zh-CN
 translationOf: '260413'
-sourceHash: 4774bbaa3a365a2b6f52f1ee5938954022ece1d00c50b2a71ba012324b4b75bb
+sourceHash: 1b3ce0aa6168ca0e252af3ea27ece63961a4af7639cf092b2a1ef3826d86d78e
 ---
 
 这篇文章想聊聊领域、领域模型、领域对象与领域对象模型之间到底有什么区别。
@@ -60,7 +60,7 @@ A system of abstractions that describes selected aspects of a domain and can be 
 :::
 ::::
 
-领域模型是**选择性抽象**。领域模型不会囊括现实世界的一切。就像电影导演不会拍下现实中的所有场景，而只选择叙事所需的场景一样，领域模型也是选取解决问题所需的方面并加以结构化的结果。
+领域模型是选择性抽象。领域模型不会囊括现实世界的一切。就像电影导演不会拍下现实中的所有场景，而只选择叙事所需的场景一样，领域模型也是选取解决问题所需的方面并加以结构化的结果。
 
 这里有一点很重要：领域模型不一定非得是代码。它可以是白板上的图，也可以是团队成员头脑中共享的心智模型（Mental Model）。归根结底，“领域模型”这个术语本身可以是一个独立于软件的概念。
 
@@ -99,7 +99,7 @@ Any object in my object model that also exist as a concept in my domain model I 
 
 ## 实体与值对象
 
-Evans 将领域对象分为**实体（Entity**）、**值对象（Value Object**）、**服务（Service**）三类。（Martin Fowler 将这种分类称为“Evans Classification”。）服务是一个独立概念，用来表达“无法自然归属于某个特定对象的领域操作”。本节讨论的是如何识别数据，因此将重点讨论实体和值对象。
+Evans 将领域对象分为实体（Entity）、值对象（Value Object）、服务（Service）三类。（Martin Fowler 将这种分类称为“Evans Classification”。）服务是一个独立概念，用来表达“无法自然归属于某个特定对象的领域操作”。本节讨论的是如何识别数据，因此将重点讨论实体和值对象。
 
 **实体（Entity**）是具有唯一身份、能够贯穿时间与多种表现形式的对象。报税申报单（TaxFiling）、纳税人（Taxpayer）、收入记录（IncomeRecord）等都通过唯一标识符识别；即使属性发生变化，只要标识符相同，就仍是同一个实体。即使修改了申报单的扣除项目，只要申报单标识符没有变化，它就仍是同一份申报单。
 
@@ -133,7 +133,7 @@ TaxFiling 以 id 作为身份判断标准，因此是实体。（拥有 id 字�
 
 ## 领域对象模型（Domain Object Model）
 
-已经知道了“领域模型”和“领域对象”，那么**领域对象模型**又是什么？
+已经知道了“领域模型”和“领域对象”，那么领域对象模型又是什么？
 
 查阅资料后发现，这个概念出人意料地没有公认定义。许多文献把“领域模型”“领域对象模型”“概念模型（conceptual model）”“分析对象模型（analysis object model）”视为实质上的同义词，认为它们只是对面向对象分析阶段所绘制概念模型的不同称呼。
 

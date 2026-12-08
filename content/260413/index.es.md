@@ -8,7 +8,7 @@ description: "Diferencias entre dominio, modelo de dominio, objeto de dominio y 
 keywords: "modelo de dominio, objeto de dominio, modelo de objetos de dominio, modelo de dominio vs modelo de datos, Entity Value Object, terminología DDD, DDD en frontend, Eric Evans"
 locale: es
 translationOf: '260413'
-sourceHash: 4774bbaa3a365a2b6f52f1ee5938954022ece1d00c50b2a71ba012324b4b75bb
+sourceHash: 1b3ce0aa6168ca0e252af3ea27ece63961a4af7639cf092b2a1ef3826d86d78e
 ---
 
 En esta entrada quiero hablar de en qué se diferencian el dominio, el modelo de dominio, el objeto de dominio y el modelo de objetos de dominio.
@@ -60,7 +60,7 @@ A system of abstractions that describes selected aspects of a domain and can be 
 :::
 ::::
 
-El modelo de dominio es una **abstracción selectiva**. Un modelo de dominio no contiene todo lo que existe en el mundo real. Del mismo modo que un director de cine no registra cada escena de la realidad, sino que elige solo las necesarias para contar una historia, el modelo de dominio selecciona y estructura únicamente los aspectos necesarios para resolver el problema.
+El modelo de dominio es una abstracción selectiva. Un modelo de dominio no contiene todo lo que existe en el mundo real. Del mismo modo que un director de cine no registra cada escena de la realidad, sino que elige solo las necesarias para contar una historia, el modelo de dominio selecciona y estructura únicamente los aspectos necesarios para resolver el problema.
 
 Hay aquí un punto importante: un modelo de dominio no tiene por qué ser código. Puede ser un diagrama dibujado en una pizarra o incluso un modelo mental (Mental Model) compartido por el equipo. En definitiva, el propio término modelo de dominio puede referirse a un concepto independiente del software.
 
@@ -99,7 +99,7 @@ Es decir, si en el modelo de dominio existe el concepto de «renta global» y en
 
 ## Entity y Value Object
 
-Evans clasifica los objetos de dominio en tres categorías: **Entity**, **Value Object** y **Service**. (Martin Fowler denomina esta clasificación «Evans Classification»). Un Service es un concepto aparte que representa «una operación de dominio que no pertenece de forma natural a un objeto concreto». Como esta sección trata de cómo identificar los datos, nos centraremos en Entity y Value Object.
+Evans clasifica los objetos de dominio en tres categorías: Entity, Value Object y Service. (Martin Fowler denomina esta clasificación «Evans Classification»). Un Service es un concepto aparte que representa «una operación de dominio que no pertenece de forma natural a un objeto concreto». Como esta sección trata de cómo identificar los datos, nos centraremos en Entity y Value Object.
 
 Una **Entity** es un objeto con una identidad única que persiste a lo largo del tiempo y de sus distintas representaciones. Una declaración de impuestos (TaxFiling), un contribuyente (Taxpayer) o un registro de ingresos (IncomeRecord) se identifican mediante un ID único; aunque cambien sus atributos, si conservan el mismo ID siguen siendo la misma Entity. Aunque se modifiquen las deducciones de una declaración, mientras no cambie su ID, seguirá siendo la misma declaración.
 
@@ -133,7 +133,7 @@ Las Entity se comparan por ID y los Value Object, por atributos. Si esta distinc
 
 ## Modelo de objetos de dominio (Domain Object Model)
 
-Ya sabemos qué son un «modelo de dominio» y un «objeto de dominio», pero ¿qué es un **modelo de objetos de dominio**?
+Ya sabemos qué son un «modelo de dominio» y un «objeto de dominio», pero ¿qué es un modelo de objetos de dominio?
 
 Al investigar el tema, descubrí que, sorprendentemente, no existe una definición consensuada. Buena parte de la bibliografía considera «modelo de dominio», «modelo de objetos de dominio», «modelo conceptual (conceptual model)» y «modelo de objetos de análisis (analysis object model)» como sinónimos en la práctica: distintos nombres para el modelo conceptual que se dibuja durante la fase de análisis orientado a objetos.
 

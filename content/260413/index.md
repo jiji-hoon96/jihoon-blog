@@ -57,7 +57,7 @@ A system of abstractions that describes selected aspects of a domain and can be 
 :::
 ::::
 
-도메인 모델은 **선택적 추상화**다. 도메인 모델은 현실 세계의 모든 것을 담지 않는다. 영화감독이 현실의 모든 장면을 담지 않고 이야기에 필요한 장면만 선택하듯, 도메인 모델도 해결하려는 문제에 필요한 측면만 골라서 구조화한 것이다.
+도메인 모델은 선택적 추상화다. 도메인 모델은 현실 세계의 모든 것을 담지 않는다. 영화감독이 현실의 모든 장면을 담지 않고 이야기에 필요한 장면만 선택하듯, 도메인 모델도 해결하려는 문제에 필요한 측면만 골라서 구조화한 것이다.
 
 여기서 중요한 점이 하나 있다. 도메인 모델은 반드시 코드일 필요가 없다. 화이트보드에 그린 다이어그램일 수도 있고, 팀원들 머릿속에 공유된 멘탈 모델(Mental Model)일 수도 있다. 결국 도메인 모델이라는 용어 자체는 소프트웨어와는 별개의 개념일 수 있다.
 
@@ -96,7 +96,7 @@ Any object in my object model that also exist as a concept in my domain model I 
 
 ## Entity와 Value Object
 
-Evans는 도메인 오브젝트를 **Entity**, **Value Object**, **Service** 세 범주로 분류한다. (Martin Fowler는 이 분류를 "Evans Classification"이라고 부른다.) Service는 "특정 오브젝트에 자연스럽게 귀속되지 않는 도메인 연산"을 표현하는 별도 개념이다. 이 절은 데이터를 어떻게 식별하느냐를 다루므로 Entity와 Value Object 두 가지를 중심으로 살펴본다.
+Evans는 도메인 오브젝트를 Entity, Value Object, Service 세 범주로 분류한다. (Martin Fowler는 이 분류를 "Evans Classification"이라고 부른다.) Service는 "특정 오브젝트에 자연스럽게 귀속되지 않는 도메인 연산"을 표현하는 별도 개념이다. 이 절은 데이터를 어떻게 식별하느냐를 다루므로 Entity와 Value Object 두 가지를 중심으로 살펴본다.
 
 **Entity(엔티티)** 는 시간과 다양한 표현을 관통하는 고유한 정체성을 가진 객체다. 세금 신고서(TaxFiling), 납세자(Taxpayer), 소득 내역(IncomeRecord)처럼 고유한 ID로 식별되며, 속성이 바뀌더라도 같은 ID면 같은 엔티티이다. 신고서의 공제 항목이 수정되어도, 신고서 ID가 바뀌지 않는 한 그것은 여전히 같은 신고서이다.
 
@@ -130,7 +130,7 @@ Entity는 ID 기반 비교, Value Object는 속성 기반 비교. 이 구분을 
 
 ## 도메인 오브젝트 모델(Domain Object Model)
 
-"도메인 모델"과 "도메인 오브젝트"는 알겠는데, **도메인 오브젝트 모델**은 무엇일까?
+"도메인 모델"과 "도메인 오브젝트"는 알겠는데, 도메인 오브젝트 모델은 무엇일까?
 
 찾아보니 의외로 합의된 정의가 없다. 상당수의 문헌에서는 "도메인 모델", "도메인 오브젝트 모델", "개념 모델(conceptual model)", "분석 오브젝트 모델(analysis object model)"을 사실상 동의어로 본다. 객체지향 분석 단계에서 그려지는 개념적 모델을 부르는 여러 이름이라는 입장이다.
 

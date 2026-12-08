@@ -8,14 +8,16 @@ description: 'Measure AI coding token costs with a React POC and cut them using 
 keywords: 'save AI tokens, Claude Code cost, reduce token costs, prompt caching, context engineering, subagent, MCP tokens, Cursor Composer, model routing, context rot, LLM cost optimization'
 locale: en
 translationOf: '260611'
-sourceHash: e2470c962b82df3f1968358b8ce97c9b5e651921f1a176e09c11592f56bccb25
+sourceHash: 02d0365c7482d41c5bde1d438239f251f859dcf558d498afee63be7c2206be8e
 ---
 
 In this post, I want to talk about how to save AI tokens.
 
 In the early days, I focused on results and process rather than performance and cost. AI-generated output had plenty of gaps, so it needed verification, and the pressure to produce results quickly led many people, myself included, to pay for more tokens or move to a higher subscription tier whenever they ran short. I did the same. (For the first few months, I did not even pay attention to how much tokens were costing me.)
 
-After a while, however, I became increasingly conscious of token usage. Individuals felt the burden of monthly subscriptions, while companies grew more concerned about labor and operating costs. [MCP and Function Calling](/260524) covered the protocol that connects agents to external systems. [Four Tiers of Code Intelligence](/260526) covered code search tools and GitHub Trending, and [Context Files](/260529) covered the rule files that agents read. In this way, my articles so far have focused more on which tools exist and how to use them well. I still think those topics matter, but as time passes, cost will ultimately become the question people care about most.
+After a while, however, I became increasingly conscious of token usage. Individuals felt the burden of monthly subscriptions, while companies grew more concerned about labor and operating costs.
+
+[MCP and Function Calling](/260524) covered the protocol that connects agents to external systems. [Four Tiers of Code Intelligence](/260526) covered code search tools and GitHub Trending, and [Context Files](/260529) covered the rule files that agents read. In this way, my articles so far have focused more on which tools exist and how to use them well. I still think those topics matter, but as time passes, cost will ultimately become the question people care about most.
 
 I covered the mechanics of tokens—what they are, how BPE creates them, and what happens inside a transformer when prompt caching lowers the unit price—in a separate article, [How Tokens Work](/260610). Building on that foundation, this article first examines how costs are billed and where inefficiencies arise, then organizes proven cost-saving patterns. For the main patterns, I attached token usage I measured myself by running the same task under different strategies.
 
@@ -38,9 +40,13 @@ Let us look at four fields in the `usage` object returned by the Anthropic SDK.
 - `cache_creation_input_tokens` tokens stored in the cache for the first time on this call
 - `cache_read_input_tokens` tokens read again from an existing cache
 
-Each of these four fields is multiplied by a different rate. Output tokens are the most expensive, while tokens read from cache are the cheapest. According to Anthropic's official documentation, cache reads cost 0.1 times the base input rate, or exactly 10%. Cache writes cost 1.25 times the base rate with a five-minute TTL (Time To Live, or cache validity period) and 2 times the base rate with a one-hour TTL. In effect, you pay slightly more for the first call, then save 90% from the second call onward.
+Each of these four fields is multiplied by a different rate. Output tokens are the most expensive, while tokens read from cache are the cheapest.
 
-However, caching has several less widely known constraints. The minimum cacheable token count varies by model and even by version within the same family. According to Anthropic's official documentation, Sonnet 4.6 and Opus 4.8 require 1,024 tokens, while Opus 4.7 requires 2,048. Haiku 4.5 and the older Opus 4.5/4.6 require 4,096. A shorter prompt quietly goes uncached even if you add `cache_control`.
+According to Anthropic's official documentation, cache reads cost 0.1 times the base input rate, or exactly 10%. Cache writes cost 1.25 times the base rate with a five-minute TTL (Time To Live, or cache validity period) and 2 times the base rate with a one-hour TTL. In effect, you pay slightly more for the first call, then save 90% from the second call onward.
+
+However, caching has several less widely known constraints. The minimum cacheable token count varies by model and even by version within the same family.
+
+According to Anthropic's official documentation, Sonnet 4.6 and Opus 4.8 require 1,024 tokens, while Opus 4.7 requires 2,048. Haiku 4.5 and the older Opus 4.5/4.6 require 4,096. A shorter prompt quietly goes uncached even if you add `cache_control`.
 
 A request can contain at most four `cache_control` breakpoints, and the cache is read hierarchically in the order `tools` → `system` → `messages`. As a result, changing even one tool definition near the front invalidates the entire cache that follows it.
 
@@ -48,7 +54,9 @@ A request can contain at most four `cache_control` breakpoints, and the cache is
 
 The 90% discount comes from reusing a transformer's KV cache across calls, a mechanism covered in detail in How Tokens Work. From a cost perspective, there is one thing to remember: a cache hit occurs only when the prefix matches exactly. Therefore, put static content first and dynamic content that changes on every call last so the cache stays intact. Even a single timestamp character near the beginning of a prompt invalidates the entire cache after it.
 
-But the input changes on every turn in a multi-turn conversation, so wouldn't that break the cache almost every time? The short answer is no. Rather than a fresh block rewritten on every turn, a conversation's input uses an append structure that preserves everything accumulated at the front and adds only the new utterance at the end. Once the system prompt, tool definitions, and previous questions and answers are fixed, they remain unchanged, and only the latest question is appended. Compare the current turn's input with the previous turn from the beginning, and the first difference will always be the new question at the very end. The full input changes every time, but most of the prefix stays the same, so the cache survives.
+But the input changes on every turn in a multi-turn conversation, so wouldn't that break the cache almost every time? The short answer is no.
+
+Rather than a fresh block rewritten on every turn, a conversation's input uses an append structure that preserves everything accumulated at the front and adds only the new utterance at the end. Once the system prompt, tool definitions, and previous questions and answers are fixed, they remain unchanged, and only the latest question is appended. Compare the current turn's input with the previous turn from the beginning, and the first difference will always be the new question at the very end. The full input changes every time, but most of the prefix stays the same, so the cache survives.
 
 The cache breaks on every turn only in a flawed design that inserts dynamic values near the front of the prompt. Tools such as Claude Code and opencode are designed to keep the front fixed and append only at the end, so users do not need to configure anything separately for caching. Typos and spelling in the user's input do not affect the cache for the same reason: that variation always occurs at the very end, outside the cacheable prefix.
 
@@ -95,7 +103,9 @@ Google offers both approaches and charges a separate storage fee when users expl
 
 Two more variables have a large impact.
 
-The first is tool definitions. In an environment with several MCP servers attached, every call includes every tool name and parameter schema in the input (we will measure how much this inflates costs later). Even with the exact same tools, changing only the model changes the cost again. Anthropic's official pricing documentation shows that the tool system prompt itself differs in length by model. At `tool_choice: auto`, Sonnet 4.6 and Haiku 4.5 use about 497 tokens, Opus 4.7 uses 675 in the same position, and Opus 4.8 drops back to 290. Before model routing, checking how verbosely the current model expands tool definitions can reveal a large difference.
+The first is tool definitions. In an environment with several MCP servers attached, every call includes every tool name and parameter schema in the input (we will measure how much this inflates costs later).
+
+Even with the exact same tools, changing only the model changes the cost again. Anthropic's official pricing documentation shows that the tool system prompt itself differs in length by model. At `tool_choice: auto`, Sonnet 4.6 and Haiku 4.5 use about 497 tokens, Opus 4.7 uses 675 in the same position, and Opus 4.8 drops back to 290. Before model routing, checking how verbosely the current model expands tool definitions can reveal a large difference.
 
 The second is the efficiency of the tokenizer, the tool that breaks human-written text into token units the model can process. As discussed in How Tokens Work, the same text can produce different token counts depending on the tokenizer. OpenAI's o200k_base uses far fewer tokens than cl100k_base for non-English text. Anthropic also states that after switching to a new tokenizer beginning with Opus 4.7, the same text may use up to 35% more tokens.
 
@@ -213,7 +223,9 @@ Not every task can be deferred to asynchronous processing. Batch does not fit wo
 
 > A verbose task is one that produces a vast number of tokens in the process of finding a one-line answer. Running tests, searching documentation, and analyzing logs are typical examples.
 
-Using a subagent does not always reduce total cost. Anthropic's own report says agents use about four times as many tokens as ordinary chat and multi-agent systems about 15 times as many. Rather than reducing overall token spending, a subagent is a mechanism to remove verbose output from an expensive, long-running context to protect accuracy and the parent's costs. That is why the earlier principle still applies: delegate only when the cleanup savings in the main context exceed the startup cost. For short tasks, it is cheaper for the parent to handle them directly.
+Using a subagent does not always reduce total cost. Anthropic's own report says agents use about four times as many tokens as ordinary chat and multi-agent systems about 15 times as many.
+
+Rather than reducing overall token spending, a subagent is a mechanism to remove verbose output from an expensive, long-running context to protect accuracy and the parent's costs. That is why the earlier principle still applies: delegate only when the cleanup savings in the main context exceed the startup cost. For short tasks, it is cheaper for the parent to handle them directly.
 
 The application domain also has to be weighed. Anthropic's multi-agent research system report says that in its internal evaluation, an Opus 4 leader with Sonnet 4 subagents improved performance by 90.2% over a single Opus 4 agent.
 
@@ -239,7 +251,9 @@ The higher stages are lighter and cheaper; the lower ones are heavier but more e
 
 The same way of thinking appears in Claude Code's Skills architecture. Where `/compact` reduces context after it has accumulated, the three-stage loading used by `/skills` prevents that context from accumulating in the first place.
 
-According to Anthropic's documentation, a skill loads in three stages. Only its name and one-line description—about 100 tokens—enter the context at session start. Its body (`SKILL.md`, fewer than 5,000 tokens) loads only when the skill is triggered. When bundled scripts or resources are executed through bash, only their output returns; the code itself never enters the context. Installing dozens of skills therefore adds almost nothing to the initial context.
+According to Anthropic's documentation, a skill loads in three stages. Only its name and one-line description—about 100 tokens—enter the context at session start. Its body (`SKILL.md`, fewer than 5,000 tokens) loads only when the skill is triggered. When bundled scripts or resources are executed through bash, only their output returns; the code itself never enters the context.
+
+Installing dozens of skills therefore adds almost nothing to the initial context.
 
 ### Model Routing: Use a Cheaper Model for the Same Answer
 
@@ -251,9 +265,13 @@ The tooling landscape has also settled quickly. Commercial gateways include Open
 
 When you call an API directly, it does not inspect input difficulty and choose a model automatically. The Anthropic, OpenAI, and Google APIs all use exactly the model name the user specifies by default. Automatic routing is an optional product-level feature, available in places such as Cursor's Auto, ChatGPT's auto mode, and OpenRouter's `openrouter/auto`. To save money through routing, you must build it yourself, whether with a gateway or a classifier.
 
-That does not mean blindly attaching an external automatic router is the answer, however. A router such as OpenRouter's Auto Router, which dynamically changes the model on each call, conflicts directly with prompt caching. Anthropic's ephemeral cache hits only when the same model and the same prefix match. If the model key changes on every call, the cache key misses every time. You lose the 90% discount from cache reads, and it is common to save nearly half through routing only to leak those savings back through cache misses. This is why OpenRouter recognizes the issue and recommends a `session_id`-based stickiness option.
+That does not mean blindly attaching an external automatic router is the answer, however. A router such as OpenRouter's Auto Router, which dynamically changes the model on each call, conflicts directly with prompt caching. Anthropic's ephemeral cache hits only when the same model and the same prefix match. If the model key changes on every call, the cache key misses every time.
 
-The pattern production teams have agreed on is simple: do not classify dynamically on every call; route statically by task type. The subagent `model` field discussed earlier follows this pattern. An Explore subagent always uses a Haiku-powered code-exploration lane, while a code-review subagent always uses an Opus-powered review lane. Within each lane, the same model, system prompt, and tool definitions repeat, allowing every model to accumulate and hit its own separate cache.
+You lose the 90% discount from cache reads, and it is common to save nearly half through routing only to leak those savings back through cache misses. This is why OpenRouter recognizes the issue and recommends a `session_id`-based stickiness option.
+
+The pattern production teams have agreed on is simple: do not classify dynamically on every call; route statically by task type.
+
+The subagent `model` field discussed earlier follows this pattern. An Explore subagent always uses a Haiku-powered code-exploration lane, while a code-review subagent always uses an Opus-powered review lane. Within each lane, the same model, system prompt, and tool definitions repeat, allowing every model to accumulate and hit its own separate cache.
 
 The phrase “routing is becoming standard” can be understood to mean that static task-type branching in a “coordinator + executor” structure is becoming standard instead of a classifier that runs on every call. That is how routing and caching can coexist without contradiction.
 
@@ -273,23 +291,31 @@ In 2026, the trend has been toward loading “only what is needed, when it is ne
 
 The memory tool and context editing that Anthropic released with Sonnet 4.5 follow the same philosophy. The memory tool's memory differs from conversation history that stays in the context window and disappears when the session ends, and it also differs from a configuration file such as `CLAUDE.md` that a human writes in advance and that is loaded automatically at startup. The memory tool is a tool through which the model directly writes and reads files.
 
-At a deeper level, the two tools expose surprisingly simple interfaces. The memory tool lets Claude create, read, update, and delete files in a dedicated memory directory hosted in the user's infrastructure. In other words, instead of "write it down somewhere in the text," the model handles notes like an ordinary file system. Because storage is kept in user infrastructure, Claude gets persistent memory outside the context window, while the user controls how the data is stored and retained. Session memory is volatile inside the context; this memory remains outside it and survives into the next session.
+At a deeper level, the two tools expose surprisingly simple interfaces. The memory tool lets Claude create, read, update, and delete files in a dedicated memory directory hosted in the user's infrastructure. In other words, instead of "write it down somewhere in the text," the model handles notes like an ordinary file system.
+
+Because storage is kept in user infrastructure, Claude gets persistent memory outside the context window, while the user controls how the data is stored and retained. Session memory is volatile inside the context; this memory remains outside it and survives into the next session.
 
 Context editing does the same work in the opposite direction. As the token limit approaches, it automatically clears old tool-call results that are no longer referenced, preserving the conversation flow while allowing the agent to run longer.
 
-In Anthropic's own evaluation, using both tools improved performance by 39% over the baseline, while context editing alone improved it by 29%. In a 100-turn web-search evaluation, token consumption fell by 84%. These are vendor benchmarks and should be read accordingly, but the direction is clear: designing context to be emptied is becoming more important than filling it. This trend points the same way as Claude Code's five-stage `/compact` pipeline. The difference is that `/compact` reduces what is inside the context, while the memory tool creates separate storage outside it. The two approaches complement rather than conflict with each other.
+In Anthropic's own evaluation, using both tools improved performance by 39% over the baseline, while context editing alone improved it by 29%. In a 100-turn web-search evaluation, token consumption fell by 84%. These are vendor benchmarks and should be read accordingly, but the direction is clear: designing context to be emptied is becoming more important than filling it.
+
+This trend points the same way as Claude Code's five-stage `/compact` pipeline. The difference is that `/compact` reduces what is inside the context, while the memory tool creates separate storage outside it. The two approaches complement rather than conflict with each other.
 
 ## Conclusion
 
 ![Prompt engineering next to context engineering: a single-turn query carries only a system prompt and user message, while an agent curates documents, tools, and memory and feeds tool results back](14.webp)
 
-Viewed together, token savings ultimately reduce to three axes: **send less for the same work, pay less for the same input, and assign the same answer to a cheaper model**. Prompt caching, Batch API, subagent isolation, `/compact`, the memory tool and context editing, model routing, and specialized models differ only in which of these three axes they attack. If the direction of 2026 had to be summarized in one sentence, it would be this: the center of gravity is shifting from the technology of filling context to the technology of emptying and selecting it—context engineering. As context rot demonstrates, a lighter context improves not only cost but accuracy.
+Viewed together, token savings ultimately reduce to three axes: **send less for the same work, pay less for the same input, and assign the same answer to a cheaper model**. Prompt caching, Batch API, subagent isolation, `/compact`, the memory tool and context editing, model routing, and specialized models differ only in which of these three axes they attack.
+
+If the direction of 2026 had to be summarized in one sentence, it would be this: the center of gravity is shifting from the technology of filling context to the technology of emptying and selecting it—context engineering. As context rot demonstrates, a lighter context improves not only cost but accuracy.
 
 There is no single correct answer, of course. Every team has different work patterns, and even one person's cost structure changes between writing prose and writing code. Still, as the ecosystem moves quickly, the assumption that “a savings pattern that worked yesterday will still work today” is becoming increasingly risky. Keeping up with new models, tools, and price lists, and building a habit of validating them through a small POC in your own workflow, may ultimately be the least conspicuous yet most durable way to save.
 
 I encourage readers to take out their own token ledger at least once. (If you want to understand why these strategies work at the root level, read the discussion of BPE and KV cache in How Tokens Work as well.)
 
-Now that we have techniques for emptying and selecting context, what comes next? Following the available research, the focus is moving one step beyond context. That next area is expanding to the agent system as a whole: how to operate it (harness design), how to measure whether it operated well (eval), and how to confine it when it goes wrong (containment). When the “measure it yourself with a POC” mindset emphasized throughout this article scales to the system level, it becomes an eval. I plan to explore that next direction in detail in [Beyond Context](/260622).
+Now that we have techniques for emptying and selecting context, what comes next? Following the available research, the focus is moving one step beyond context. That next area is expanding to the agent system as a whole: how to operate it (harness design), how to measure whether it operated well (eval), and how to confine it when it goes wrong (containment).
+
+When the “measure it yourself with a POC” mindset emphasized throughout this article scales to the system level, it becomes an eval. I plan to explore that next direction in detail in [Beyond Context](/260622).
 
 :::ref
 - [docs] [Anthropic Prompt Caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)

@@ -8,7 +8,7 @@ description: "How domains, domain models, domain objects, and domain object mode
 keywords: "domain model, domain object, domain object model, domain model vs data model, Entity Value Object, DDD terminology, frontend DDD, Eric Evans"
 locale: en
 translationOf: '260413'
-sourceHash: 4774bbaa3a365a2b6f52f1ee5938954022ece1d00c50b2a71ba012324b4b75bb
+sourceHash: 1b3ce0aa6168ca0e252af3ea27ece63961a4af7639cf092b2a1ef3826d86d78e
 ---
 
 In this post, I want to talk about how domains, domain models, domain objects, and domain object models differ from one another.
@@ -60,7 +60,7 @@ A system of abstractions that describes selected aspects of a domain and can be 
 :::
 ::::
 
-A domain model is a **selective abstraction**. A domain model does not contain everything in the real world. Just as a film director does not capture every scene in reality but selects only the scenes needed for the story, a domain model selects and structures only the aspects needed to solve the problem.
+A domain model is a selective abstraction. A domain model does not contain everything in the real world. Just as a film director does not capture every scene in reality but selects only the scenes needed for the story, a domain model selects and structures only the aspects needed to solve the problem.
 
 There is one important point here. A domain model does not necessarily have to be code. It might be a diagram on a whiteboard, or a shared mental model in the minds of team members. Ultimately, the term domain model itself can refer to a concept independent of software.
 
@@ -99,7 +99,7 @@ In other words, if the domain model contains a concept called "comprehensive inc
 
 ## Entity and Value Object
 
-Evans classifies domain objects into three categories: **Entity**, **Value Object**, and **Service**. (Martin Fowler calls this the "Evans Classification.") A Service is a separate concept that represents "a domain operation that does not naturally belong to a particular object." Because this section deals with how data is identified, we will concentrate on Entities and Value Objects.
+Evans classifies domain objects into three categories: Entity, Value Object, and Service. (Martin Fowler calls this the "Evans Classification.") A Service is a separate concept that represents "a domain operation that does not naturally belong to a particular object." Because this section deals with how data is identified, we will concentrate on Entities and Value Objects.
 
 An **Entity** is an object with a unique identity that persists across time and different representations. A tax filing (TaxFiling), taxpayer (Taxpayer), or income record (IncomeRecord) is identified by a unique ID; even if its properties change, it remains the same Entity as long as its ID is the same. Even when the deductions on a filing are edited, it is still the same filing unless the filing ID changes.
 
@@ -133,7 +133,7 @@ Entities use ID-based comparison; Value Objects use property-based comparison. M
 
 ## Domain Object Model
 
-We now understand the "domain model" and the "domain object," but what is a **domain object model**?
+We now understand the "domain model" and the "domain object," but what is a domain object model?
 
 Surprisingly, I could not find a commonly agreed-upon definition. A substantial body of literature treats "domain model," "domain object model," "conceptual model," and "analysis object model" as effectively synonymous—different names for the conceptual model created during object-oriented analysis.
 

@@ -9,7 +9,7 @@ description: "Compares the structure, speed, and ratio of ZIP, GZIP, ZSTD, BZIP2
 keywords: "compression algorithm comparison, GZIP vs ZSTD, tar.gz vs zip, tar.zst, Brotli, solid archive, frontend build optimization"
 locale: en
 translationOf: "240706"
-sourceHash: 11dbd4c58dfb877956aba175fc4e86e9224076f86aeb5f92e8be388d8dffdc53
+sourceHash: b025b18e3ddc5c488f3168e483b5fe88c701ae65bf4f3cdb919403f236f18439
 ---
 
 In this post, I want to talk about software compression algorithms.
@@ -20,7 +20,9 @@ I was asked to improve the deployment process for an internal project. Its large
 
 Once I started researching compression, I found far more options than I expected: zip, gzip, zstd, bzip2, xz, and others. Their names looked similar, but it was surprisingly difficult to find a clear explanation of how they differed and when each one should be used. (I had assumed compression was more or less all the same, but the world is large and so is the number of ways to make files smaller.)
 
-Before the comparison, it is worth noting one shared root. Nearly every mainstream compressor today descends from LZ77, published in 1977. LZ77 treats a fixed range of already processed data, the sliding window, as its dictionary and replaces repeated patterns with a short reference meaning “go back this many characters and copy this many.” A larger window catches repetitions that are farther apart but costs more computation and memory. DEFLATE, used by ZIP and GZIP, adds Huffman coding (entropy coding that gives shorter bit sequences to more frequent symbols) on top of this. How LZ77 parted ways with its sibling LZ78 is covered separately in [The Difference Between LZ77 and LZ78](/240701).
+Before the comparison, it is worth noting one shared root. Nearly every mainstream compressor today descends from LZ77, published in 1977. LZ77 treats a fixed range of already processed data, the sliding window, as its dictionary and replaces repeated patterns with a short reference meaning “go back this many characters and copy this many.” A larger window catches repetitions that are farther apart but costs more computation and memory.
+
+DEFLATE, used by ZIP and GZIP, adds Huffman coding (entropy coding that gives shorter bit sequences to more frequent symbols) on top of this. How LZ77 parted ways with its sibling LZ78 is covered separately in [The Difference Between LZ77 and LZ78](/240701).
 
 Compression performance is usually evaluated on two axes: **compression ratio**, or how small the result becomes, and **compression speed**, or how quickly the operation completes. Seeking a higher ratio generally requires more computation and therefore more time. A practical compression strategy is about finding the right point between the two.
 
@@ -28,9 +30,11 @@ With that foundation, let us compare the major compression formats one by one.
 
 ## ZIP
 
-ZIP is a file format created by Phil Katz in 1989. Internally, it commonly compresses data with **DEFLATE**, the combination of LZ77 and Huffman coding. ZIP is not itself a compression algorithm but a file format, a container that can hold data compressed by an algorithm such as DEFLATE.
+ZIP is a file format created by Phil Katz in 1989. Internally, it commonly compresses data with DEFLATE, the combination of LZ77 and Huffman coding. ZIP is not itself a compression algorithm but a file format, a container that can hold data compressed by an algorithm such as DEFLATE.
 
-ZIP compresses each file independently. This structure, in which every file is compressed separately, is called a non-solid archive. The opposite approach, which joins all files into one stream and compresses it at once, is a solid archive. Thanks to the non-solid structure, it is possible to extract a single file without decompressing the rest of the archive. On the other hand, it cannot exploit duplicate data across files, so its compression ratio may be lower than that of tar.gz, which we will examine later.
+ZIP compresses each file independently. This structure, in which every file is compressed separately, is called a non-solid archive. The opposite approach, which joins all files into one stream and compresses it at once, is a solid archive.
+
+Thanks to the non-solid structure, it is possible to extract a single file without decompressing the rest of the archive. On the other hand, it cannot exploit duplicate data across files, so its compression ratio may be lower than that of tar.gz, which we will examine later.
 
 Because Windows, macOS, Linux, and most other operating systems support ZIP without additional software, it is the safest general choice when cross-platform compatibility matters.
 
@@ -42,7 +46,9 @@ To compress multiple files or a directory with GZIP, we first combine them into 
 
 The GZIP file structure is specified in RFC 1952 and is quite simple: a fixed 10-byte header, an optional extended header containing information such as the original filename or comments, the DEFLATE-compressed data, and an 8-byte trailer containing a CRC-32 checksum and the original size. CRC-32 verifies that the decompressed data matches the original. GZIP is therefore a lightweight wrapper around a DEFLATE stream.
 
-DEFLATE uses a sliding window of at most 32 KB. This limit is important because patterns more than 32 KB apart cannot refer to one another. GZIP also provides compression levels from 1 to 9. Level 1 is fast but produces a lower ratio of roughly 60%, while level 9 is slow but reaches a higher ratio of roughly 75%. The default is level 6, a compromise between speed and size.
+DEFLATE uses a sliding window of at most 32 KB. This limit is important because patterns more than 32 KB apart cannot refer to one another.
+
+GZIP also provides compression levels from 1 to 9. Level 1 is fast but produces a lower ratio of roughly 60%, while level 9 is slow but reaches a higher ratio of roughly 75%. The default is level 6, a compromise between speed and size.
 
 GZIP has long been a standard for distributing source code, compressing logs, and packaging software in Unix and Linux environments. It also remains a common default for HTTP compression through `Content-Encoding: gzip`, although Brotli has increasingly replaced it in that role.
 
@@ -50,7 +56,9 @@ GZIP has long been a standard for distributing source code, compressing logs, an
 
 ZSTD is a compression algorithm developed by Yann Collet at Meta, formerly Facebook, and released as open source in 2016. Its biggest advantage is much faster compression and decompression while retaining a ratio comparable to GZIP.
 
-ZSTD has three broad stages. First, an LZ77-family **match finder** detects repeated patterns in the input. It then encodes the results, including literals, match lengths, and offsets, as **sequences**. Finally, it compresses those sequences with **entropy coding**. Instead of GZIP-style Huffman coding, ZSTD uses **FSE (Finite State Entropy)**. FSE is an entropy coder based on ANS (Asymmetric Numeral Systems). ANS updates a single integer state each time it processes a symbol and emits fewer bits for more frequent symbols. Its goal is a compression ratio close to arithmetic coding at a speed close to Huffman coding. Huffman coding can assign only an integer number of bits per symbol, while FSE can represent fractional-bit probabilities and get closer to the theoretical optimum. (Despite the grand name, you can think of it simply as a smarter way to express the same data with fewer bits.)
+ZSTD has three broad stages. First, an LZ77-family **match finder** detects repeated patterns in the input. It then encodes the results, including literals, match lengths, and offsets, as sequences. Finally, it compresses those sequences with entropy coding. Instead of GZIP-style Huffman coding, ZSTD uses **FSE (Finite State Entropy)**.
+
+FSE is an entropy coder based on ANS (Asymmetric Numeral Systems). ANS updates a single integer state each time it processes a symbol and emits fewer bits for more frequent symbols. Its goal is a compression ratio close to arithmetic coding at a speed close to Huffman coding. Huffman coding can assign only an integer number of bits per symbol, while FSE can represent fractional-bit probabilities and get closer to the theoretical optimum. (Despite the grand name, you can think of it simply as a smarter way to express the same data with fewer bits.)
 
 The match finder also changes strategy with the compression level. Lower levels, from 1 to 4, use simple hash tables for speed. Middle levels, from 5 to 12, compare multiple candidates and lazily choose a better match. Higher levels, from 13 to 22, use binary trees and dynamic programming to find near-optimal matches. This broad range makes it possible to choose a low level for real-time transfer and a high level for archival work.
 
@@ -74,7 +82,7 @@ Its latest release was v1.0.8 in 2019, and it is not under active development. A
 
 ## XZ
 
-XZ is a compression format that uses **LZMA2**. LZMA, the Lempel-Ziv-Markov chain Algorithm developed by Igor Pavlov, combines LZ77-based dictionary compression with range encoding. Rather than simply being an “improved LZMA,” LZMA2 is closer to a **container format** around LZMA streams. Its key additions include multithreaded compression and decompression and efficient handling of incompressible data.
+XZ is a compression format that uses **LZMA2**. LZMA, the Lempel-Ziv-Markov chain Algorithm developed by Igor Pavlov, combines LZ77-based dictionary compression with range encoding. Rather than simply being an “improved LZMA,” LZMA2 is closer to a container format around LZMA streams. Its key additions include multithreaded compression and decompression and efficient handling of incompressible data.
 
 Among the formats discussed here, XZ has the highest compression ratio. The cost is very slow compression and high memory consumption. It is well suited to archival work where minimizing storage is the top priority.
 
@@ -84,11 +92,15 @@ In March 2024, however, a **backdoor was discovered in xz-utils, XZ’s core lib
 
 TAR, short for Tape Archive, is not a compression algorithm. It is a tool and format for combining multiple files and directories into one archive. As its name suggests, it was originally designed for tape backups. Since tape is sequential media, appending data in a continuous sequence was a natural design.
 
-TAR’s internal structure is surprisingly simple. Everything is processed in 512-byte blocks. Each file begins with a 512-byte header containing metadata such as its name, up to 100 bytes, file mode, owner UID and GID, size, modification time, and checksum. File data follows the header and is padded to a multiple of 512 bytes. Two zero-filled 512-byte blocks mark the end of the archive. Most modern TAR implementations follow the POSIX **UStar (Unix Standard TAR)** format, which supports longer filenames of up to 256 bytes and additional metadata fields.
+TAR’s internal structure is surprisingly simple. Everything is processed in 512-byte blocks. Each file begins with a 512-byte header containing metadata such as its name, up to 100 bytes, file mode, owner UID and GID, size, modification time, and checksum. File data follows the header and is padded to a multiple of 512 bytes. Two zero-filled 512-byte blocks mark the end of the archive.
+
+Most modern TAR implementations follow the POSIX **UStar (Unix Standard TAR)** format, which supports longer filenames of up to 256 bytes and additional metadata fields.
 
 TAR preserves Unix filesystem metadata, including permissions, ownership, timestamps, and symbolic links. ZIP does not always preserve this Unix-specific metadata perfectly, which often makes TAR a better fit for server deployment.
 
-TAR does not make data smaller by itself. In fact, its headers and padding make the result slightly larger than the original. Compression is performed by combining TAR with GZIP, BZIP2, XZ, ZSTD, or another compressor. That is why extensions such as `.tar.gz`, `.tar.bz2`, `.tar.xz`, and `.tar.zst` exist. TAR handles “bundling,” while the compression tool handles “shrinking,” a classic example of the **Unix philosophy (“do one thing well”)**.
+TAR does not make data smaller by itself. In fact, its headers and padding make the result slightly larger than the original.
+
+Compression is performed by combining TAR with GZIP, BZIP2, XZ, ZSTD, or another compressor. That is why extensions such as `.tar.gz`, `.tar.bz2`, `.tar.xz`, and `.tar.zst` exist. TAR handles “bundling,” while the compression tool handles “shrinking,” a classic example of the Unix philosophy (“do one thing well”).
 
 TAR is standard in Unix and Linux environments, while Windows may require additional software such as 7-Zip.
 
@@ -102,9 +114,11 @@ If build artifacts are uploaded to S3 and served through a CDN, precompressing s
 
 ## Why does tar.gz compress better than ZIP?
 
-The difference comes from **solid archives** and **non-solid archives**.
+The difference comes from solid archives and non-solid archives.
 
-With tar.gz, TAR first combines every file into one continuous data stream, and GZIP compresses that entire stream at once. This allows it to detect and exploit duplicate data across files. That is a solid archive. If a build directory contains dozens of similarly structured JavaScript bundles, a pattern in file A can be referenced when it appears again in file B. Metadata overhead is also lower because the compressor does not need a separate header, checksum, and table of contents for every compressed stream.
+With tar.gz, TAR first combines every file into one continuous data stream, and GZIP compresses that entire stream at once. This allows it to detect and exploit duplicate data across files. That is a solid archive.
+
+If a build directory contains dozens of similarly structured JavaScript bundles, a pattern in file A can be referenced when it appears again in file B. Metadata overhead is also lower because the compressor does not need a separate header, checksum, and table of contents for every compressed stream.
 
 ZIP is non-solid and compresses each file independently, so it cannot use redundancy across files. Even if files A and B contain the same code block, their separate DEFLATE streams do not know about one another. This is why tar.gz commonly achieves a compression ratio 5 to 15% better than ZIP. The difference becomes larger when a build contains many files with similar structures.
 
