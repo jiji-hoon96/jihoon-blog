@@ -9,7 +9,7 @@ description: "How TanStack Query queryKey management evolved from inline arrays 
 keywords: "queryKey, query key factory, TanStack Query queryKey, queryKey best practices, queryOptions, setQueryData, TkDodo query keys, query-key-factory, React Query v5, query invalidation"
 locale: en
 translationOf: '260104'
-sourceHash: a5a57ebc29b379a418f5d2873f65c0bfc73e73cbfee3cf33434db28aff531635
+sourceHash: 17117d2b3e0941122e8a1bc6cefe3a1816f69ac4f4e1a8f7ef2d3e8f606081a8
 ---
 
 In this post, I want to explore TanStack Query's queryKey.
@@ -350,7 +350,7 @@ There are limitations, of course. Methods such as `getQueriesData`, which retrie
 
 **The type inference provided by queryOptions depends entirely on declaring the queryKey and queryFn together in one place.** To embed the return type of the queryFn in the queryKey, they must be declared together.
 
-This changes the design direction of query key factories. Earlier patterns emphasized separating queryKey management into its own abstraction. v5 recommends the opposite: bringing the queryKey and queryFn back together as a single unit. TkDodo goes so far as to say that separating the queryKey and queryFn was a mistake. After all, the key is a collection of the function's dependencies, and the two are inseparable.
+This also bears on how query key factories should be designed. Earlier patterns emphasized separating queryKey management into its own abstraction. v5 recommends the opposite: bringing the queryKey and queryFn back together as a single unit. TkDodo goes so far as to say that separating the queryKey and queryFn was a mistake. After all, the key is a collection of the function's dependencies, and the two are inseparable.
 
 
 ## A practical queryOptions composition pattern

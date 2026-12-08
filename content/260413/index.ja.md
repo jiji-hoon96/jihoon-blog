@@ -8,7 +8,7 @@ description: "ドメイン、ドメインモデル、ドメインオブジェク
 keywords: "ドメインモデル, ドメインオブジェクト, ドメインオブジェクトモデル, ドメインモデル データモデル 違い, Entity Value Object, ドメイン駆動設計 用語, DDD フロントエンド, Eric Evans"
 locale: ja
 translationOf: '260413'
-sourceHash: 1b3ce0aa6168ca0e252af3ea27ece63961a4af7639cf092b2a1ef3826d86d78e
+sourceHash: c21d546db4172a598ee21fd22598d7270d789882f25761b9daed904fecbb1edf
 ---
 
 今回の記事では、ドメイン、ドメインモデル、ドメインオブジェクト、ドメインオブジェクトモデルがそれぞれどう違うのかについて話してみたい。

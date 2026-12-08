@@ -9,7 +9,7 @@ description: "A source-based look at React Fiber: Stack Reconciler, Fiber nodes,
 keywords: "React Fiber, React Fiber architecture, Stack Reconciler, Concurrent Mode, React 18 concurrency, useTransition, useDeferredValue, Suspense, React rendering, React source code analysis, Virtual DOM, Reconciliation, Lane priority, frontend interview"
 locale: en
 translationOf: '250520'
-sourceHash: fb6e9bf2ef3dae96cca2666bcd43de89ba2a7e548dc0adcb52b3ec0e1aa84430
+sourceHash: 1039e3abf03bd95d1a4c92769a8d943ec322654e829b103bedb8c5a911f64a40
 ---
 
 In this post, I want to talk about the Fiber architecture, which could be called the heart of React.

@@ -8,7 +8,7 @@ description: "Refactorización de la app de reserva de salas del segundo simulac
 keywords: "Toss Frontend Fundamentals, refactorización frontend, separación de componentes React, revisión de código, simulacro de Toss, diseño frontend"
 locale: es
 translationOf: '260328'
-sourceHash: f995dda85160a153d6fe7fa9a32ffdcba4724b9ed77ec76796cbf63365e20000
+sourceHash: 9a775ac75ba3b71bcf0885509ea05422d397921c11314f6143690d13ef55845c
 ---
 
 En este artículo quiero hablar de mi experiencia de refactorización al participar en el segundo simulacro de Toss Frontend Fundamentals.
@@ -131,7 +131,7 @@ export interface Reservation {
 }
 ```
 
-¿Por qué es importante separar los modelos de dominio? Cuando la lógica de negocio depende de un componente de UI, para modificarla también hay que revisar la lógica de renderizado del componente. En cambio, si reside de forma independiente en el directorio `models/`, las reglas de negocio pueden modificarse por separado de la UI. Por supuesto, una separación perfecta es difícil de lograr en la práctica, pero como mínimo sí se puede crear una estructura que permita predecir que «esta lógica estará aquí».
+¿Por qué es importante separar los modelos de dominio? Cuando la lógica de negocio depende de un componente de UI, para modificarla también hay que revisar la lógica de renderizado del componente. En cambio, si reside de forma independiente en el directorio `models/`, las reglas de negocio pueden modificarse por separado de la UI. Por supuesto, una separación perfecta es difícil de lograr en la práctica, pero como mínimo hay que crear una estructura que permita predecir que «esta lógica estará aquí».
 
 Una vez separados los modelos de dominio, ¿hasta qué punto podía aligerarse la UI?
 

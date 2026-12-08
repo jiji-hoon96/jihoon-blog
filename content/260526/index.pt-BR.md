@@ -9,7 +9,7 @@ description: "Quatro camadas de ferramentas que barateiam a busca de código de 
 keywords: "inteligência de código, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider repo map, economia de tokens agente de IA"
 locale: pt-BR
 translationOf: '260526'
-sourceHash: 04a61fb8e8d1874687c76f59048fa9543e9747cfc93f5032bd6485998513ffa9
+sourceHash: 5705e055aecf17f609f9c7eea0734726c8bd7e058dcc5a2d6352ef18af406f48
 ---
 
 Neste post, quero falar sobre o que diferencia entre si as ferramentas que reduzem o custo de um agente de programação com IA encontrar o código relevante.
@@ -201,7 +201,7 @@ Nesse passo seguinte, se o agente lesse inteiros os 9 arquivos que o grep encont
 
 Resumindo, as quatro camadas se dividem pela profundidade com que entendem o código, e reduzem custos diferentes.
 
-O context packing entrega o código como texto e, mesmo com `--compress`, mantém só a sintaxe, reduzindo os tokens que entram. O repo map do tree-sitter sabe que um símbolo existe, põe um teto de orçamento nos tokens que entram, e a conversa daquele momento decide com o que preenchê-lo. O grafo de conhecimento guarda as relações de antemão e reduz as tool calls e os tokens processados, mas, pela medição do próprio fornecedor, o que fica na janela até aumentou. O LSP sabe o que é um símbolo; neste repositório ele não devolveu o mesmo nome nos documentos, mas em troca acrescentou metadados a cada resultado. O que ele economiza está mais na leitura que vem depois do que no resultado da busca.
+O context packing entrega o código como texto e, mesmo com `--compress`, mantém só a sintaxe, reduzindo os tokens que entram. O repo map do tree-sitter sabe que um símbolo existe, põe um teto de orçamento nos tokens que entram, e a conversa daquele momento decide com o que preenchê-lo. O grafo de conhecimento guarda as relações de antemão e reduz as tool calls e os tokens processados, mas, pela medição do próprio fornecedor, o que fica na janela até aumentou. O LSP sabe o que é um símbolo; neste repositório ele não devolveu o mesmo nome nos documentos, mas em troca acrescentou metadados a cada resultado. O que ele economiza não é o resultado da busca, e sim a leitura que vem depois.
 
 Por isso, ao escolher uma ferramenta, olho primeiro qual custo é o problema agora, mais do que a profundidade da camada. Se a janela é pequena e as sessões são longas, olho o que fica; se as idas e voltas são lentas, o número de tool calls; se no repositório documentos e código compartilham nomes, quantos arquivos acabo lendo depois de um resultado do grep. Leio o Cursor ter removido a busca semântica por embeddings e passado a um índice de texto local (Instant Grep) como um sinal de que um índice caro nem sempre supera a própria capacidade de busca do modelo.
 

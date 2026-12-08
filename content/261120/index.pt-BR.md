@@ -8,7 +8,7 @@ description: 'A página inicial do Toss Bank baixa 42 MB. Com Size e Initiator, 
 keywords: 'Chrome DevTools painel Network, como usar a aba Network, Initiator stack assíncrona, Disable cache primeira visita, imagem loading lazy, Resource Timing transferSize, canvas getImageData CORS, otimização de transferência de imagens'
 locale: pt-BR
 translationOf: '261120'
-sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
+sourceHash: 8f08b24ecf0b534ca84a999273c72a6259371ad6dab883e0f3f3ed8bc21c53fe
 ---
 Neste artigo, vou rastrear até o fim a quantidade de dados transferida por uma página usando o painel Network do Chrome DevTools.
 
@@ -79,7 +79,7 @@ O processo fica assim em uma figura. Há dois caminhos que solicitam o mesmo ori
 
 ![Dois caminhos que solicitam o mesmo PNG original. O img do cartão com loading lazy faz uma requisição com Initiator Parser quando se aproxima da tela. O new Image() do script solicita todas as 24 imagens quando os dados do feed chegam, com Initiator Script, e desenha cada original recebido em um canvas do mesmo tamanho antes de ler 1 pixel com getImageData. Para um original de 3200x2160, o canvas tem cerca de 27.6 MB. A segunda requisição é 0 B quando o cache está ativado e é baixada novamente com Disable cache](3.png?w=720)
 
-Essa distinção só pode ser vista no Initiator do DevTools. Ela não aparece no Resource Timing da página. A miniatura baixada com `new Image()` também aparece com `initiatorType` igual a `"img"`. A especificação classifica as requisições geradas ao processar o `src` de um elemento img como `img`, e `new Image()` também cria um elemento img.
+Essa distinção aparece no Initiator do DevTools. Ela não aparece no Resource Timing da página. A miniatura baixada com `new Image()` também aparece com `initiatorType` igual a `"img"`. A especificação classifica as requisições geradas ao processar o `src` de um elemento img como `img`, e `new Image()` também cria um elemento img.
 
 ## Canvas do tamanho original e CORS
 

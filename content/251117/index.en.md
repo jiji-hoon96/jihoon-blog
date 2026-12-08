@@ -9,7 +9,7 @@ description: 'Throw the same error from seven places and only four reach an Erro
 keywords: "React error handling, error propagation, React ErrorBoundary, what ErrorBoundary cannot catch, startTransition error, unhandledrejection, window onerror, React 19 onCaughtError, TanStack Query throwOnError, useSuspenseQuery error, react-router loader ErrorBoundary, React.lazy chunk load failed, fetch does not reject on 404"
 locale: en
 translationOf: '251117'
-sourceHash: 5c63a03393567fcb711dacf02ed65e14b7e3ce4bd5d7496499d312b3529c3d7b
+sourceHash: 315a7678a48a7955755e737ba3bcb497ab9d44e25e1562a2e863799d08547083
 ---
 
 In this post, I want to talk about how far an error climbs in the frontend.
@@ -65,7 +65,7 @@ The widget results match that sentence exactly. Seven places split into two dest
 
 `startTransition` is the exception because the work inside it goes through React's scheduler. React wraps that execution with its own hands, so it can catch it and route it back into the tree. For the same reason `setTimeout` cannot be caught. By the time that callback runs, React is no longer there.
 
-And you cannot build an `ErrorBoundary` out of a function component.
+First, one thing to know: you cannot build an `ErrorBoundary` out of a function component.
 
 When React meets a thrown error it climbs from that spot toward the parent, looking for a boundary to receive it. `throwException`, which owns that walk, reads the `tag` attached to each fiber, and the only values it stops at are class component and root. A function component's `tag` is neither, so the search walks straight past it. **It fails to be a boundary not because the API is missing but because the search never looks at it.**
 

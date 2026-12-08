@@ -9,7 +9,7 @@ description: "TanStack Query の queryKey の管理方法が、インライン�
 keywords: "queryKey, クエリキーファクトリー, TanStack Query queryKey, queryKey 記述規則, queryOptions, setQueryData, TkDodo クエリキー, query-key-factory, React Query v5, クエリの無効化"
 locale: ja
 translationOf: '260104'
-sourceHash: a5a57ebc29b379a418f5d2873f65c0bfc73e73cbfee3cf33434db28aff531635
+sourceHash: 17117d2b3e0941122e8a1bc6cefe3a1816f69ac4f4e1a8f7ef2d3e8f606081a8
 ---
 
 今回は、TanStack Query の queryKey について掘り下げてみたい。
@@ -350,7 +350,7 @@ const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // Use
 
 **queryOptions の型推論は、queryKey と queryFn が同じ場所で一緒に宣言されていることに全面的に依存する。** queryFn の返り値の型を queryKey に刻み込むには、両者が同じ場所で宣言されていなければならないからだ。
 
-この点は、クエリキーファクトリーの設計方針を変える。以前の世代のパターンは、queryKey の管理を独立した抽象化単位として切り離すことを重視していた。ところが、v5 は正反対に、queryKey と queryFn を一つの単位として再びまとめるよう勧めている。TkDodo はこれについて、「queryKey と queryFn を分離したのは誤りだった」とまで述べている。結局、キーは関数が使う依存関係の集合であり、両者は切り離せない関係にあるからだ。
+この点は、クエリキーファクトリーをどう設計するかにも影響する。以前の世代のパターンは、queryKey の管理を独立した抽象化単位として切り離すことを重視していた。ところが、v5 は正反対に、queryKey と queryFn を一つの単位として再びまとめるよう勧めている。TkDodo はこれについて、「queryKey と queryFn を分離したのは誤りだった」とまで述べている。結局、キーは関数が使う依存関係の集合であり、両者は切り離せない関係にあるからだ。
 
 
 ## 実務で使う queryOptions の合成パターン

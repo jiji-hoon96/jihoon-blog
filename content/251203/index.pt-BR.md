@@ -9,7 +9,7 @@ description: "Quantos ErrorBoundary usar e onde, conferido no código instalado:
 keywords: "onde colocar ErrorBoundary, ErrorBoundary rotas aninhadas, design de ErrorBoundary, fallbackRender, useRouteError, revalidate, tratamento de erro com useSuspenseQuery, condição de retry no TanStack Query"
 locale: pt-BR
 translationOf: '251203'
-sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
+sourceHash: b868987f06fcc5e8927a8e2d1129ab9975e54dc4c6e0fa64f749a5d2d0bd2747
 ---
 
 Neste post quero falar sobre quantos `ErrorBoundary` ter e onde colocá-los. É para desenvolvedores frontend que montam telas com React Router e TanStack Query e vivem pesando se uma falha deve ser recebida pelo `ErrorBoundary` da rota, pelo `react-error-boundary` ou pelo `useQuery` com seu `isError`. Ao final, você terá um critério para decidir onde vai cada `ErrorBoundary` e um jeito de ajustar o fallback e a condição de retry a cada lugar.
@@ -38,7 +38,7 @@ Esse alcance se divide em quatro níveis.
 
 ![Retângulos aninhados: um ErrorBoundary de rota contém um ErrorBoundary de tela, que por sua vez contém um ErrorBoundary de região e uma caixa de dentro do componente, lado a lado. Da esquerda entram setas: o que o loader lançou vai para o ErrorBoundary de rota, o que foi lançado durante o render vai para o ErrorBoundary de tela, a falha daquela região vai para o ErrorBoundary de região, e o que não lança vai para a caixa de dentro do componente. Uma seta que sai para cima da caixa de dentro do componente está riscada em vermelho e marcada como não subindo](1.png?w=720)
 
-São quatro nomes, mas só dois tipos. Só o `ErrorBoundary` de rota é do router; os outros dois são o `ErrorBoundary` que você coloca na árvore. O `ErrorBoundary` de tela e o `ErrorBoundary` de região são o mesmo componente e só muda onde está preso. A linha de baixo, dentro do componente, é um ramo que o próprio componente desenha.
+São quatro nomes, mas só dois tipos. Só o `ErrorBoundary` de rota é do router; os outros dois são o `ErrorBoundary` que você coloca na árvore. O `ErrorBoundary` de tela e o `ErrorBoundary` de região são o mesmo componente e só muda onde está preso. A linha de baixo, dentro do componente, não é um `ErrorBoundary`, e sim um ramo que o próprio componente desenha.
 
 As seções a seguir mostram por que você não pode apagar nenhuma linha desta tabela.
 

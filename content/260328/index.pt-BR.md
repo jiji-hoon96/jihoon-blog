@@ -8,7 +8,7 @@ description: "Refatoração do app de reserva de salas do 2º simulado do Toss F
 keywords: "Toss Frontend Fundamentals, refatoração de frontend, separação de componentes React, revisão de código, simulado da Toss, arquitetura frontend"
 locale: pt-BR
 translationOf: '260328'
-sourceHash: f995dda85160a153d6fe7fa9a32ffdcba4724b9ed77ec76796cbf63365e20000
+sourceHash: 9a775ac75ba3b71bcf0885509ea05422d397921c11314f6143690d13ef55845c
 ---
 
 Neste post, quero contar como foi minha experiência de refatoração durante a 2ª edição do simulado do Toss Frontend Fundamentals.
@@ -131,7 +131,7 @@ export interface Reservation {
 }
 ```
 
-Por que separar os modelos de domínio é tão importante? Quando a lógica de negócio depende de um componente de UI, qualquer alteração nessa lógica exige que se examine também a lógica de renderização do componente. Quando ela existe de forma independente no diretório `models/`, porém, as regras de negócio podem mudar separadamente da UI. É claro que, na prática, uma separação perfeita é difícil, mas ao menos é possível criar uma estrutura na qual se consiga prever que "essa lógica estará aqui".
+Por que separar os modelos de domínio é tão importante? Quando a lógica de negócio depende de um componente de UI, qualquer alteração nessa lógica exige que se examine também a lógica de renderização do componente. Quando ela existe de forma independente no diretório `models/`, porém, as regras de negócio podem mudar separadamente da UI. É claro que, na prática, uma separação perfeita é difícil, mas ao menos é preciso criar uma estrutura na qual se consiga prever que "essa lógica estará aqui".
 
 Com os modelos de domínio separados, até que ponto a UI poderia ficar mais leve?
 

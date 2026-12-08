@@ -9,7 +9,7 @@ description: "Cuatro niveles de herramientas que abaratan la búsqueda de códig
 keywords: "inteligencia de código, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider repo map, ahorro de tokens agente de IA"
 locale: es
 translationOf: '260526'
-sourceHash: 04a61fb8e8d1874687c76f59048fa9543e9747cfc93f5032bd6485998513ffa9
+sourceHash: 5705e055aecf17f609f9c7eea0734726c8bd7e058dcc5a2d6352ef18af406f48
 ---
 
 En esta entrada quiero hablar de en qué se diferencian entre sí las herramientas que reducen el costo de que un agente de programación con IA encuentre el código relevante.
@@ -201,7 +201,7 @@ En ese paso siguiente, si el agente leyera enteros los 9 archivos que encontró 
 
 En resumen, los cuatro niveles se separan según lo profundamente que entienden el código, y reducen costos distintos.
 
-Context packing entrega el código como texto, e incluso con `--compress` conserva solo la sintaxis y reduce los tokens que entran. El repo map de tree-sitter sabe que un símbolo existe, pone un tope de presupuesto a los tokens que entran, y la conversación de ese momento decide con qué se llena. El grafo de conocimiento guarda las relaciones de antemano y reduce las tool calls y los tokens procesados, pero según la medición del propio proveedor, lo que queda en la ventana incluso aumentó. LSP sabe qué es un símbolo; en este repositorio no devolvió el mismo nombre en los documentos, pero a cambio añadió metadatos a cada resultado. Lo que ahorra está más en la lectura que viene después que en el resultado de la búsqueda.
+Context packing entrega el código como texto, e incluso con `--compress` conserva solo la sintaxis y reduce los tokens que entran. El repo map de tree-sitter sabe que un símbolo existe, pone un tope de presupuesto a los tokens que entran, y la conversación de ese momento decide con qué se llena. El grafo de conocimiento guarda las relaciones de antemano y reduce las tool calls y los tokens procesados, pero según la medición del propio proveedor, lo que queda en la ventana incluso aumentó. LSP sabe qué es un símbolo; en este repositorio no devolvió el mismo nombre en los documentos, pero a cambio añadió metadatos a cada resultado. Lo que ahorra no está en el resultado de la búsqueda, sino en la lectura que viene después.
 
 Por eso, al elegir una herramienta, primero miro qué costo es el problema ahora, más que la profundidad del nivel. Si la ventana es pequeña y las sesiones largas, miro lo que queda; si los viajes de ida y vuelta son lentos, el número de tool calls; si en el repositorio los documentos y el código comparten nombres, cuántos archivos acabo leyendo tras un resultado de grep. Leo que Cursor quitara la búsqueda semántica por embeddings y pasara a un índice de texto local (Instant Grep) como una señal de que un índice caro no siempre supera la propia capacidad de búsqueda del modelo.
 

@@ -8,7 +8,7 @@ description: "Diferenças entre domínio, modelo de domínio, objeto de domínio
 keywords: "modelo de domínio, objeto de domínio, modelo de objetos de domínio, modelo de domínio vs modelo de dados, Entity Value Object, terminologia DDD, DDD no frontend, Eric Evans"
 locale: pt-BR
 translationOf: '260413'
-sourceHash: 1b3ce0aa6168ca0e252af3ea27ece63961a4af7639cf092b2a1ef3826d86d78e
+sourceHash: c21d546db4172a598ee21fd22598d7270d789882f25761b9daed904fecbb1edf
 ---
 
 Neste post, quero falar sobre como domínio, modelo de domínio, objeto de domínio e modelo de objetos de domínio se diferenciam.

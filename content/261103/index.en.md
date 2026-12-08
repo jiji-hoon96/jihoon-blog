@@ -8,7 +8,7 @@ description: 'What to prioritize as a developer in the AI era: why I put thinkin
 keywords: 'developer retrospective, developer in the AI era, developer priorities, critical thinking for developers, decision making, T-shaped developer, frontend developer growth'
 locale: en
 translationOf: '261103'
-sourceHash: 93005a075be5a0e89ec55c6c3b001ffbca2154d05d992fb06261f5bd93db73be
+sourceHash: b5c351b81ebf0325c386788ee7410e62e34942c52e8b960378ab2d4411323bfc
 ---
 
 In this post, I want to talk about what I will put first while AI is changing this fast.
@@ -61,7 +61,7 @@ I still think the T-shaped direction matters: deep expertise in one field, with 
 
 I think again about why I wanted to be good at frontend development. I don't think it was only because I wanted to reach a higher level as a frontend developer. I was interested in the process itself: defining problems with technology, understanding complex structures, and finding the best direction among many options.
 
-In the end, what I want to develop is the ability to think, judge, and solve problems through technology. Frontend development is the job and the environment where I can use and grow that ability the most right now. That is why I want to make the most of my current job and time.
+In the end, what I want to develop is not a skill tied to a particular technology but the ability to think, judge, and solve problems through technology. Frontend development is the job and the environment where I can use and grow that ability the most right now. That is why I want to make the most of my current job and time.
 
 Even as AI advances and technology paradigms shift, the ability to define problems, take in information critically, and choose the right solution will still matter. Rather than someone who jumps on every change, I want to be someone who can decide for myself what to pick up and what to pass on. What I need is not to know more, but to make better judgments based on what I know. I think this is the most important direction of growth to focus on right now.
 

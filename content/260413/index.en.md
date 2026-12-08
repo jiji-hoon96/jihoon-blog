@@ -8,7 +8,7 @@ description: "How domains, domain models, domain objects, and domain object mode
 keywords: "domain model, domain object, domain object model, domain model vs data model, Entity Value Object, DDD terminology, frontend DDD, Eric Evans"
 locale: en
 translationOf: '260413'
-sourceHash: 1b3ce0aa6168ca0e252af3ea27ece63961a4af7639cf092b2a1ef3826d86d78e
+sourceHash: c21d546db4172a598ee21fd22598d7270d789882f25761b9daed904fecbb1edf
 ---
 
 In this post, I want to talk about how domains, domain models, domain objects, and domain object models differ from one another.

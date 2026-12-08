@@ -9,7 +9,7 @@ description: "Como a gestão de queryKey no TanStack Query evoluiu de vetores in
 keywords: "queryKey, fábrica de chaves de consulta, queryKey do TanStack Query, regras para escrever queryKey, queryOptions, setQueryData, chaves de consulta de TkDodo, query-key-factory, React Query v5, invalidação de consultas"
 locale: pt-BR
 translationOf: '260104'
-sourceHash: a5a57ebc29b379a418f5d2873f65c0bfc73e73cbfee3cf33434db28aff531635
+sourceHash: 17117d2b3e0941122e8a1bc6cefe3a1816f69ac4f4e1a8f7ef2d3e8f606081a8
 ---
 
 Neste artigo, quero falar sobre a queryKey do TanStack Query.
@@ -350,7 +350,7 @@ Embora `getQueryData` e `setQueryData` recebam apenas uma queryKey, a própria q
 
 **A inferência de tipos de queryOptions depende inteiramente de queryKey e queryFn serem declaradas juntas no mesmo lugar.** Para incorporar em queryKey o tipo retornado por queryFn, ambas precisam ser declaradas lado a lado.
 
-Esse ponto muda o rumo das fábricas de chaves de consulta. Os padrões das gerações anteriores davam prioridade a extrair a gestão de queryKey como uma unidade de abstração separada. A v5, ao contrário, recomenda reunir novamente queryKey e queryFn em uma única unidade. TkDodo chega a dizer que "separar queryKey de queryFn foi um erro". Afinal, a chave é o conjunto das dependências usadas pela função, e as duas têm uma relação inseparável.
+Esse ponto também influencia a forma de projetar as fábricas de chaves de consulta. Os padrões das gerações anteriores davam prioridade a extrair a gestão de queryKey como uma unidade de abstração separada. A v5, ao contrário, recomenda reunir novamente queryKey e queryFn em uma única unidade. TkDodo chega a dizer que "separar queryKey de queryFn foi um erro". Afinal, a chave é o conjunto das dependências usadas pela função, e as duas têm uma relação inseparável.
 
 
 ## Padrão de composição com queryOptions em projetos reais

@@ -9,7 +9,7 @@ description: "在使用 React Router 与 TanStack Query 的页面里，用已安
 keywords: "ErrorBoundary 放在哪里, 嵌套路由 ErrorBoundary, ErrorBoundary 设计, fallbackRender, useRouteError, revalidate, useSuspenseQuery 错误处理, TanStack Query retry 条件"
 locale: zh-CN
 translationOf: '251203'
-sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
+sourceHash: b868987f06fcc5e8927a8e2d1129ab9975e54dc4c6e0fa64f749a5d2d0bd2747
 ---
 
 这篇文章想聊聊 `ErrorBoundary` 要放几个、放在哪里。本文写给用 React Router 和 TanStack Query 搭页面、总在纠结失败该由路由的 `ErrorBoundary`、`react-error-boundary` 还是 `useQuery` 的 `isError` 来接的前端开发者。读完之后，你会得到决定 `ErrorBoundary` 放在哪里的标准，以及让每个位置的 fallback 和重试条件对得上的方法。
@@ -38,7 +38,7 @@ sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
 
 ![嵌套的矩形：路由 ErrorBoundary 里面有屏幕 ErrorBoundary，屏幕 ErrorBoundary 里面并排放着区域 ErrorBoundary 和组件内部。左侧有箭头进来：loader 抛出的东西进入路由 ErrorBoundary，渲染过程中抛出的东西进入屏幕 ErrorBoundary，那个区域的失败进入区域 ErrorBoundary，不抛出的东西进入组件内部。从组件内部向上的箭头上打着红叉，并标注为不会往上走](1.png?w=720)
 
-名字有四个，种类只有两种。只有路由 `ErrorBoundary` 属于路由器，其余两个是放在树里的 `ErrorBoundary`。屏幕 `ErrorBoundary` 和区域 `ErrorBoundary` 是同一个组件，只是挂的位置不同。最下面的组件内部是组件自己画的分支。
+名字有四个，种类只有两种。只有路由 `ErrorBoundary` 属于路由器，其余两个是放在树里的 `ErrorBoundary`。屏幕 `ErrorBoundary` 和区域 `ErrorBoundary` 是同一个组件，只是挂的位置不同。最下面的组件内部不是 `ErrorBoundary`，而是组件自己画的分支。
 
 下面几节要看的是，这张表的每一行为什么都删不掉。
 

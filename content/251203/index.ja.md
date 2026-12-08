@@ -9,7 +9,7 @@ description: "React Router と TanStack Query を使う画面で、ErrorBoundary
 keywords: "React ErrorBoundary 配置, ネストルート ErrorBoundary, ErrorBoundary 設計, fallbackRender, useRouteError, revalidate, useSuspenseQuery エラー処理, TanStack Query retry 条件"
 locale: ja
 translationOf: '251203'
-sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
+sourceHash: b868987f06fcc5e8927a8e2d1129ab9975e54dc4c6e0fa64f749a5d2d0bd2747
 ---
 
 今回の記事では、`ErrorBoundary` をいくつ置き、どこに置くのかについて話してみたい。React Router と TanStack Query で画面を作りながら、失敗をルートの `ErrorBoundary`、`react-error-boundary`、`useQuery` の `isError` のどこで受けるかに悩んでいるフロントエンド開発者に向けた記事である。最後まで読めば、`ErrorBoundary` を置く場所を決める基準と、場所ごとに fallback と再試行の条件を合わせる方法が得られる。
@@ -38,7 +38,7 @@ sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
 
 ![ルート ErrorBoundary の中に画面 ErrorBoundary があり、その中に領域 ErrorBoundary とコンポーネントの中が並んで置かれた入れ子の四角形。左から、loader が投げたものはルート ErrorBoundary へ、レンダー中に投げられたものは画面 ErrorBoundary へ、その領域の失敗は領域 ErrorBoundary へ、投げないものはコンポーネントの中へ矢印が入ってくる。コンポーネントの中から上へ向かう矢印には赤いバツ印と、上がらないという表示が付いている](1.png?w=720)
 
-名前は四つだが種類は二つだ。ルート `ErrorBoundary` だけがルーターのもので、残りの二つはツリーに置く `ErrorBoundary` だ。画面 `ErrorBoundary` と領域 `ErrorBoundary` は同じコンポーネントであり、付いている場所だけが違う。いちばん下のコンポーネントの中は、コンポーネントが直接描く分岐だ。
+名前は四つだが種類は二つだ。ルート `ErrorBoundary` だけがルーターのもので、残りの二つはツリーに置く `ErrorBoundary` だ。画面 `ErrorBoundary` と領域 `ErrorBoundary` は同じコンポーネントであり、付いている場所だけが違う。いちばん下のコンポーネントの中は、`ErrorBoundary` ではなく、コンポーネントが直接描く分岐だ。
 
 以下の節では、この表の各行をなぜ消せないのかを見る。
 

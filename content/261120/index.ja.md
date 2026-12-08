@@ -8,7 +8,7 @@ description: 'Toss Bankのトップページは42 MBを受信する。Networkパ
 keywords: 'Chrome DevTools Networkパネル, DevTools Networkタブの使い方, Initiator 非同期スタック, Disable cache 初回訪問, loading lazy 画像, Resource Timing transferSize, canvas getImageData CORS, 画像転送量の最適化'
 locale: ja
 translationOf: '261120'
-sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
+sourceHash: 8f08b24ecf0b534ca84a999273c72a6259371ad6dab883e0f3f3ed8bc21c53fe
 ---
 今回はChrome DevToolsのNetworkパネルを使って、ページの転送量を最後まで追ってみる。
 
@@ -79,7 +79,7 @@ Initiator列は、誰がこのリクエストを作ったかを示す。リフ�
 
 ![同じ元PNGをリクエストする2つの経路。カードのimg loading lazyは画面に近づくとInitiator Parserでリクエストする。スクリプトのnew Image()はフィードデータが届くと24枚すべてをInitiator Scriptでリクエストし、受信した元画像を同じサイズのcanvasに描画してからgetImageDataでピクセルを1つ読み取る。3200x2160の元画像ならcanvasは約27.6 MB。2つ目のリクエストはキャッシュが有効なら0 Bで、Disable cacheでは再度受信する](3.png?w=720)
 
-この違いはDevToolsのInitiatorでしか確認できない。ページ内のResource Timingでは区別できない。`new Image()`で受信したサムネイルも、`initiatorType`は`"img"`と記録された。仕様ではimg要素の`src`を処理して生じたリクエストを`img`に分類し、`new Image()`もimg要素だからだ。
+この違いを確認できるのはDevToolsのInitiatorだ。ページ内のResource Timingでは区別できない。`new Image()`で受信したサムネイルも、`initiatorType`は`"img"`と記録された。仕様ではimg要素の`src`を処理して生じたリクエストを`img`に分類し、`new Image()`もimg要素だからだ。
 
 ## 元画像サイズのcanvasとCORS
 

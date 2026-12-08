@@ -9,7 +9,7 @@ description: 'Lance o mesmo erro de sete lugares e só quatro chegam ao ErrorBou
 keywords: "tratamento de erros frontend, propagação de erros, React ErrorBoundary, o que ErrorBoundary não captura, erro no startTransition, unhandledrejection, window onerror, React 19 onCaughtError, TanStack Query throwOnError, erro no useSuspenseQuery, react-router loader ErrorBoundary, React.lazy falha ao carregar chunk, fetch não rejeita com 404"
 locale: pt-BR
 translationOf: '251117'
-sourceHash: 5c63a03393567fcb711dacf02ed65e14b7e3ce4bd5d7496499d312b3529c3d7b
+sourceHash: 315a7678a48a7955755e737ba3bcb497ab9d44e25e1562a2e863799d08547083
 ---
 
 Neste post quero falar sobre até onde um erro sobe no frontend.
@@ -65,7 +65,7 @@ O resultado do widget bate exatamente com essa frase. Sete lugares se dividem em
 
 `startTransition` é a exceção porque o trabalho que está dentro dele passa pelo escalonador do React. O React envolve essa execução com as próprias mãos, então consegue capturá-la e devolvê-la para a árvore. Pelo mesmo motivo `setTimeout` não dá para capturar: quando aquele callback roda, o React já não está ali.
 
-E com um componente de função não dá para construir um `ErrorBoundary`.
+Antes, uma coisa que é preciso saber: com um componente de função não dá para construir um `ErrorBoundary`.
 
 Quando o React encontra um erro lançado, ele sobe daquele ponto na direção do pai procurando o limite que vai recebê-lo. `throwException`, que cuida desse percurso, olha a `tag` presa em cada fiber, e os únicos valores em que ele para são componente de classe e raiz. A `tag` de um componente de função não é nenhum dos dois, então a busca passa direto. **Ele não vira um limite não porque falte API, mas porque a busca nem sequer olha para ele.**
 

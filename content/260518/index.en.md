@@ -8,7 +8,7 @@ description: "A framework for frontend state management across seven categories 
 keywords: "frontend state management, React state management, TanStack Query, Server State vs Client State, State Colocation, Single Source of Truth"
 locale: en
 translationOf: '260518'
-sourceHash: 7b03882cbf72611c4465bda86f9527ccb3c7707e126ad4073222ccdf39062e5b
+sourceHash: dc9ed9c26f539d69b52c548e82ee3849d020045c33c758ebc88389d1c804589b
 ---
 
 In this post, I want to talk about **State Management**. This is not a library comparison. Rather than deciding which tool is better, the goal is to develop a feel for how to think about state and where to draw its boundaries.
@@ -45,7 +45,7 @@ Keep that question in mind and open a page from the service you are currently wo
 
 How many components does that page contain? Even a simple page may consist of dozens of components, while a complex one may contain hundreds arranged in a tree. Each component may hold its own state, share state with a sibling, or receive state from a parent. State can also carry across pages. Some state must survive a refresh, while other state should disappear when the tab closes.
 
-As a result, **we cannot see at a glance where countless pieces of state are declared, how they are updated, or when they cease to exist.** As the number of components with similar roles grows, both naming state and tracing the code that changes it become increasingly difficult.
+This is why state is hard to manage: **we cannot see at a glance where countless pieces of state are declared, how they are updated, or when they cease to exist.** As the number of components with similar roles grows, both naming state and tracing the code that changes it become increasingly difficult.
 
 An invisible web begins to form. A click in component A invalidates B's data; invalidating B closes C's UI; and closing C discards the form input. If that chain is not explicit anywhere in the code, we have to reconstruct the web in our heads whenever we debug a bug.
 
@@ -103,7 +103,7 @@ The first principle for Local State, then, is this: **to make the code faster an
 
 Global State must be accessible from anywhere in the application. Authentication information, theme, language, and notifications such as toasts are common candidates.
 
-Local State and Global State make different **contracts about how they may be referenced**. Local State promises that "this has meaning only inside this component," while Global State publishes a codebase-wide promise that "this value can be referenced by this name from anywhere in the application." Global State's promise is the expensive one.
+The difference between Local State and Global State goes beyond "where they live." They make different **contracts about how they may be referenced**. Local State promises that "this has meaning only inside this component," while Global State publishes a codebase-wide promise that "this value can be referenced by this name from anywhere in the application." Global State's promise is the expensive one.
 
 Creating a piece of Global State is, in effect, adding another **implicit dependency across the entire application**.
 

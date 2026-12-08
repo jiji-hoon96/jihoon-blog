@@ -8,7 +8,7 @@ description: "How frontend engineers grow when AI writes the code: new skills in
 keywords: 'frontend in the AI era, developers in the AI era, vibe coding, agentic engineering, AI coding tools, Product Engineer, frontend career roadmap'
 locale: en
 translationOf: '260302'
-sourceHash: 7135554697621ed75556a69220ba85649cd3c3aa479b2ba7fe6f4fd2887e936f
+sourceHash: dbea688b5ac780b4570b71f291c8fd169087c9201b414691d59d7a12b4c9e9fa
 ---
 
 In this post, I want to share my personal perspective on how engineers can grow and survive alongside AI.

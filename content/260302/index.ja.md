@@ -8,7 +8,7 @@ description: "AIがコードを書く時代に、フロントエンドエンジ�
 keywords: 'AI時代のフロントエンド, AI時代の開発者, vibe coding, agentic engineering, AIコーディングツール, Product Engineer, フロントエンドのキャリアロードマップ'
 locale: ja
 translationOf: '260302'
-sourceHash: 7135554697621ed75556a69220ba85649cd3c3aa479b2ba7fe6f4fd2887e936f
+sourceHash: dbea688b5ac780b4570b71f291c8fd169087c9201b414691d59d7a12b4c9e9fa
 ---
 
 今回の記事では、AI時代にエンジニアがどのように成長し、生き残れるのかについて、個人的な視点から考えてみたい。

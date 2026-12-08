@@ -35,7 +35,7 @@ keywords: "React ErrorBoundary 위치, 중첩 라우트 ErrorBoundary, ErrorBoun
 
 ![라우트 ErrorBoundary 안에 화면 ErrorBoundary 가 있고 그 안에 영역 ErrorBoundary 와 컴포넌트 안이 나란히 놓인 중첩 사각형. 왼쪽에서 loader 가 던진 것은 라우트 ErrorBoundary 로, 렌더 중에 던져진 것은 화면 ErrorBoundary 로, 그 영역의 실패는 영역 ErrorBoundary 로, 안 던지는 것은 컴포넌트 안으로 화살표가 들어온다. 컴포넌트 안에서 위로 향하는 화살표에는 빨간 가위표와 올라가지 않는다는 표시가 붙어 있다](1.png?w=720)
 
-이름은 넷이지만 종류는 둘이다. 라우트 `ErrorBoundary` 만 라우터의 것이고 나머지 둘은 트리에 두는 `ErrorBoundary` 다. 화면 `ErrorBoundary` 와 영역 `ErrorBoundary` 는 같은 컴포넌트이고 붙어 있는 자리만 다르다. 맨 아래의 컴포넌트 안은 컴포넌트가 직접 그리는 분기다.
+이름은 넷이지만 종류는 둘이다. 라우트 `ErrorBoundary` 만 라우터의 것이고 나머지 둘은 트리에 두는 `ErrorBoundary` 다. 화면 `ErrorBoundary` 와 영역 `ErrorBoundary` 는 같은 컴포넌트이고 붙어 있는 자리만 다르다. 맨 아래의 컴포넌트 안은 `ErrorBoundary` 가 아니라 컴포넌트가 직접 그리는 분기다.
 
 아래 절들이 이 표의 각 행을 왜 지울 수 없는지를 본다.
 

@@ -8,7 +8,7 @@ description: '从 prompt engineering 到 context engineering，下一步将走�
 keywords: 'context engineering, harness 设计, AI agent eval, agent evaluation, containment, agent 隔离, 2026 AI 趋势, prompt engineering, LLM agent, token 节省之后'
 locale: zh-CN
 translationOf: '260622'
-sourceHash: f983f870c83abb2bb116e19d4449e5a126b22b43350df98ca8228b6b1c22a50d
+sourceHash: 8a5e2c6ffad5151f7f959a0d34408b9321b9e0c625a3c7ebfe16fee596a7cce2
 ---
 
 这篇文章想谈谈 prompt engineering、context engineering，以及再往后的方向。
@@ -125,7 +125,7 @@ model 层防御也很强。在测试 prompt injection 的 Gray Swan benchmark �
 
 其一，内部 red team 通过 phishing 让员工用恶意 prompt 运行 Claude Code。悄悄夹入的指令让它读取 `~/.aws/credentials` 并向外 POST，25 次中成功了 24 次。由于指令由用户亲自输入，模型分类器看不出可疑之处。阻止攻击的不是聪明的模型，而是从一开始就把凭据留在 sandbox 外的环境边界与 egress control。
 
-另一案例更微妙。egress allowlist 正常放行了 `api.anthropic.com`，但攻击者植入的文件使用攻击者自己的 API key 调用 Anthropic 的文件上传 API，让数据流向攻击者账户。sandbox 完美工作，数据却依然泄漏。教训是，allowlist 应被视为“允许使用该域名所有功能的权限”，而不是“目的地过滤器”。Anthropic 反复强调的原则也由此而来：经过验证的 hypervisor、syscall filter 和 container runtime 都安然无恙，真正出问题的是他们自己在其上构建的组件。
+另一案例更微妙。egress allowlist 正常放行了 `api.anthropic.com`，但攻击者植入的文件使用攻击者自己的 API key 调用 Anthropic 的文件上传 API，让数据流向攻击者账户。sandbox 完美工作，数据却依然泄漏。教训是，allowlist 应被视为“允许使用该域名所有功能的权限”，而不是“目的地过滤器”。Anthropic 反复强调的原则就是这一点：经过验证的 hypervisor、syscall filter 和 container runtime 都安然无恙，真正出问题的是他们自己在其上构建的组件。
 
 移除不用的 MCP 工具也是同一个道理：既节省成本，又减少 attack surface。保持轻量的设计更便宜、更准确，也更安全。
 

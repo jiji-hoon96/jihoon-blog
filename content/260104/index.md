@@ -347,7 +347,7 @@ const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // Use
 
 **queryOptions의 타입 추론은 queryKey와 queryFn이 한 자리에서 함께 선언되어 있다는 사실에 전적으로 의존한다.** queryFn의 반환 타입을 queryKey에 새겨 넣으려면, 둘이 같은 곳에서 선언되어야 하기 때문이다.
 
-이 점은 query key factory의 설계 방향을 바꾼다. 이전 세대의 패턴들은 queryKey 관리를 별도의 추상화 단위로 떼어내는 데 무게를 두었다. 그런데 v5는 정반대로 queryKey와 queryFn을 한 단위로 다시 묶으라고 권한다. TkDodo는 이를 두고 "queryKey와 queryFn을 분리한 것은 실수였다"고까지 표현한다. 키는 결국 함수가 사용하는 의존성의 모음이고, 둘은 떼어놓을 수 없는 관계이기 때문이다.
+이 점은 query key factory를 어떻게 설계할지에도 영향을 준다. 이전 세대의 패턴들은 queryKey 관리를 별도의 추상화 단위로 떼어내는 데 무게를 두었다. 그런데 v5는 정반대로 queryKey와 queryFn을 한 단위로 다시 묶으라고 권한다. TkDodo는 이를 두고 "queryKey와 queryFn을 분리한 것은 실수였다"고까지 표현한다. 키는 결국 함수가 사용하는 의존성의 모음이고, 둘은 떼어놓을 수 없는 관계이기 때문이다.
 
 
 ## 실무에서 쓰는 queryOptions 합성 패턴
