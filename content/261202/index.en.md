@@ -8,7 +8,7 @@ description: 'Ohad Ravid''s The Big List of Slop: 10 slop patterns in LLM-genera
 keywords: 'AI slop, LLM generated code, AI code review, code smells, parse don''t validate, change-detector tests, Ohad Ravid, The Big List of Slop'
 locale: en
 translationOf: '261202'
-sourceHash: c29bd69e281a0ddff4e722404742094cbad08e6b0f6c3c25b67b4128ffaa8fba
+sourceHash: 48ec49ed851b4ce4948e718dc7c775a4d98bfef8ed18caefb7f661047bd26acc
 ---
 
 In this post, I translate Ohad Ravid's article [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/) into Korean.
@@ -173,7 +173,7 @@ def test_validate_stuff():
 
 **Treatment**: Each test must produce shareholder value. You are the shareholder. Delete tests that don’t produce value.
 
-### ☣️ Insanity-Driven Tests (🤖🤖🤖)
+## ☣️ Insanity-Driven Tests (🤖🤖🤖)
 
 Turning the paranoia to 11, we can also test each and every line of a function:
 
@@ -222,7 +222,7 @@ def process_bar(bar: Bar) -> (int, dict):
     return 1, {"task_took_ms": now() - t0, "missed": ...}
 ```
 
-- **💥**: It’s a bad one, and there’s a good reason it went out of fashion. Avoid at all costs. You will regret pushing this one to prod.
+- **💥**: It’s a bad one, and there’s a good reason it went out of fashion. Avoid at all costs, because you will regret pushing this one to prod.
 
 **Treatment**: Do or do not - if something is important, it should be typed and documented and be given attention and effort, but if it isn’t, it should be removed.
 

@@ -9,16 +9,16 @@ description: 'React headless DatePicker「Kalyx」を作った理由と、Ark UI
 keywords: 'Kalyx, React DatePicker, headless DatePicker, React 日付 タイムゾーン, ISO 8601 UTC, 日付 1日ずれる, DST バグ, fast-check プロパティテスト, react-day-picker 比較'
 locale: ja
 translationOf: '260617'
-sourceHash: 623e415de2fed4e1a482540920a8081dd7a4923f5cd41f61f749302cba79cc1d
+sourceHash: 3dbce00a68ac242df7989949dd0c79928c7f76775ae31e9557b0abb3d7a1a10e
 ---
 
-今回は、筆者が作ったReactのheadless DatePickerライブラリ **Kalyx** について書こうと思う。
+今回は、筆者が作ったReactのheadless DatePickerライブラリKalyxについて書こうと思う。
 
 この記事は2026年6月に書いた振り返りを書き直したものだ。最初の記事が掲げた「7つのピッカーを1つのAPIで、競合ライブラリのカレンダー1つより小さく」は、改めて確かめてみると半分は誤りで、半分は差別化要因ではなかった。そこで、作った理由、既存の選択肢との違い、技術的な定義の順に整理し直す。
 
-結論から言うと、Kalyxの違いはコンポーネントの数ではなく **値モデル** にある。基準バージョンは `@kalyx/react` 1.4.7と `@kalyx/core` 1.4.8（MIT、React 19専用）で、コードの引用は[GitHubリポジトリ](https://github.com/jiji-hoon96/kalyx)の2026-09-16時点の `main`（`0bb302e`）に基づく。
+結論から言うと、Kalyxの違いはコンポーネントの数ではなく値モデルにある。基準バージョンは `@kalyx/react` 1.4.7と `@kalyx/core` 1.4.8（MIT、React 19専用）で、コードの引用は[GitHubリポジトリ](https://github.com/jiji-hoon96/kalyx)の2026-09-16時点の `main`（`0bb302e`）に基づく。
 
-## 日付ピッカーを宣言的に使いたかった
+## 作った理由
 
 作った理由は2つあった。複雑で使いにくい日付ライブラリをもっと宣言的かつシンプルに使いたかったこと、そしてそうしたライブラリが内部でどう作られているのかを学びたかったことだ。「使いにくい」という言葉は漠然としているので、筆者が引っかかった箇所が今の最新バージョンにも残っているかを、各ライブラリの型定義で改めて確認した。
 
@@ -38,7 +38,9 @@ react-datepickerは、時刻選択を `showTimeSelect`、月選択を `showMonth
 
 ### 値の型とタイムゾーンが漏れる場所
 
-react-datepickerとreact-day-pickerはネイティブの `Date` をやり取りする。どちらにもIANAタイムゾーンを受け取る `timeZone` propはあるにはある。react-datepickerはoptional peerとして `date-fns-tz` を要求し、react-day-pickerのものは実験的機能だが、どちらにしても値の型は依然として `Date` だ。`Date` は実行環境のローカルタイムゾーンで解釈されるため、ソウルで `new Date(2026, 3, 15)` の `toISOString()` は `2026-04-14T15:00:00.000Z` になる。4月15日を選んだのに、サーバーには14日に見える問題だ。react-datepickerの["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) issueは2017年9月に開かれ、2025年12月に閉じられた。
+react-datepickerとreact-day-pickerはネイティブの `Date` をやり取りする。どちらにもIANAタイムゾーンを受け取る `timeZone` propはあるにはある。react-datepickerはoptional peerとして `date-fns-tz` を要求し、react-day-pickerのものは実験的機能だが、どちらにしても値の型は依然として `Date` だ。
+
+`Date` は実行環境のローカルタイムゾーンで解釈されるため、ソウルで `new Date(2026, 3, 15)` の `toISOString()` は `2026-04-14T15:00:00.000Z` になる。4月15日を選んだのに、サーバーには14日に見える問題だ。react-datepickerの["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) issueは2017年9月に開かれ、2025年12月に閉じられた。
 
 反対側のArk UIとReact Ariaは、`@internationalized/date` の `CalendarDate`、`ZonedDateTime` オブジェクトを使う。意味は正確だが、フォームの状態とサーバーのレスポンスがすべて文字列のアプリでは、境界ごとに変換コードが生まれる。
 
@@ -71,7 +73,7 @@ react-datepickerとreact-day-pickerはネイティブの `Date` をやり取り�
 
 react-day-pickerは[公式ガイド](https://daypicker.dev/guides/timepicker)で "DayPicker does not include a built-in time picker" と明言している。MUIのサイズは `@mui/material` とemotionを含む値なので、すでにMUIのアプリであれば増加分はずっと小さい。
 
-### headlessの完成形はすでにある
+### すでにあるheadlessの完成形
 
 表で重要なのはArk UIとReact Ariaの行だ。[Ark UI](https://ark-ui.com/docs/components/date-picker)は `DatePicker.Root` のようなdot notationの合成APIで、単一・複数・範囲選択と月・年単位の選択を提供する。[React Aria](https://react-aria.adobe.com/DatePicker)はAdobeによるアクセシビリティ重視の実装だ。だからKalyxの居場所は最初に考えていたより狭い。
 
@@ -79,7 +81,7 @@ react-day-pickerは[公式ガイド](https://daypicker.dev/guides/timepicker)で
 
 とはいえ「値が文字列だから良い」は弱い主張だ。`CalendarDate` も `toString()` を一度呼べば文字列になる。差別化要因は形式ではなく、**その文字列が常に実際の瞬間（時点）であり、カレンダーのマス（座標）と混ざらないという契約、そしてその契約を守るテスト** にある。
 
-### バンドルサイズを同じ方法で測り直した
+### 同じ方法で測ったバンドルサイズ
 
 READMEバッジのバンドルサイズは、他のライブラリと比べられる量ではなかった。バッジの約19.5KBは `@kalyx/react` の `dist` ファイル1つで、このファイルは `@kalyx/core`、`@kalyx/adapter-date-fns`、`@floating-ui/react` を外部importとして残す。その数字を、依存関係込みの他ライブラリの数字の横に並べていたのだ。
 
@@ -112,9 +114,11 @@ esbuild 0.28.2、2026-09-16の測定で、KBはバイト数を1024で割った�
 </DatePicker>
 ```
 
-### 値は時点、カレンダーのマスは座標
+### 時点とカレンダーの座標
 
-Kalyxの中には、形式が同じ2種類のISO文字列が流れている。**座標** はカレンダーグリッドの1マスで、`YYYY-MM-DDT00:00:00.000Z` と書くがタイムゾーンの概念を持たない。グリッド計算はUTCだけで回るので、実行環境に依存しない。**時点** は `onChange` から出ていく値で、`displayTimezone` におけるその日の0時という実際の瞬間だ。同じ1月15日が、ニューヨークでは `2026-01-15T05:00:00.000Z`、ソウルでは `2026-01-14T15:00:00.000Z` になる。
+Kalyxの中には、形式が同じ2種類のISO文字列が流れている。**座標** はカレンダーグリッドの1マスで、`YYYY-MM-DDT00:00:00.000Z` と書くがタイムゾーンの概念を持たない。グリッド計算はUTCだけで回るので、実行環境に依存しない。
+
+**時点** は `onChange` から出ていく値で、`displayTimezone` におけるその日の0時という実際の瞬間だ。同じ1月15日が、ニューヨークでは `2026-01-15T05:00:00.000Z`、ソウルでは `2026-01-14T15:00:00.000Z` になる。
 
 ![カレンダー座標 2026-01-15T00:00:00.000Z は civilMidnightFromUtcDay によってニューヨークとソウルの時点になり、calendarDayFromInstant によって再び座標に戻る。](2.png?w=720)
 
@@ -198,7 +202,7 @@ if (epochBefore === epochAfter) return new Date(epochBefore).toISOString();
 
 「隙間では時刻を進め、曖昧なら早い方を取る」は、[MDNのTemporal.ZonedDateTimeドキュメント](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime)が説明する `disambiguation` のデフォルト値 `"compatible"` と同じだ。1.4.7のLondonの行がずれた理由は後で扱う。
 
-### アダプター境界は文字列メソッド21個
+### 文字列のアダプター境界
 
 タイムゾーンをcoreが計算するなら、date-fnsやdayjsは何を担うのか。日付の演算とパースだ。その境界である `DateAdapter` はメソッド21個で、日付の引数と戻り値はすべてISO文字列だ。
 
@@ -219,11 +223,13 @@ export interface DateAdapter {
 
 2つのエントリーもこの境界で分かれる。デフォルトエントリーの `@kalyx/react` はモジュール読み込み時に `setDefaultAdapter(DateFnsAdapter)` を呼ぶので、インストールしてすぐ動く（`packages/react/src/index.ts:9-11`）。`@kalyx/react/headless` にはこの呼び出しがなくバンドルも分かれているので、date-fnsのコードは入らない。
 
-この境界の形には代償があった。筆者は2026年6月にTemporalアダプターを畳んだ。Temporalの価値は `PlainDate`、`ZonedDateTime` のように **型が意味を持ち運ぶこと** にあるが、境界が文字列ではその意味が通り抜けられない。包んでも文字列に平坦化されるだけで、正確性の利得はないと判断した。振り返ると、前の節の「座標と時点が同じ `string`」という問題は、Temporalが `PlainDate` と `Instant` で型によって解くまさにその問題だ。文字列の境界はアダプターの交換を容易にした代わりに、型で解く道を塞いだことになる。
+この境界の形には代償があった。筆者は2026年6月にTemporalアダプターを畳んだ。Temporalの価値は `PlainDate`、`ZonedDateTime` のように型が意味を持ち運ぶことにあるが、境界が文字列ではその意味が通り抜けられない。包んでも文字列に平坦化されるだけで、正確性の利得はないと判断した。
 
-### 7つのピッカーは3つのコンテキストの組み合わせ
+振り返ると、前の節の「座標と時点が同じ `string`」という問題は、Temporalが `PlainDate` と `Instant` で型によって解くまさにその問題だ。文字列の境界はアダプターの交換を容易にした代わりに、型で解く道を塞いだことになる。
 
-Kalyxのピッカーは、DatePicker、RangePicker、TimePicker、DateTimePicker、MonthPicker、YearPicker、WeekPickerの7種だ。重要なのは数よりも、**7つが独立した実装ではないという点** だ。コンテキストは `DatePickerContext`、`RangePickerContext`、`TimePickerContext` の3つだけだ。
+### 3つのコンテキストで作った7つのピッカー
+
+Kalyxのピッカーは、DatePicker、RangePicker、TimePicker、DateTimePicker、MonthPicker、YearPicker、WeekPickerの7種だが、7つが別々に実装されているわけではない。コンテキストは `DatePickerContext`、`RangePickerContext`、`TimePickerContext` の3つだけだ。
 
 | ピッカー | 状態を持つRoot | コンテキスト | 違いを生む場所 |
 | --- | --- | --- | --- |
@@ -265,13 +271,13 @@ MonthPickerのRootは、表示形式のデフォルト値を `yyyy-MM` に変え
 
 仕組みは違っても、破ったルールは1つだ。変換は方向ごとに決まった関数で1回だけ行う。
 
-この事故で、coreの往復プロパティテストは「代表的なゾーンいくつか」から「ランタイムが知るゾーンすべて」に広がった。（React側のコンポーネントテストは、まだ `America/New_York` のような代表ゾーンを使っている）**符号が変わる場所でだけ現れる欠陥は、サンプルでは捕まらない**。
+この事故で、coreの往復プロパティテストは「代表的なゾーンいくつか」から「ランタイムが知るゾーンすべて」に広がった。（React側のコンポーネントテストは、まだ `America/New_York` のような代表ゾーンを使っている）符号が変わる場所でだけ現れる欠陥は、サンプルでは捕まらない。
 
 ### Londonで遅い方に解決されていた01:30
 
 3つ目は、この記事のDSTの表を他のゾーンに広げる途中で出てきた。1.4.7は要求時刻をUTCとして読んだ地点からオフセットを測っていたが、切り替え後のオフセットが0以上のゾーンではその地点がすでに切り替え後なので、遅いオフセットに収束した。temporal-polyfillで418ゾーンの2020〜2045年の切り替えを全数照合すると、重なりの切り替え3,395件のうち1,908件で遅い方を選んでおり、84ゾーンにまたがっていた。（隙間の切り替え3,394件はすべて正しく、オフセットが負のニューヨークは偶然正しかった）
 
-[#226](https://github.com/jiji-hoon96/kalyx/pull/226)で1日前と1日後を読むように直して `@kalyx/core` 1.4.8としてリリースし、同じ照合を `timezone.dst-oracle.test.ts` として残した。（temporal-polyfillはテストでだけ使う）`'earlier'` と誤って書いていたソースコメントも `'compatible'` に直した。今回も **サンプルが片方の符号に偏っていた。**
+[#226](https://github.com/jiji-hoon96/kalyx/pull/226)で1日前と1日後を読むように直して `@kalyx/core` 1.4.8としてリリースし、同じ照合を `timezone.dst-oracle.test.ts` として残した。（temporal-polyfillはテストでだけ使う）`'earlier'` と誤って書いていたソースコメントも `'compatible'` に直した。今回もサンプルが片方の符号に偏っていた。
 
 ### 正確性に使った3KB
 
@@ -283,7 +289,7 @@ MonthPickerのRootは、表示形式のデフォルト値を `yyyy-MM` に変え
 
 ## 最初の想定とは違う結論
 
-筆者が望んだのは、複雑な日付ライブラリを宣言的に使うことだった。作ってみると、宣言的な合成APIもheadlessの完成形もすでにあった。残った違いはもっと内側にあった。**値を1つの時点に固定し、座標と時点の間の変換を2つの関数に絞り、その往復をすべてのタイムゾーンでテストによって守ること。** IntlベースのDST処理、文字列のアダプター境界、3つのコンテキストで作った7つのピッカーは、その決定の結果だ。
+筆者が望んだのは、複雑な日付ライブラリを宣言的に使うことだった。作ってみると、宣言的な合成APIもheadlessの完成形もすでにあった。残った違いはもっと内側にあった。**Kalyxは値を1つの時点に固定し、座標と時点の間の変換を2つの関数に絞り、その往復をすべてのタイムゾーンでテストによって守る**。IntlベースのDST処理、文字列のアダプター境界、3つのコンテキストで作った7つのピッカーは、その決定の結果だ。
 
 学ぶという目標から見ると、一番大きく学んだのは「正しい」と主張する方法だった。最初の記事のバンドル比較は違う量を測っていたし、ソウルで通っていたテストはニューヨークで間違っていた。何を測り、どんなサンプルで確かめたのかを一緒に書かなければ、数字は簡単に自慢になる。
 

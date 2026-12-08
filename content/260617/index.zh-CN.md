@@ -9,16 +9,16 @@ description: '整理了我为什么开发 React headless DatePicker Kalyx，以�
 keywords: 'Kalyx, React DatePicker, headless DatePicker, React 日期选择器 时区, ISO 8601 UTC, 日期 差一天, DST 夏令时 bug, fast-check 属性测试, react-day-picker 对比'
 locale: zh-CN
 translationOf: '260617'
-sourceHash: 623e415de2fed4e1a482540920a8081dd7a4923f5cd41f61f749302cba79cc1d
+sourceHash: 3dbce00a68ac242df7989949dd0c79928c7f76775ae31e9557b0abb3d7a1a10e
 ---
 
-这篇文章想聊聊我开发的 React headless DatePicker 库 **Kalyx**。
+这篇文章想聊聊我开发的 React headless DatePicker 库 Kalyx。
 
 本文是对 2026 年 6 月所写复盘的重写。最初那篇文章打出的“七种选择器共用一套 API，比竞品库的一个日历还小”，重新核实后发现一半是错的，另一半算不上差异点。所以这次按照开发原因、与现有方案的区别、技术定义的顺序重新整理。
 
-先说结论：Kalyx 的区别不在组件数量，而在 **值模型**。基准版本是 `@kalyx/react` 1.4.7 与 `@kalyx/core` 1.4.8（MIT，仅支持 React 19），引用的代码基于 [GitHub 仓库](https://github.com/jiji-hoon96/kalyx) 2026-09-16 的 `main`（`0bb302e`）。
+先说结论：Kalyx 的区别不在组件数量，而在值模型。基准版本是 `@kalyx/react` 1.4.7 与 `@kalyx/core` 1.4.8（MIT，仅支持 React 19），引用的代码基于 [GitHub 仓库](https://github.com/jiji-hoon96/kalyx) 2026-09-16 的 `main`（`0bb302e`）。
 
-## 我想以声明式的方式使用日期选择器
+## 开发原因
 
 开发它的原因有两个。一是想用更声明式、更简单的方式使用复杂难用的日期库，二是想学习这类库在内部是如何构建的。“难用”这个说法太笼统，所以我用各个库的类型定义重新确认了一遍，我当初卡住的地方在最新版本里是否依然存在。
 
@@ -38,7 +38,9 @@ react-datepicker 用 `showTimeSelect` 开启时间选择，用 `showMonthYearPic
 
 ### 值类型与时区泄漏的地方
 
-react-datepicker 和 react-day-picker 传递的是原生 `Date`。两者确实都有接收 IANA 时区的 `timeZone` prop。react-datepicker 需要可选 peer 依赖 `date-fns-tz`，react-day-picker 的那个则是实验性功能，但无论哪一边，值的类型依然是 `Date`。`Date` 会按运行环境的本地时区解释，所以在首尔，`new Date(2026, 3, 15)` 经 `toISOString()` 得到的是 `2026-04-14T15:00:00.000Z`。选的是 4 月 15 日，服务器看到的却是 14 日。react-datepicker 的 ["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) issue 于 2017 年 9 月打开，2025 年 12 月才关闭。
+react-datepicker 和 react-day-picker 传递的是原生 `Date`。两者确实都有接收 IANA 时区的 `timeZone` prop。react-datepicker 需要可选 peer 依赖 `date-fns-tz`，react-day-picker 的那个则是实验性功能，但无论哪一边，值的类型依然是 `Date`。
+
+`Date` 会按运行环境的本地时区解释，所以在首尔，`new Date(2026, 3, 15)` 经 `toISOString()` 得到的是 `2026-04-14T15:00:00.000Z`。选的是 4 月 15 日，服务器看到的却是 14 日。react-datepicker 的 ["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) issue 于 2017 年 9 月打开，2025 年 12 月才关闭。
 
 另一端的 Ark UI 和 React Aria 使用 `@internationalized/date` 的 `CalendarDate`、`ZonedDateTime` 对象。语义很精确，但在表单状态和服务器响应全是字符串的应用里，每个边界都会冒出转换代码。
 
@@ -71,7 +73,7 @@ react-datepicker 和 react-day-picker 传递的是原生 `Date`。两者确实�
 
 react-day-picker 在[官方指南](https://daypicker.dev/guides/timepicker)中明确写道 "DayPicker does not include a built-in time picker"。MUI 的体积包含 `@mui/material` 和 emotion，所以如果本来就是 MUI 应用，增量要小得多。
 
-### headless 的完整方案早已存在
+### 早已存在的 headless 完整方案
 
 表中重要的是 Ark UI 和 React Aria 两行。[Ark UI](https://ark-ui.com/docs/components/date-picker) 通过 `DatePicker.Root` 这类 dot notation 组合 API，提供单选、多选、范围选择以及按月、按年选择。[React Aria](https://react-aria.adobe.com/DatePicker) 是 Adobe 以无障碍为核心的实现。所以 Kalyx 的位置比我最初想的要窄。
 
@@ -79,7 +81,7 @@ react-day-picker 在[官方指南](https://daypicker.dev/guides/timepicker)中�
 
 不过，“值是字符串所以好”是个站不住的主张。`CalendarDate` 调用一次 `toString()` 也能变成字符串。差异不在格式，而在于 **这个字符串始终是真实的瞬间（时刻），不会与日历格子（坐标）混用的契约，以及守护这个契约的测试**。
 
-### 用同一方法重新测量包体积
+### 用同一方法测量的包体积
 
 README 徽章上的包体积并不是能和其他库比较的量。徽章上约 19.5KB 的数字，是 `@kalyx/react` 的 `dist` 中的一个文件，而这个文件把 `@kalyx/core`、`@kalyx/adapter-date-fns`、`@floating-ui/react` 留作外部 import。我把这个数字和别人包含依赖的数字摆在了一起。
 
@@ -112,9 +114,11 @@ npx esbuild entry.jsx --bundle --minify --format=esm --platform=browser \
 </DatePicker>
 ```
 
-### 值是时刻，日历格子是坐标
+### 时刻与日历坐标
 
-Kalyx 内部流动着格式相同的两种 ISO 字符串。**坐标** 是日历网格中的一格，写作 `YYYY-MM-DDT00:00:00.000Z`，却没有时区概念。网格计算只在 UTC 中进行，因此与运行环境无关。**时刻** 是通过 `onChange` 输出的值，是 `displayTimezone` 中当天零点对应的真实瞬间。同样是 1 月 15 日，在纽约是 `2026-01-15T05:00:00.000Z`，在首尔是 `2026-01-14T15:00:00.000Z`。
+Kalyx 内部流动着格式相同的两种 ISO 字符串。**坐标** 是日历网格中的一格，写作 `YYYY-MM-DDT00:00:00.000Z`，却没有时区概念。网格计算只在 UTC 中进行，因此与运行环境无关。
+
+**时刻** 是通过 `onChange` 输出的值，是 `displayTimezone` 中当天零点对应的真实瞬间。同样是 1 月 15 日，在纽约是 `2026-01-15T05:00:00.000Z`，在首尔是 `2026-01-14T15:00:00.000Z`。
 
 ![日历坐标 2026-01-15T00:00:00.000Z 通过 civilMidnightFromUtcDay 变为纽约和首尔的时刻，再通过 calendarDayFromInstant 回到坐标。](2.png?w=720)
 
@@ -198,7 +202,7 @@ if (epochBefore === epochAfter) return new Date(epochBefore).toISOString();
 
 “空隙往后推，歧义取较早”与 [MDN 的 Temporal.ZonedDateTime 文档](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime)所说明的 `disambiguation` 默认值 `"compatible"` 相同。1.4.7 的 London 一行为什么出错，后面再讲。
 
-### 适配器边界是 21 个字符串方法
+### 由字符串构成的适配器边界
 
 既然时区由 core 计算，那 date-fns 或 dayjs 负责什么？日期运算和解析。这条边界 `DateAdapter` 有 21 个方法，日期参数和返回值全都是 ISO 字符串。
 
@@ -219,11 +223,13 @@ export interface DateAdapter {
 
 两个入口也在这条边界上分开。默认入口 `@kalyx/react` 在模块加载时调用 `setDefaultAdapter(DateFnsAdapter)`，所以安装后即可使用（`packages/react/src/index.ts:9-11`）。`@kalyx/react/headless` 没有这个调用，打包也是分开的，date-fns 的代码不会混进来。
 
-这种边界形态是有代价的。2026 年 6 月，我放弃了 Temporal 适配器。Temporal 的价值在于像 `PlainDate`、`ZonedDateTime` 这样 **由类型携带语义**，可一旦边界是字符串，这层语义就无法通过。包一层也只会被压平成字符串，我判断这在正确性上没有收益。回头看，上一节“坐标和时刻是同一个 `string`”的问题，恰恰就是 Temporal 用 `PlainDate` 和 `Instant` 在类型层面解决的问题。字符串边界让替换适配器变得容易，代价是堵住了用类型解决问题的路。
+这种边界形态是有代价的。2026 年 6 月，我放弃了 Temporal 适配器。Temporal 的价值在于像 `PlainDate`、`ZonedDateTime` 这样由类型携带语义，可一旦边界是字符串，这层语义就无法通过。包一层也只会被压平成字符串，我判断这在正确性上没有收益。
 
-### 七种选择器是三个上下文的组合
+回头看，上一节“坐标和时刻是同一个 `string`”的问题，恰恰就是 Temporal 用 `PlainDate` 和 `Instant` 在类型层面解决的问题。字符串边界让替换适配器变得容易，代价是堵住了用类型解决问题的路。
 
-Kalyx 的选择器有 DatePicker、RangePicker、TimePicker、DateTimePicker、MonthPicker、YearPicker、WeekPicker 七种。比数量更重要的是，**这七种并不是独立实现**。上下文只有 `DatePickerContext`、`RangePickerContext`、`TimePickerContext` 三个。
+### 由三个上下文构成的七种选择器
+
+Kalyx 的选择器有 DatePicker、RangePicker、TimePicker、DateTimePicker、MonthPicker、YearPicker、WeekPicker 七种，但这七种并不是各自独立实现的。上下文只有 `DatePickerContext`、`RangePickerContext`、`TimePickerContext` 三个。
 
 | 选择器 | 持有状态的 Root | 上下文 | 差异来自哪里 |
 | --- | --- | --- | --- |
@@ -265,13 +271,13 @@ MonthPicker 的 Root 只是把显示格式默认值改为 `yyyy-MM`，再把 `se
 
 机制不同，违反的规则却是同一条：每个方向只用指定的函数转换一次。
 
-这次事故让 core 的往返属性测试从“几个代表性时区”扩展到“运行时知道的全部时区”。（React 一侧的组件测试仍在使用 `America/New_York` 这类代表性时区）**只在符号翻转处暴露的缺陷，靠抽样是抓不到的**。
+这次事故让 core 的往返属性测试从“几个代表性时区”扩展到“运行时知道的全部时区”。（React 一侧的组件测试仍在使用 `America/New_York` 这类代表性时区）只在符号翻转处暴露的缺陷，靠抽样是抓不到的。
 
 ### London 的 01:30 被解析成较晚的一个
 
 第三个是在把本文的 DST 表格扩展到其他时区时发现的。1.4.7 从“把请求时间当作 UTC 读取的那个点”开始测偏移量，而在切换后偏移量为 0 或以上的时区，那个点已经在切换之后，于是收敛到较晚的偏移量。用 temporal-polyfill 对 418 个时区 2020 至 2045 年的全部切换逐一对照，3,395 次重叠切换中有 1,908 次选了较晚的一个，涉及 84 个时区。（3,394 次空隙切换全部正确，偏移为负的纽约只是碰巧正确）
 
-在 [#226](https://github.com/jiji-hoon96/kalyx/pull/226) 中我改成读取前一天和后一天，作为 `@kalyx/core` 1.4.8 发布，并把同样的对照保留为 `timezone.dst-oracle.test.ts`。（temporal-polyfill 只在测试中使用）之前错写成 `'earlier'` 的源码注释也改成了 `'compatible'`。这一次，**样本同样集中在一种符号上。**
+在 [#226](https://github.com/jiji-hoon96/kalyx/pull/226) 中我改成读取前一天和后一天，作为 `@kalyx/core` 1.4.8 发布，并把同样的对照保留为 `timezone.dst-oracle.test.ts`。（temporal-polyfill 只在测试中使用）之前错写成 `'earlier'` 的源码注释也改成了 `'compatible'`。这一次，样本同样集中在一种符号上。
 
 ### 花在正确性上的 3KB
 
@@ -283,7 +289,7 @@ MonthPicker 的 Root 只是把显示格式默认值改为 `yyyy-MM`，再把 `se
 
 ## 与最初设想不同的结论
 
-我想要的是以声明式的方式使用复杂的日期库。做完之后才发现，声明式的组合 API 和 headless 的完整方案早已存在。剩下的差异藏在更里面。**把值固定为一个时刻，把坐标与时刻之间的转换收窄到两个函数，并用测试在所有时区守住这个往返。** 基于 Intl 的夏令时处理、字符串适配器边界、由三个上下文组成的七种选择器，都是这一决定的结果。
+我想要的是以声明式的方式使用复杂的日期库。做完之后才发现，声明式的组合 API 和 headless 的完整方案早已存在。剩下的差异藏在更里面。**Kalyx 把值固定为一个时刻，把坐标与时刻之间的转换收窄到两个函数，并用测试在所有时区守住这个往返。** 基于 Intl 的夏令时处理、字符串适配器边界、由三个上下文组成的七种选择器，都是这一决定的结果。
 
 从学习这个目标来看，我学到最多的是如何主张“正确”。最初文章的包体积对比测的是不同的量，在首尔通过的测试在纽约是错的。如果不把测了什么、用什么样本确认一并写下来，数字很容易沦为炫耀。
 

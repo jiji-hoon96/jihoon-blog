@@ -9,13 +9,13 @@ description: 'React headless DatePicker Kalyx를 왜 만들었고 Ark UI, React 
 keywords: 'Kalyx, React DatePicker, headless DatePicker, React DatePicker timezone, ISO 8601 UTC, DST 버그, fast-check 속성 테스트, react-day-picker 비교'
 ---
 
-이번 포스팅에서는 필자가 만든 React headless DatePicker 라이브러리 **Kalyx**에 대한 이야기를 해보려고 한다.
+이번 포스팅에서는 필자가 만든 React headless DatePicker 라이브러리 Kalyx에 대한 이야기를 해보려고 한다.
 
 이 글은 2026년 6월에 쓴 회고를 다시 쓴 것이다. 처음 글이 내세운 "일곱 picker를 하나의 API로, 경쟁 라이브러리의 calendar 하나보다 작게"는 다시 확인해 보니 절반은 틀렸고 절반은 차별점이 아니었다. 그래서 만든 이유, 기존 선택지와의 차이, 기술적 정의 순서로 다시 정리한다.
 
-결론을 먼저 말하면 Kalyx의 차이는 컴포넌트 개수가 아니라 **값 모델**에 있다. 기준 버전은 `@kalyx/react` 1.4.7과 `@kalyx/core` 1.4.8(MIT, React 19 전용)이고, 코드 인용은 [GitHub 저장소](https://github.com/jiji-hoon96/kalyx)의 2026-09-16 `main`(`0bb302e`) 기준이다.
+결론을 먼저 말하면 Kalyx의 차이는 컴포넌트 개수가 아니라 값 모델에 있다. 기준 버전은 `@kalyx/react` 1.4.7과 `@kalyx/core` 1.4.8(MIT, React 19 전용)이고, 코드 인용은 [GitHub 저장소](https://github.com/jiji-hoon96/kalyx)의 2026-09-16 `main`(`0bb302e`) 기준이다.
 
-## 날짜 picker를 선언적으로 쓰고 싶었다
+## 만든 이유
 
 만든 이유는 두 가지였다. 복잡하고 쓰기 어려운 날짜 라이브러리를 더 선언적이고 단순하게 쓰고 싶었고, 그런 라이브러리가 안에서 어떻게 만들어지는지 공부하고 싶었다. "쓰기 어렵다"는 말은 막연하니, 필자가 걸렸던 지점이 지금 최신 버전에도 남아 있는지 각 라이브러리의 타입 정의로 다시 확인했다.
 
@@ -35,7 +35,9 @@ react-datepicker는 시간 선택을 `showTimeSelect`, 월 선택을 `showMonthY
 
 ### 값 타입과 timezone이 새는 자리
 
-react-datepicker와 react-day-picker는 native `Date`를 주고받는다. 둘 다 IANA `timeZone` prop이 있기는 하다. react-datepicker는 optional peer로 `date-fns-tz`를 요구하고 react-day-picker의 것은 실험적인데, 어느 쪽이든 값 타입은 여전히 `Date`다. `Date`는 실행 환경의 로컬 timezone으로 해석되기 때문에 서울에서 `new Date(2026, 3, 15)`의 `toISOString()`은 `2026-04-14T15:00:00.000Z`다. 4월 15일을 골랐는데 서버에는 14일로 보이는 문제다. react-datepicker의 ["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) 이슈는 2017년 9월에 열려 2025년 12월에 닫혔다.
+react-datepicker와 react-day-picker는 native `Date`를 주고받는다. 둘 다 IANA `timeZone` prop이 있기는 하다. react-datepicker는 optional peer로 `date-fns-tz`를 요구하고 react-day-picker의 것은 실험적인데, 어느 쪽이든 값 타입은 여전히 `Date`다.
+
+`Date`는 실행 환경의 로컬 timezone으로 해석되기 때문에 서울에서 `new Date(2026, 3, 15)`의 `toISOString()`은 `2026-04-14T15:00:00.000Z`다. 4월 15일을 골랐는데 서버에는 14일로 보이는 문제다. react-datepicker의 ["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) 이슈는 2017년 9월에 열려 2025년 12월에 닫혔다.
 
 반대편의 Ark UI와 React Aria는 `@internationalized/date`의 `CalendarDate`, `ZonedDateTime` 객체를 쓴다. 의미는 정확하지만 폼 상태와 서버 응답이 전부 문자열인 앱에서는 경계마다 변환 코드가 생긴다.
 
@@ -68,7 +70,7 @@ timezone 지원이 날짜 라이브러리 선택에 묶이기도 한다. MUI X D
 
 react-day-picker는 [공식 가이드](https://daypicker.dev/guides/timepicker)에서 "DayPicker does not include a built-in time picker"라고 밝힌다. MUI 크기는 `@mui/material`과 emotion을 포함한 값이라 이미 MUI 앱이라면 증가분이 훨씬 작다.
 
-### headless 완성형은 이미 있다
+### 이미 있는 headless 완성형
 
 표에서 중요한 줄은 Ark UI와 React Aria다. [Ark UI](https://ark-ui.com/docs/components/date-picker)는 `DatePicker.Root` 같은 dot notation 합성 API로 단일, 다중, 범위 선택과 월, 연 단위 선택을 낸다. [React Aria](https://react-aria.adobe.com/DatePicker)는 Adobe의 접근성 중심 구현이다. 그래서 Kalyx의 자리는 처음 생각보다 좁다.
 
@@ -76,7 +78,7 @@ react-day-picker는 [공식 가이드](https://daypicker.dev/guides/timepicker)�
 
 다만 "값이 문자열이라 좋다"는 약한 주장이다. `CalendarDate`도 `toString()` 한 번이면 문자열이 된다. 차별점은 형식이 아니라 **그 문자열이 항상 실제 순간(시점)이고 calendar 칸(좌표)과 섞이지 않는다는 계약, 그리고 그 계약을 지키는 테스트**에 있다.
 
-### 번들 크기를 같은 방법으로 다시 쟀다
+### 같은 방법으로 잰 번들 크기
 
 README 배지의 번들 크기는 다른 라이브러리와 비교할 수 있는 양이 아니었다. 배지의 약 19.5KB는 `@kalyx/react`의 `dist` 파일 하나인데, 이 파일은 `@kalyx/core`, `@kalyx/adapter-date-fns`, `@floating-ui/react`를 외부 import로 남긴다. 그 숫자를 의존성이 포함된 남의 숫자 옆에 세워 둔 것이다.
 
@@ -109,9 +111,11 @@ esbuild 0.28.2, 2026-09-16 측정이고 KB는 바이트를 1024로 나눈 값이
 </DatePicker>
 ```
 
-### 값은 시점이고 calendar 칸은 좌표다
+### 시점과 calendar 좌표
 
-Kalyx 안에는 형식이 같은 두 종류의 ISO 문자열이 흐른다. **좌표**는 calendar 그리드의 한 칸으로, `YYYY-MM-DDT00:00:00.000Z`로 적지만 timezone 개념이 없다. 그리드 계산이 UTC로만 돌아서 실행 환경과 무관하다. **시점**은 `onChange`로 나가는 값으로, `displayTimezone`에서 그날 자정인 실제 순간이다. 같은 1월 15일이 뉴욕에서는 `2026-01-15T05:00:00.000Z`, 서울에서는 `2026-01-14T15:00:00.000Z`다.
+Kalyx 안에는 형식이 같은 두 종류의 ISO 문자열이 흐른다. **좌표**는 calendar 그리드의 한 칸으로, `YYYY-MM-DDT00:00:00.000Z`로 적지만 timezone 개념이 없다. 그리드 계산이 UTC로만 돌아서 실행 환경과 무관하다.
+
+**시점**은 `onChange`로 나가는 값으로, `displayTimezone`에서 그날 자정인 실제 순간이다. 같은 1월 15일이 뉴욕에서는 `2026-01-15T05:00:00.000Z`, 서울에서는 `2026-01-14T15:00:00.000Z`다.
 
 ![calendar 좌표 2026-01-15T00:00:00.000Z는 civilMidnightFromUtcDay로 뉴욕과 서울의 시점이 되고, calendarDayFromInstant로 다시 좌표로 돌아온다.](2.png?w=720)
 
@@ -195,7 +199,7 @@ if (epochBefore === epochAfter) return new Date(epochBefore).toISOString();
 
 "틈은 앞으로, 모호함은 이른 쪽"은 [MDN의 Temporal.ZonedDateTime 문서](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime)가 설명하는 `disambiguation` 기본값 `"compatible"`과 같다. 1.4.7의 런던 행이 어긋난 이유는 뒤에서 다룬다.
 
-### adapter 경계는 문자열 메서드 21개다
+### 문자열로 된 adapter 경계
 
 timezone을 core가 계산한다면 date-fns나 dayjs는 무엇을 맡을까? 날짜 산술과 파싱이다. 그 경계인 `DateAdapter`는 메서드 21개이고 날짜 인자와 반환값이 전부 ISO 문자열이다.
 
@@ -216,11 +220,13 @@ timezone을 받는 메서드는 `format`, `isSameDay`, `startOfDay`, `today` 넷
 
 두 엔트리도 이 경계에서 갈린다. 기본 엔트리 `@kalyx/react`는 모듈 로드 시 `setDefaultAdapter(DateFnsAdapter)`를 호출해 설치하면 바로 동작한다(`packages/react/src/index.ts:9-11`). `@kalyx/react/headless`는 이 호출이 없고 번들이 분리돼 date-fns 코드가 들어가지 않는다.
 
-이 경계 모양에는 대가가 있었다. 필자는 2026년 6월에 Temporal adapter를 접었다. Temporal의 가치는 `PlainDate`, `ZonedDateTime`처럼 **타입이 의미를 들고 다니는 데** 있는데, 경계가 문자열이면 그 의미가 통과하지 못한다. 감싸도 문자열로 평탄화될 뿐이라 정확성 이득이 없다고 판단했다. 돌아보면 앞 절의 "좌표와 시점이 같은 `string`" 문제는 Temporal이 `PlainDate`와 `Instant`로 타입에서 푸는 바로 그 문제다. 문자열 경계가 adapter 교체를 쉽게 만든 대신 타입으로 풀 길은 막은 셈이다.
+이 경계 모양에는 대가가 있었다. 필자는 2026년 6월에 Temporal adapter를 접었다. Temporal의 가치는 `PlainDate`, `ZonedDateTime`처럼 타입이 의미를 들고 다니는 데 있는데, 경계가 문자열이면 그 의미가 통과하지 못한다. 감싸도 문자열로 평탄화될 뿐이라 정확성 이득이 없다고 판단했다.
 
-### 일곱 picker는 컨텍스트 세 개의 조합이다
+돌아보면 앞 절의 "좌표와 시점이 같은 `string`" 문제는 Temporal이 `PlainDate`와 `Instant`로 타입에서 푸는 바로 그 문제다. 문자열 경계가 adapter 교체를 쉽게 만든 대신 타입으로 풀 길은 막은 셈이다.
 
-Kalyx의 picker는 DatePicker, RangePicker, TimePicker, DateTimePicker, MonthPicker, YearPicker, WeekPicker 일곱 종이다. 중요한 것은 개수보다 **일곱 개가 독립 구현이 아니라는 점**이다. 컨텍스트는 `DatePickerContext`, `RangePickerContext`, `TimePickerContext` 세 개뿐이다.
+### 컨텍스트 세 개로 만든 일곱 picker
+
+Kalyx의 picker는 DatePicker, RangePicker, TimePicker, DateTimePicker, MonthPicker, YearPicker, WeekPicker 일곱 종이지만, 일곱 개가 따로 구현된 것은 아니다. 컨텍스트는 `DatePickerContext`, `RangePickerContext`, `TimePickerContext` 세 개뿐이다.
 
 | picker | 상태를 가진 Root | 컨텍스트 | 차이를 만드는 곳 |
 | --- | --- | --- | --- |
@@ -262,13 +268,13 @@ MonthPicker의 Root는 표시 형식 기본값을 `yyyy-MM`으로 바꾸고 Date
 
 기전은 달라도 어긴 규칙은 하나다. 변환은 방향마다 정해진 함수로 한 번만 한다.
 
-이 사고로 core의 왕복 속성 테스트가 "대표 존 몇 개"에서 "런타임이 아는 존 전부"로 넓어졌다. (React 쪽 컴포넌트 테스트는 아직 `America/New_York` 같은 대표 존을 쓴다) **부호가 바뀌는 자리에서만 드러나는 결함은 표본으로 잡히지 않는다.**
+이 사고로 core의 왕복 속성 테스트가 "대표 존 몇 개"에서 "런타임이 아는 존 전부"로 넓어졌다. (React 쪽 컴포넌트 테스트는 아직 `America/New_York` 같은 대표 존을 쓴다) 부호가 바뀌는 자리에서만 드러나는 결함은 표본으로 잡히지 않는다.
 
 ### 런던에서 늦게 잡히던 01:30
 
 세 번째는 이 글의 DST 표를 다른 존으로 넓히다 나왔다. 1.4.7은 요청 시각을 UTC로 읽은 지점부터 오프셋을 쟀는데, 전환 뒤 오프셋이 0 이상인 존에서는 그 지점이 이미 전환 뒤라 늦은 오프셋으로 수렴했다. temporal-polyfill로 418개 존의 2020~2045년 전환을 전수 대조하니 겹침 전환 3,395건 중 1,908건에서 늦은 쪽을 골랐고 84개 존에 걸쳐 있었다. (틈 전환 3,394건은 모두 맞았고, 오프셋이 음수인 뉴욕은 우연히 맞았다)
 
-[#226](https://github.com/jiji-hoon96/kalyx/pull/226)에서 하루 전과 뒤를 읽도록 고쳐 `@kalyx/core` 1.4.8로 배포했고, 같은 대조를 `timezone.dst-oracle.test.ts`로 남겼다. (temporal-polyfill은 테스트에서만 쓴다) `'earlier'`라고 잘못 적었던 소스 주석도 `'compatible'`로 고쳤다. 이번에도 **표본이 한쪽 부호에 몰려 있었다.**
+[#226](https://github.com/jiji-hoon96/kalyx/pull/226)에서 하루 전과 뒤를 읽도록 고쳐 `@kalyx/core` 1.4.8로 배포했고, 같은 대조를 `timezone.dst-oracle.test.ts`로 남겼다. (temporal-polyfill은 테스트에서만 쓴다) `'earlier'`라고 잘못 적었던 소스 주석도 `'compatible'`로 고쳤다. 이번에도 표본이 한쪽 부호에 몰려 있었다.
 
 ### 정확성에 쓴 3KB
 
@@ -280,7 +286,7 @@ MonthPicker의 Root는 표시 형식 기본값을 `yyyy-MM`으로 바꾸고 Date
 
 ## 처음 생각과 달라진 결론
 
-필자가 원한 것은 복잡한 날짜 라이브러리를 선언적으로 쓰는 것이었다. 만들고 나서 보니 선언적인 합성 API와 headless 완성형은 이미 있었다. 남은 차이는 더 안쪽에 있었다. **값을 시점 하나로 고정하고, 좌표와 시점 사이의 변환을 두 함수로 좁히고, 그 왕복을 모든 timezone에서 테스트로 지키는 것.** Intl 기반 DST 처리, 문자열 adapter 경계, 컨텍스트 세 개로 만든 일곱 picker는 그 결정의 결과다.
+필자가 원한 것은 복잡한 날짜 라이브러리를 선언적으로 쓰는 것이었다. 만들고 나서 보니 선언적인 합성 API와 headless 완성형은 이미 있었다. 남은 차이는 더 안쪽에 있었다. **Kalyx는 값을 시점 하나로 고정하고, 좌표와 시점 사이의 변환을 두 함수로 좁히고, 그 왕복을 모든 timezone에서 테스트로 지킨다.** Intl 기반 DST 처리, 문자열 adapter 경계, 컨텍스트 세 개로 만든 일곱 picker는 그 결정의 결과다.
 
 공부라는 목표로 보면 가장 크게 배운 것은 "맞다"를 주장하는 방법이었다. 처음 글의 번들 비교는 다른 양을 재고 있었고, 서울에서 통과하던 테스트는 뉴욕에서 틀리고 있었다. 무엇을 쟀고 어떤 표본으로 확인했는지를 함께 적지 않으면 숫자는 쉽게 자랑이 된다.
 

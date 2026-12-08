@@ -8,14 +8,14 @@ description: "Biome vs ESLint and Prettier: linting and formatting benchmarks, a
 keywords: "Biome vs ESLint, Biome vs Prettier, Biome migration, JavaScript linter comparison, Rust-based linter, frontend development tools"
 locale: en
 translationOf: '241201'
-sourceHash: 817da6c8efe14e3c4cb096fa4601a39a9942936ef701ac5bad67c2982e97d4fa
+sourceHash: cb1b191b74d978cea158ab26c55850ab915856d53f458fb4a09bb7effa403c05
 ---
 
 In this post, I want to talk about a tool called Biome.
 
 The team I work on had considerable difficulty maintaining a consistent code style in an environment where people used different IDEs, including WebStorm and VSCode. Managing separate configuration files for each IDE was cumbersome, and code reviews often filled up with comments about formatting differences unrelated to the actual logic.
 
-When ESLint's formatting-related rules were deprecated, we needed to find a new alternative. The **Prettier + ESLint** combination required additional configuration to prevent conflicts between the tools, while **@stylistic/eslint-plugin-ts** was still in the early stages of community adoption and had not yet been proven stable. That was when Biome caught our attention.
+When ESLint's formatting-related rules were deprecated, we needed to find a new alternative. The Prettier + ESLint combination required additional configuration to prevent conflicts between the tools, while @stylistic/eslint-plugin-ts was still in the early stages of community adoption and had not yet been proven stable. That was when Biome caught our attention.
 
 So what exactly is Biome, and can it really replace ESLint and Prettier?
 
@@ -23,7 +23,7 @@ So what exactly is Biome, and can it really replace ESLint and Prettier?
 
 Biome is an all-in-one toolchain for web projects. It provides integrated code formatting and linting for JavaScript, TypeScript, JSX, CSS, JSON, GraphQL, and more in a single tool. Its core philosophy is to handle the roles traditionally split between ESLint and Prettier with one binary.
 
-Biome's predecessor was [Rome](https://github.com/rome/tools). **Rome Tools Inc.** launched ambitiously after raising $4.5M in venture funding in 2021, but by mid-2023 its entire staff had been laid off and the repository was archived. Core contributors then forked the project and gave it a fresh start as Biome in August 2023. Moving beyond Rome's image of "overpromising and underdelivering," it has been steadily building trust through practical, consistent releases.
+Biome's predecessor was [Rome](https://github.com/rome/tools). Rome Tools Inc. launched ambitiously after raising $4.5M in venture funding in 2021, but by mid-2023 its entire staff had been laid off and the repository was archived. Core contributors then forked the project and gave it a fresh start as Biome in August 2023. Moving beyond Rome's image of "overpromising and underdelivering," it has been steadily building trust through practical, consistent releases.
 
 Its most notable characteristic is that it is written in Rust. We will look more closely at the performance difference this creates later.
 
@@ -31,13 +31,19 @@ Its most notable characteristic is that it is written in Rust. We will look more
 
 There are three main reasons to choose Biome.
 
-**One tool handles both formatting and linting.** With the ESLint + Prettier combination, additional configuration such as `eslint-config-prettier` was required to prevent rule conflicts between the two tools. Biome eliminates that complexity at its source.
+### One Tool
 
-**Its performance is exceptional.** According to official benchmarks, it is roughly 35 times faster than Prettier and about 15 times faster than ESLint. We will compare what those figures look like in practice later.
+One tool handles both formatting and linting. With the ESLint + Prettier combination, additional configuration such as `eslint-config-prettier` was required to prevent rule conflicts between the two tools. Biome eliminates that complexity at its source.
+
+### Performance
+
+Its performance is exceptional. According to official benchmarks, it is roughly 35 times faster than Prettier and about 15 times faster than ESLint. We will compare what those figures look like in practice later.
 
 ![Biome's own formatting benchmark: 0.41s versus Prettier's 14.35s on 171,127 lines across 2,104 files, about 35 times faster](1.png)
 
-**It is compatible with existing tools.** Biome offers about 97% formatting compatibility with Prettier and includes major ESLint rules out of the box. Rules from commonly used plugins such as `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y` are built in as well, making migration relatively manageable.
+### Compatibility with Existing Tools
+
+It is compatible with existing tools. Biome offers about 97% formatting compatibility with Prettier and includes major ESLint rules out of the box. Rules from commonly used plugins such as `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y` are built in as well, making migration relatively manageable.
 
 ## How Do You Use It?
 
@@ -80,20 +86,20 @@ Simply saying it is fast does not make the difference tangible, so I compared Bi
 ![Vite dev server started with Biome, ready in 506ms](biome1.png)  ![Vite dev server started with ESLint and Prettier, ready in 630ms](lint1.png)
 
 
-Biome took **506ms**, while ESLint + Prettier took **630ms**, making Biome about 20% faster.
+Biome took 506ms, while ESLint + Prettier took 630ms, making Biome about 20% faster.
 
 ### Build Time for a Vite Project
 
 ![Vite build with Biome, finishing in 117.13 seconds](biome2.png) ![Vite build with ESLint and Prettier, finishing in 131.48 seconds](lint2.png)
 
 
-Biome took **117.13s**, while ESLint + Prettier took **131.48s**, making Biome about 10% faster.
+Biome took 117.13s, while ESLint + Prettier took 131.48s, making Biome about 10% faster.
 
 ### Linting
 
 ![Biome lint run finishing in 0.79 seconds with 0.470 seconds of CPU time](biome3.png) ![ESLint run finishing in 16.32 seconds with 8.600 seconds of CPU time](lint3.png)
 
-The greatest difference appeared during linting. Biome took **0.79s** (CPU 0.470s), while ESLint took **16.32s** (CPU 8.600s), meaning **Biome delivered roughly 20 times faster performance**. Its CPU usage was also much more efficient.
+The greatest difference appeared during linting. Biome took 0.79s (CPU 0.470s), while ESLint took 16.32s (CPU 8.600s), meaning **Biome delivered roughly 20 times faster performance**. Its CPU usage was also much more efficient.
 
 The difference is already noticeable in a development environment, but it becomes even more dramatic when a CI/CD pipeline checks hundreds of files. Because Biome can run its binary directly without an npm installation, it can also reduce CI cold-start time.
 
@@ -142,7 +148,7 @@ Biome's performance and convenience are clearly appealing. However, I do not thi
 
 ### When Biome Is a Good Fit
 
-- When you maintain a **large codebase** where build and lint performance matter
+- When you maintain a large codebase where build and lint performance matter
 - When you want to reduce code-checking time in a CI/CD pipeline
 - When you are tired of the complexity of configuring ESLint + Prettier
 - When you are starting a new project and want a concise tool configuration
@@ -153,9 +159,9 @@ My team was also maintaining a large-scale project where linting consumed a grea
 
 **The limited plugin ecosystem is the biggest concern.** ESLint has thousands of community plugins, while Biome is centered on built-in rules. Many rules from major plugins—including `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`, `eslint-plugin-unicorn`, and `typescript-eslint`—are built in, but not every rule from each plugin has been ported. A GritQL-based plugin system has been announced for Biome v2, but it is still experimental. Projects that depend on framework-specific rules such as `@next/eslint-plugin-next` or `eslint-plugin-angular` need to approach migration carefully.
 
-**You should also verify the scope of language support.** JavaScript, TypeScript, JSX, CSS, JSON, and GraphQL are supported reliably, but Vue and Svelte SFC (Single File Component) files have only partial support for their `<script>` blocks. HTML, YAML, and Markdown are not yet supported.
+You should also verify the scope of language support. JavaScript, TypeScript, JSX, CSS, JSON, and GraphQL are supported reliably, but Vue and Svelte SFC (Single File Component) files have only partial support for their `<script>` blocks. HTML, YAML, and Markdown are not yet supported.
 
-**Do not forget that ESLint is evolving too.** Flat Config (`eslint.config.js`), introduced in ESLint v9 in April 2024, significantly simplified the complexity of the previous `.eslintrc` approach. ESLint has also expanded linting beyond JavaScript with the releases of `@eslint/json` in October 2024 and `@eslint/css` in February 2025. The ESLint Stylistic (`@stylistic/eslint-plugin`) project provides an option to handle formatting with ESLint alone, without Prettier. In other words, Biome's all-in-one advantage is being somewhat diluted by the evolution of the ESLint ecosystem.
+Do not forget that ESLint is evolving too. Flat Config (`eslint.config.js`), introduced in ESLint v9 in April 2024, significantly simplified the complexity of the previous `.eslintrc` approach. ESLint has also expanded linting beyond JavaScript with the releases of `@eslint/json` in October 2024 and `@eslint/css` in February 2025. The ESLint Stylistic (`@stylistic/eslint-plugin`) project provides an option to handle formatting with ESLint alone, without Prettier. In other words, Biome's all-in-one advantage is being somewhat diluted by the evolution of the ESLint ecosystem.
 
 The history of the transition from Rome to Biome is also worth remembering. The disruption experienced by existing users when Rome was archived demonstrates how important a project's sustainability is when choosing a tool. Fortunately, Biome is funded through OpenCollective and GitHub Sponsors and continues to maintain a steady release cadence.
 

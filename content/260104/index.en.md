@@ -9,19 +9,19 @@ description: "How TanStack Query queryKey management evolved from inline arrays 
 keywords: "queryKey, query key factory, TanStack Query queryKey, queryKey best practices, queryOptions, setQueryData, TkDodo query keys, query-key-factory, React Query v5, query invalidation"
 locale: en
 translationOf: '260104'
-sourceHash: 656658f5b0027731d26608d9e33befbc7cb1a57c2bd9294a9279962764a7c00c
+sourceHash: a5a57ebc29b379a418f5d2873f65c0bfc73e73cbfee3cf33434db28aff531635
 ---
 
-In this post, I want to explore **TanStack Query's queryKey**.
+In this post, I want to explore TanStack Query's queryKey.
 
 This is for frontend developers using TanStack Query who are deciding whether to keep queryKeys as inline arrays, gather them into a constant object or a query key factory, or move them to v5's `queryOptions`. By the end, you will know what problem each approach was introduced to solve, and you will have a basis for judging which stage fits your codebase now.
 
-While using TanStack Query in production, I have **completely overhauled how I manage queryKeys several times**. At first, I simply wrote arrays like `['user', userId]` inline inside components. Then I started making typos because I had to repeat the same keys in multiple places whenever I invalidated queries, so I moved them into a constant object such as `QUERY_KEYS`. After reading TkDodo's article, I switched to the query key factory pattern. Much later, I adopted the `@lukemorales/query-key-factory` library. Then v5 arrived, and I overhauled everything once more using `queryOptions`.
+While using TanStack Query in production, I have completely overhauled how I manage queryKeys several times. At first, I simply wrote arrays like `['user', userId]` inline inside components. Then I started making typos because I had to repeat the same keys in multiple places whenever I invalidated queries, so I moved them into a constant object such as `QUERY_KEYS`. After reading TkDodo's article, I switched to the query key factory pattern. Much later, I adopted the `@lukemorales/query-key-factory` library. Then v5 arrived, and I overhauled everything once more using `queryOptions`.
 
 
 ## Before queryKey
 
-Before we get into the main discussion, let's establish some context. Today, we take libraries like `TanStack Query` and `SWR` for granted, but how did we handle asynchronous data before they existed?
+Today, we take libraries like `TanStack Query` and `SWR` for granted, but how did we handle asynchronous data before they existed?
 
 The most common approach was probably to combine `useState`, `useEffect`, `fetch`, and `axios`.
 
@@ -56,7 +56,7 @@ function UserProfile({ userId }: { userId: string }) {
 }
 ```
 
-The problem with this code is obvious. If just two components on the page display the same `userId`, **the same request is sent twice.** That happens because there is no cache. If the user navigates to another page and returns, the data is fetched from scratch yet again. There is no way to tell whether the data was fetched one second ago or one hour ago, so even approximating behavior such as "show cached data while refreshing in the background" is difficult. (You could build your own cache system to implement this, but I think it would be quite difficult to maintain.)
+The problem with this code is obvious. If just two components on the page display the same `userId`, the same request is sent twice. That happens because there is no cache. If the user navigates to another page and returns, the data is fetched from scratch yet again. There is no way to tell whether the data was fetched one second ago or one hour ago, so even approximating behavior such as "show cached data while refreshing in the background" is difficult. (You could build your own cache system to implement this, but I think it would be quite difficult to maintain.)
 
 Redux combined with redux-thunk (or redux-saga) emerged as a way to solve this. By moving data-fetching logic into a thunk and storing the result in the store, other components could reuse the same data. But every request required defining action types, writing a reducer, and manually managing loading, success, and failure states. The amount of boilerplate needed to fetch a single piece of data was enormous. (I started working professionally during this era and found myself wondering, "Why do I need to create several files just to fetch one piece of data?")
 
@@ -79,9 +79,9 @@ At its core, TanStack Query manages query caching for you based on query keys. Q
 :::
 ::::
 
-There are two key requirements. **It must be serializable, and it must be unique to the data.** The same key must represent the same data, and different data must have different keys. This simple rule determines how the entire cache system behaves.
+**A queryKey must be serializable, and it must be unique to the data.** The same key must represent the same data, and different data must have different keys. This simple rule determines how the entire cache system behaves.
 
-There is one more important point: **a queryKey also acts as a dependency array.** Just as an effect runs again when its dependencies change in React's `useEffect`, TanStack Query automatically fetches new data when the queryKey changes.
+A queryKey also acts as a dependency array. Just as an effect runs again when its dependencies change in React's `useEffect`, TanStack Query automatically fetches new data when the queryKey changes.
 
 ```tsx
 const { data } = useQuery({
@@ -140,7 +140,7 @@ The mental model is exactly the same as the dependency array in `useEffect`. Eve
 [{ filter: 'done' }, 'list', 'todos']
 ```
 
-This order matters because of **invalidation**. By default, TanStack Query's `invalidateQueries` uses **prefix matching**.
+This order matters because of **invalidation**. By default, TanStack Query's `invalidateQueries` uses prefix matching.
 
 ```tsx
 // 모든 todos 관련 쿼리 무효화
@@ -157,7 +157,7 @@ When keys are designed as a tree, a single line can express anything from "fetch
 
 ## The evolution of queryKey management
 
-So far, we have covered how queryKey works and how to use it. Now we can move on to the central question: **how has queryKey management changed over time?**
+So far, we have covered how queryKey works and how to use it. Now let us look at how queryKey management has changed over time.
 
 I will walk through the stages I have used in production, in chronological order.
 
@@ -293,7 +293,7 @@ For a while, this library was effectively the standard. (I was a happy user for 
 
 ### queryOptions (official in v5)
 
-One of the most important changes in TanStack Query v5 was the introduction of the `queryOptions` API. During the transition from v4 to v5, every hook's arguments were unified into a single object. The real purpose of this change was to make it possible to extract that object into **a reusable unit**.
+One of the most important changes in TanStack Query v5 was the introduction of the `queryOptions` API. During the transition from v4 to v5, every hook's arguments were unified into a single object. The real purpose of this change was to make it possible to extract that object into a reusable unit.
 
 ```tsx
 import { queryOptions } from '@tanstack/react-query';
@@ -314,12 +314,12 @@ queryClient.setQueryData(userDetailOptions('abc').queryKey, newUser);
 
 At first glance, you might think, "What is different about this? It looks like an object wrapped in a function." TkDodo acknowledges this in [The Query Options API](https://tkdodo.eu/blog/the-query-options-api). At runtime, it truly does nothing more than return the object it receives.
 
-The real work happens **inside the type system**. Let us continue.
+The real work happens inside the type system. Let us continue.
 
 
 ## DataTag in queryOptions
 
-`queryOptions` is more than a simple helper because it **embeds data type information in the returned queryKey**. TanStack Query calls this mechanism `DataTag` internally.
+`queryOptions` is more than a simple helper. It embeds data type information in the returned queryKey. TanStack Query calls this mechanism `DataTag` internally.
 
 A simplified implementation looks like this.
 
@@ -348,9 +348,9 @@ const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // Use
 
 There are limitations, of course. Methods such as `getQueriesData`, which retrieve multiple queries at once, return a heterogeneous array of tuples, so this type inference does not apply. And because the implementation uses a `unique symbol`, generating `.d.ts` files in a monorepo can produce a TS4023 error; importing `dataTagSymbol` explicitly provides a workaround.
 
-The mechanism so far makes one fact clear: **the type inference provided by queryOptions depends entirely on declaring the queryKey and queryFn together in one place.** To embed the return type of the queryFn in the queryKey, they must be declared together.
+**The type inference provided by queryOptions depends entirely on declaring the queryKey and queryFn together in one place.** To embed the return type of the queryFn in the queryKey, they must be declared together.
 
-This has a major implication for the design direction of query key factories. Earlier patterns emphasized separating queryKey management into its own abstraction. The v5 recommendation takes the opposite direction: **bring the queryKey and queryFn back together as a single unit**. TkDodo goes so far as to say that separating the queryKey and queryFn was a mistake. After all, the key is a collection of the function's dependencies, and the two are inseparable.
+This changes the design direction of query key factories. Earlier patterns emphasized separating queryKey management into its own abstraction. v5 recommends the opposite: bringing the queryKey and queryFn back together as a single unit. TkDodo goes so far as to say that separating the queryKey and queryFn was a mistake. After all, the key is a collection of the function's dependencies, and the two are inseparable.
 
 
 ## A practical queryOptions composition pattern
@@ -407,7 +407,7 @@ What makes this especially powerful is that the return type of `select` is infer
 
 A common pattern in v4 was to create a custom hook for each domain.
 
-The problem with that approach was that **the moment prefetching became necessary, you had to write the same definition again**. Because `useTodoDetail` is a hook, it cannot be called outside a component, so a router loader or event handler had to repeat `queryClient.prefetchQuery({ queryKey: [...], queryFn: ... })`.
+The problem with that approach was that the moment prefetching became necessary, you had to write the same definition again. Because `useTodoDetail` is a hook, it cannot be called outside a component, so a router loader or event handler had to repeat `queryClient.prefetchQuery({ queryKey: [...], queryFn: ... })`.
 
 With `queryOptions`, that duplication disappears.
 
@@ -458,7 +458,7 @@ queryOptions({
 });
 ```
 
-Why is this pattern useful? According to TkDodo's [Leveraging the Query Function Context](https://tkdodo.eu/blog/leveraging-the-query-function-context), it can **force the dependencies of queryKey and queryFn to stay synchronized**.
+Why is this pattern useful? According to TkDodo's [Leveraging the Query Function Context](https://tkdodo.eu/blog/leveraging-the-query-function-context), it can force the dependencies of queryKey and queryFn to stay synchronized.
 
 ```tsx
 const sortBy = 'name';
@@ -471,7 +471,7 @@ queryOptions({
 
 This code is risky because the queryFn depends on an external variable. The cache will not update when `sortBy` changes because the dependency was omitted from the key. As long as the `queryFn` pulls variables from an external closure, this mistake can happen at any time.
 
-The solution is simple: make the `queryFn` independent of external variables. **If every dependency is read from the queryKey**, a variable omitted from the queryKey cannot be used inside the function in the first place.
+The solution is simple: make the `queryFn` independent of external variables. If every dependency is read from the queryKey, a variable omitted from the queryKey cannot be used inside the function in the first place.
 
 ```tsx
 queryOptions({
@@ -480,23 +480,23 @@ queryOptions({
 });
 ```
 
-With this structure, when a new dependency is introduced, there is no way to use it inside the function without adding it to the queryKey. The compiler catches the mistake by saying, in effect, "That key does not exist." Synchronization between the key and the function is delegated to **the type system** rather than left to convention.
+With this structure, when a new dependency is introduced, there is no way to use it inside the function without adding it to the queryKey. The compiler catches the mistake by saying, in effect, "That key does not exist." Synchronization between the key and the function is, in effect, handed to the type system instead of convention.
 
 
 ## How much should you extract?
 
 After reading this far, you may be wondering, "Should every query be extracted into `queryOptions`?"
 
-As always, my answer is **"it depends."**
+As always, my answer is "it depends."
 
-The important thing to remember is that **abstraction is not always beneficial**. Extracting a query used only once into a domain factory merely forces readers to jump between two files. The evolution of queryKey management patterns does not mean "always use the most sophisticated tool." It means **"you have the option to move up one rung of the ladder when the need arises."**
+**Abstraction is not always beneficial.** Extracting a query used only once into a domain factory merely forces readers to jump between two files. The evolution of queryKey management patterns does not mean "always use the most sophisticated tool." It means "you have the option to move up one rung of the ladder when the need arises."
 
 
 ## Conclusion
 
-In summary, a queryKey is **the fundamental unit TanStack Query uses to identify and cache asynchronous data**. That small array serves as a cache-slot identifier, a dependency array, and a definition of invalidation scope. In v5, it even carries data type information. Because so many responsibilities converge in this one place, how queryKeys are written and managed directly affects the cognitive load of the entire codebase.
+In summary, a queryKey is the fundamental unit TanStack Query uses to identify and cache asynchronous data. That small array serves as a cache-slot identifier, a dependency array, and a definition of invalidation scope. In v5, it even carries data type information. Because so many responsibilities converge in this one place, how queryKeys are written and managed directly affects the cognitive load of the entire codebase.
 
-Each stage was an answer to a real problem someone encountered at the time. So the right approach is not simply, "This is v5, so always use `queryOptions`." Instead, first ask: **"What stage of this problem is my codebase currently facing?"** Introducing a domain factory into a project where inline arrays are sufficient can itself be overengineering.
+Each stage was an answer to a real problem someone encountered at the time. So the right approach is not simply, "This is v5, so always use `queryOptions`." Instead, first ask: "What stage of this problem is my codebase currently facing?" Introducing a domain factory into a project where inline arrays are sufficient can itself be overengineering.
 
 I hope this article encourages you to examine your own project: how queryKeys are distributed throughout the codebase, how invalidation is performed, and whether that structure fits the current size of your team and the complexity of your domain.
 

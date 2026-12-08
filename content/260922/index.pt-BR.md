@@ -9,24 +9,32 @@ description: 'O Jev devolve probabilidades em vez de texto. O confidence não é
 keywords: 'Jev, TypeSafe AI, modelos System One, RLCD, calibração de modelos, ECE, limiar de confidence, modelo de decisão, Kev open source, casos de uso do Jev'
 locale: pt-BR
 translationOf: '260922'
-sourceHash: a51a817257fd907d27e13c18efda01a7ff86d547eb823719f3d1a405467fdf9e
+sourceHash: 76f1537133ab2e86917953971fb7dc006153dbb71ad96972f7d66243d31659d0
 ---
 
 Neste post quero falar sobre o Jev, um modelo que a TypeSafe AI lançou na semana passada e que devolve probabilidades em vez de texto. É para desenvolvedores que querem aplicar um limiar à probabilidade devolvida por um modelo e tratar casos automaticamente, sem conferência humana. Ao final, você vai saber como o `confidence` do Jev é calculado, quanto a calibração se move conforme a distribuição e um procedimento para definir o limiar com os seus próprios dados.
 
-O primeiro uso que me chamou atenção foi a automação de navegador. A Browserbase abriu um [PR](https://github.com/browserbase/stagehand/pull/2953) que liga o Jev ao `act()` do Stagehand. A estrutura era mandar a :term[árvore de acessibilidade]{key="accessibility-tree"} da página como `state` e perguntar, com alternativas fechadas, "qual é o próximo elemento a clicar". Em 40 tarefas, a mediana do `act()` caiu de 1,97 segundo para 0,46, e de 147 ações só 4 voltaram para um LLM. O ponto onde um script de Playwright quebra assim que um selector muda foi preenchido por uma chamada que devolve uma única probabilidade. Enquanto escrevo, o PR ainda não foi mesclado.
+O primeiro uso que me chamou atenção foi a automação de navegador. A Browserbase abriu um [PR](https://github.com/browserbase/stagehand/pull/2953) que liga o Jev ao `act()` do Stagehand. A estrutura era mandar a :term[árvore de acessibilidade]{key="accessibility-tree"} da página como `state` e perguntar, com alternativas fechadas, "qual é o próximo elemento a clicar".
+
+Em 40 tarefas, a mediana do `act()` caiu de 1,97 segundo para 0,46, e de 147 ações só 4 voltaram para um LLM. O ponto onde um script de Playwright quebra assim que um selector muda foi preenchido por uma chamada que devolve uma única probabilidade.
+
+Enquanto escrevo, o PR ainda não foi mesclado.
 
 ![Como o act() do Stagehand usa o Jev. Uma lista de candidatos é montada a partir da instrução e da árvore de acessibilidade, o Jev é perguntado qual é e se nenhum se aplica, o elemento é clicado quando a probabilidade de «nenhum» é baixa e o passo cai para um LLM quando é alta. 143 de 147 ações terminaram com o Jev](1.png?w=720)
 
 A linha que esse PR traçou é a pergunta deste texto. Ele aceita a resposta do Jev a partir de uma [probabilidade de 0,7](https://www.browserbase.com/blog/what-is-jev) e, abaixo disso, repassa para um LLM. **Dá para confiar na probabilidade que esse modelo devolve e traçar um limiar no código?**
 
-O benchmark dos outros não basta para decidir, então quero verificar com os meus próprios dados. Este blog tem um gate que barra estrangeirismos transliterados. A regra manda escrever `피커` em vez de `picker`, mas a regex só pega a metade certa, e palavras que aparecem dentro de um composto ou já estão consolidadas em coreano, como `멀티스레드` ou `콜 스택`, eu julgo à mão toda vez. Há só duas respostas, reverter ou manter, quem sabe decide em um segundo, e o passa ou falha precisa ser decidido dentro de um script de build sem ninguém conferindo. É o mesmo formato da decisão de selector do Stagehand.
+O benchmark dos outros não basta para decidir, então quero verificar com os meus próprios dados.
+
+Este blog tem um gate que barra estrangeirismos transliterados. A regra manda escrever `피커` em vez de `picker`, mas a regex só pega a metade certa, e palavras que aparecem dentro de um composto ou já estão consolidadas em coreano, como `멀티스레드` ou `콜 스택`, eu julgo à mão toda vez. Há só duas respostas, reverter ou manter, quem sabe decide em um segundo, e o passa ou falha precisa ser decidido dentro de um script de build sem ninguém conferindo. É o mesmo formato da decisão de selector do Stagehand.
 
 Então a ordem é esta: o que o Jev devolve, de que treinamento sai essa probabilidade, que números aparecem quando entrego meu gate a ele e onde esses números podem ser usados.
 
 ## Um modelo que não gera texto
 
-O Jev foi lançado em 15 de setembro de 2026. A empresa não chama isso de LLM, mas de System One Model, uma categoria nova. Neste texto, chamo isso de modelos de decisão. O fundador, Diogo Almeida, foi o quarto autor do [artigo do InstructGPT](https://arxiv.org/abs/2203.02155) na OpenAI. Ele esteve no time que criou o ChatGPT e hoje está do lado que aponta os limites desse método.
+O Jev foi lançado em 15 de setembro de 2026. A empresa não chama isso de LLM, mas de System One Model, uma categoria nova. Neste texto, chamo isso de modelos de decisão.
+
+O fundador, Diogo Almeida, foi o quarto autor do [artigo do InstructGPT](https://arxiv.org/abs/2203.02155) na OpenAI. Ele esteve no time que criou o ChatGPT e hoje está do lado que aponta os limites desse método.
 
 O Jev não gera frases. Você define de antemão o formato da resposta, ele escolhe dentro dele e devolve a probabilidade junto. Só existem três tipos de pergunta.
 
@@ -48,17 +56,23 @@ Velocidade e preço vêm primeiro, mas a pergunta que Almeida lançou no texto d
 
 A resposta dele é que são dois tipos de trabalho diferentes. Chatbots, copilots e agentes de código têm como objetivo satisfazer alguém que está olhando ao lado. A decisão que roda em silêncio no servidor, sem ninguém olhando, não. Se chamarmos a primeira de assistant e a segunda de automation, todos os modelos lançados até agora foram feitos para a primeira.
 
-Fiz uma distinção parecida quando organizei o texto sobre [design de harness](/260622). Dentro de um sistema de agentes há incontáveis decisões que ninguém observa. Passo esta requisição para uma pessoa? Posso executar este comando? Hoje perguntamos tudo isso a um LLM caro. A outra metade que a regex do meu gate não cobre também é uma decisão desse tipo.
+Fiz uma distinção parecida quando organizei o texto sobre [design de harness](/260622). Dentro de um sistema de agentes há incontáveis decisões que ninguém observa. Passo esta requisição para uma pessoa? Posso executar este comando?
+
+Hoje perguntamos tudo isso a um LLM caro. A outra metade que a regex do meu gate não cobre também é uma decisão desse tipo.
 
 ## O lugar que o RLHF deixou
 
 Mas por que foi preciso um método de treino novo? Não dá para simplesmente pedir sim ou não a um modelo existente?
 
-A pista está na :term[calibração]{key="calibration"}. Se acurácia é quantos por cento você acerta, calibração é saber quantos por cento você vai acertar. O indicador que mede esse descompasso é o :term[ECE]{key="ece"} (expected calibration error). É a média da diferença entre a probabilidade declarada e a taxa real de acerto em cada faixa de probabilidade, ponderada pela fração de amostras, então 0 é o valor perfeito. O :term[RLHF]{key="rlhf"} (reinforcement learning from human feedback) é um método que otimiza a preferência humana. Há casos em que essa escala saiu do lugar depois de passar por ele. Na Figure 8 do [relatório técnico do GPT-4](https://arxiv.org/abs/2303.08774), o ECE do modelo pré-treinado era **0.007**, e o do modelo pós-treinado, **0.074**, mais de dez vezes pior. O relatório não aponta a causa, e eu também não encontrei uma fonte primária que a estabeleça. A definição e até onde a causa é conhecida estão explicadas à parte em [Calibração e excesso de confiança em LLMs](/260917).
+A pista está na :term[calibração]{key="calibration"}. Se acurácia é quantos por cento você acerta, calibração é saber quantos por cento você vai acertar. O indicador que mede esse descompasso é o :term[ECE]{key="ece"} (expected calibration error). É a média da diferença entre a probabilidade declarada e a taxa real de acerto em cada faixa de probabilidade, ponderada pela fração de amostras, então 0 é o valor perfeito.
 
-**Mas o ECE sozinho não basta.** Um preditor constante que estampa 0.6 em qualquer entrada também tem ECE 0 se a taxa real de acerto for 60%. Se a probabilidade é apenas honesta e não varia de caso para caso, não há onde traçar a linha. Por isso, além da calibração, também é preciso olhar **se a probabilidade de fato se separa**. A “fração que dá para tratar automaticamente dentro de um orçamento de erro”, que uso adiante, é o indicador que junta essas duas coisas num número só.
+O :term[RLHF]{key="rlhf"} (reinforcement learning from human feedback) é um método que otimiza a preferência humana. Há casos em que essa escala saiu do lugar depois de passar por ele. Na Figure 8 do [relatório técnico do GPT-4](https://arxiv.org/abs/2303.08774), o ECE do modelo pré-treinado era 0.007, e o do modelo pós-treinado, 0.074, mais de dez vezes pior.
 
-Do ponto de vista do software, o que importa é esta parte. Se a probabilidade é honesta e se separa, dá para traçar uma linha. Sai uma estrutura em que acima de 0.95 vai para o automático e abaixo disso vai para uma pessoa.
+O relatório não aponta a causa, e eu também não encontrei uma fonte primária que a estabeleça. A definição e até onde a causa é conhecida estão explicadas à parte em [Calibração e excesso de confiança em LLMs](/260917).
+
+**Mas o ECE sozinho não basta.** Um preditor constante que estampa 0.6 em qualquer entrada também tem ECE 0 se a taxa real de acerto for 60%. Se a probabilidade é apenas honesta e não varia de caso para caso, não há onde traçar a linha. Por isso, além da calibração, também é preciso olhar se a probabilidade de fato se separa. A “fração que dá para tratar automaticamente dentro de um orçamento de erro”, que uso adiante, é o indicador que junta essas duas coisas num número só.
+
+Se a probabilidade é honesta e se separa, dá para traçar uma linha. Sai uma estrutura em que acima de 0.95 vai para o automático e abaixo disso vai para uma pessoa.
 
 A TypeSafe diz ter aberto um terceiro caminho mirando esse lugar. O primeiro é o RLHF, que otimiza a preferência humana; o segundo é o RLVR (reinforcement learning with verifiable rewards), que otimiza respostas que a máquina consegue corrigir; o terceiro é o RLCD, que afirma otimizar decisões calibradas.
 
@@ -66,7 +80,7 @@ Mas tudo o que foi divulgado sobre o RLCD são três linhas de contrato de saíd
 
 ## O que o confidence é de fato
 
-Então o número que o Jev devolve é honesto? Antes de responder, há uma coisa a ver primeiro. **Ele devolve vários números.**
+Então o número que o Jev devolve é honesto? Antes de responder, há uma coisa a ver primeiro. Ele devolve vários números.
 
 ![Na resposta do Jev, probabilities nasce do treino e confidence é essa distribuição dobrada por aritmética; a afirmação de calibração vale apenas para probabilities](3.png?w=720)
 
@@ -87,29 +101,41 @@ def choice_confidence(probs: list[float]) -> float:
 
 Não há chamada de modelo nem parâmetro aprendido. Entra um vetor `probabilities` e sai um número real. Em fórmula, `c = (p_max − 1/K) / (1 − 1/K)`; com três alternativas e probabilidade máxima de 0.8, dá 0.7.
 
-Esse repositório é uma implementação alternativa que imita a mesma API com um LLM, diferente do servidor Jev de produção. Então não dá para cravar nada só com isso. Mas há outras duas evidências apontando para a mesma fórmula. A [página sobre confidence](https://docs.typesafe.ai/confidence) da documentação oficial da TypeSafe descreve o valor como "a statistic computed from the probability distribution". O código de demonstração traz `(3 × largest probability − 1) / 2` como aproximação para três alternativas. Com K igual a 3, é a mesma fórmula acima. E o [registro de auditoria de afirmações](https://github.com/SamuelSacco/jev-exploration) registrou, na API real, uma resposta em que só foram dadas duas alternativas, ambas erradas. O vencedor dessa resposta era 0.52 e o `confidence` veio 0.04. Com K igual a 2, `(0.52 − 0.5) / (1 − 0.5) = 0.04`. Bate com a fórmula.
+Esse repositório é uma implementação alternativa que imita a mesma API com um LLM, diferente do servidor Jev de produção. Então não dá para cravar nada só com isso.
 
-No mesmo repositório, `Score` usa uma fórmula completamente diferente: a distância absoluta média a partir do nível de moda, dividida pela mesma quantidade sob distribuição uniforme, e então **subtraída de 1**. A documentação não publica a fórmula do `Score`. Ou seja, sob o mesmo nome `confidence` existem duas fórmulas, e em tipos diferentes o mesmo número quer dizer coisas diferentes. `Noul` não ter `confidence` é pela mesma razão: não há distribuição para dobrar.
+Mas há outras duas evidências apontando para a mesma fórmula. A [página sobre confidence](https://docs.typesafe.ai/confidence) da documentação oficial da TypeSafe descreve o valor como "a statistic computed from the probability distribution". O código de demonstração traz `(3 × largest probability − 1) / 2` como aproximação para três alternativas. Com K igual a 3, é a mesma fórmula acima.
+
+E o [registro de auditoria de afirmações](https://github.com/SamuelSacco/jev-exploration) registrou, na API real, uma resposta em que só foram dadas duas alternativas, ambas erradas. O vencedor dessa resposta era 0.52 e o `confidence` veio 0.04. Com K igual a 2, `(0.52 − 0.5) / (1 − 0.5) = 0.04`. Bate com a fórmula.
+
+No mesmo repositório, `Score` usa uma fórmula completamente diferente: a distância absoluta média a partir do nível de moda, dividida pela mesma quantidade sob distribuição uniforme, e então subtraída de 1. A documentação não publica a fórmula do `Score`.
+
+Ou seja, sob o mesmo nome `confidence` existem duas fórmulas, e em tipos diferentes o mesmo número quer dizer coisas diferentes. `Noul` não ter `confidence` é pela mesma razão: não há distribuição para dobrar.
 
 ![Diagrama da escala de p_max esticada até a escala de confidence, levando 1/K a 0 e 1 a 1. Com três alternativas 0,80 vira 0,7, tudo abaixo de 1/3 é descartado e a ordem não muda](4.png?w=720)
 
-A documentação também não esconde isso. Chega a orientar que, se você quiser outro cálculo, ela entrega o `probabilities` inteiro para você fazer como preferir. **É conteúdo que está escrito; o problema é quem usa sem ler.**
+A documentação também não esconde isso. Chega a orientar que, se você quiser outro cálculo, ela entrega o `probabilities` inteiro para você fazer como preferir. É conteúdo que está escrito; o problema é quem usa sem ler.
 
 Mas a tabela comparativa do [texto de anúncio](https://typesafe.ai/blog/introducing-system-one-models-and-jev) cola as duas coisas. Lá está escrito "Calibrated: higher confidence means higher accuracy". Quem lê entende que o `confidence` é o valor calibrado, mas o lado em que a afirmação de calibração de fato se apoia é o `probabilities`.
 
-Quanto essa distinção abre em números, existe medição. Um desenvolvedor chamado `scienthoon` publicou uma [medição independente de calibração](https://github.com/scienthoon/jev-ood-calibration) que calculou à parte o ECE obtido ao ler o `confidence` como “probabilidade de estar certo”. Deu 0.035 no OpenBookQA, 0.078 no HellaSwag e 0.18 no conjunto sintético. As probabilidades originais dos mesmos conjuntos foram, respectivamente, 0.024, 0.029 e 0.107. **Nos três conjuntos, o lado do `confidence` é pior.**
+Quanto essa distinção abre em números, existe medição. Um desenvolvedor chamado `scienthoon` publicou uma [medição independente de calibração](https://github.com/scienthoon/jev-ood-calibration) que calculou à parte o ECE obtido ao ler o `confidence` como “probabilidade de estar certo”. Deu 0.035 no OpenBookQA, 0.078 no HellaSwag e 0.18 no conjunto sintético.
 
-Por que piora está na fórmula. Se K é fixo, `c` é uma transformação monotonicamente crescente de `p_max`, então a ordem é preservada. O poder discriminativo continua o mesmo; basta reescrever o limiar. **O que quebra não é a informação, é a escala.** Se K varia de pergunta para pergunta, surge mais um problema: o fator de esticamento também varia. O mesmo `p_max` de 0.8 vira 0.6 com duas alternativas e 0.75 com cinco. No momento em que você usa um único limiar numa carga de trabalho com número de alternativas misturado, isso vira problema.
+As probabilidades originais dos mesmos conjuntos foram, respectivamente, 0.024, 0.029 e 0.107. Nos três conjuntos, o lado do `confidence` é pior.
+
+Por que piora está na fórmula. Se K é fixo, `c` é uma transformação monotonicamente crescente de `p_max`, então a ordem é preservada. O poder discriminativo continua o mesmo; basta reescrever o limiar.
+
+**O que quebra não é a informação, é a escala.** Se K varia de pergunta para pergunta, surge mais um problema: o fator de esticamento também varia. O mesmo `p_max` de 0.8 vira 0.6 com duas alternativas e 0.75 com cinco. No momento em que você usa um único limiar numa carga de trabalho com número de alternativas misturado, isso vira problema.
 
 ## A calibração muda conforme a distribuição
 
 Então dá para confiar no lado do `probabilities`?
 
-Existe um registro público de chamadas reais ao Jev. O repositório do [Kev](https://github.com/jaredpalmer/kev), implementação open source de reprodução feita por Jared Palmer, tem o diretório `runs/jev-*`. O `usage.json` registra `"model": "typesafe-ai/jev"`, atestando que foram chamadas reais passando pelo Vercel AI Gateway. Somando, nos seis diretórios `jev-*`, os arquivos `usage.json`, foram 5,364 chamadas entre 18 e 20 de setembro de 2026 e 2,418,260 tokens de entrada. Dos sete conjuntos abaixo, o `scienthoon` foi importado convertendo o arquivo de resultados daquele desenvolvedor, então não entra nessa soma.
+Existe um registro público de chamadas reais ao Jev. O repositório do [Kev](https://github.com/jaredpalmer/kev), implementação open source de reprodução feita por Jared Palmer, tem o diretório `runs/jev-*`. O `usage.json` registra `"model": "typesafe-ai/jev"`, atestando que foram chamadas reais passando pelo Vercel AI Gateway.
+
+Somando, nos seis diretórios `jev-*`, os arquivos `usage.json`, foram 5,364 chamadas entre 18 e 20 de setembro de 2026 e 2,418,260 tokens de entrada. Dos sete conjuntos abaixo, o `scienthoon` foi importado convertendo o arquivo de resultados daquele desenvolvedor, então não entra nessa soma.
 
 Que a cobrança é de fato só pela entrada se confirma em outro lugar. O autor do benchmark de phishing anotou isso olhando o dashboard da TypeSafe. Dos 4.56 milhões de tokens de duas rodadas, 3.66 milhões foram de entrada e 0.9 milhão de saída, e a cobrança foi de $0.15, valor que bate com o cálculo feito só sobre a entrada.
 
-Tirando do `report.json` do mesmo diretório os indicadores dos sete conjuntos de avaliação, fica assim. Abaixo, **a certeza não é o campo `confidence`, e sim o valor máximo de `probabilities`**. O excesso de certeza é `평균 확신도 − 정확도`, isto é, a certeza média menos a acurácia, e são 5,743 casos no total. Os valores são os do bloco `clean`, que deixa fora da pontuação de acurácia os itens “desconhecidos”, cuja base de julgamento foi apagada.
+Tirando do `report.json` do mesmo diretório os indicadores dos sete conjuntos de avaliação, fica assim. Abaixo, a certeza não é o campo `confidence`, e sim o valor máximo de `probabilities`. O excesso de certeza é `평균 확신도 − 정확도`, isto é, a certeza média menos a acurácia, e são 5,743 casos no total. Os valores são os do bloco `clean`, que deixa fora da pontuação de acurácia os itens “desconhecidos”, cuja base de julgamento foi apagada.
 
 | Conjunto de avaliação | n | Acurácia | Certeza média | Excesso | ECE |
 |---|---|---|---|---|---|
@@ -123,34 +149,42 @@ Tirando do `report.json` do mesmo diretório os indicadores dos sete conjuntos d
 
 Duas coisas se leem aqui.
 
-Primeira, **o ECE varia quase dez vezes.** De 0.011 a 0.105. Mesmo corretor, mesmo modelo. “Calibrado” não é uma propriedade do modelo, mas sim a relação entre modelo e distribuição. Que a calibração desmorone quando a distribuição muda já é um resultado conhecido. O que há de novo aqui é que **o mesmo padrão aparece num modelo que ergueu a calibração como objetivo de treino**.
+Primeira, o ECE varia quase dez vezes. De 0.011 a 0.105. Mesmo corretor, mesmo modelo.
+
+“Calibrado” não é uma propriedade do modelo, e sim a relação entre modelo e distribuição. Que a calibração desmorone quando a distribuição muda já é um resultado conhecido. O que há de novo aqui é que o mesmo padrão aparece num modelo que ergueu a calibração como objetivo de treino.
 
 Os 0.105 do conjunto com maior ECE são até maiores que os 0.074 do GPT-4 pós-RLHF que vimos antes. Ainda assim, esses dois não devem ser lidos como um ranking. As tarefas são diferentes, e o ECE é um estimador cujo valor se move conforme o número de faixas em que você divide e conforme a faixa em que as amostras se concentram, de modo que confrontar números vindos de corretores diferentes não constitui comparação.
 
-Segunda, **o ECE medido é explicado quase inteiramente pelo excesso de certeza.** A diferença entre as duas colunas fica entre 0.002 e 0.011 nos sete conjuntos. O ECE é a média ponderada das defasagens por faixa, então não pode ser menor que o excesso global, e essa diferença ser quase 0 significa que **o sinal dos desvios em cada faixa está inclinado para uma mesma direção**. Não é um ruído que se cruza e se cancela por faixa.
+Segunda, o ECE medido é explicado quase inteiramente pelo excesso de certeza. A diferença entre as duas colunas fica entre 0.002 e 0.011 nos sete conjuntos. O ECE é a média ponderada das defasagens por faixa, então não pode ser menor que o excesso global, e essa diferença ser quase 0 significa que o sinal dos desvios em cada faixa está inclinado para uma mesma direção. Não é um ruído que se cruza e se cancela por faixa.
 
 Por que é assim se vê lendo na vertical. A certeza média, tirando o `semif`, tem seis valores grudados entre 0.851 e 0.906. No mesmo intervalo, a acurácia se move duas vezes mais largo, de 0.753 a 0.857. **A certeza quase não se move quando a distribuição muda; só a acurácia se move. A diferença que sobra é o próprio ECE.**
 
 ![Gráfico de sete conjuntos de avaliação com chamadas reais ao Jev: a confiança média se concentra entre 0,851 e 0,906 enquanto só a acurácia se move de 0,753 a 0,965, e essa diferença quase coincide com o ECE](5.png?w=720)
 
-Como essa propriedade aparece na prática, outro benchmark mostra. Numa [medição](https://github.com/anisselbd/jev-phishing-bench) com 2,000 e-mails de phishing e o Claude Haiku 4.5 como grupo de controle, a acurácia do Jev foi 62.6% e a do Haiku, 81.3%. O ECE reportado pelo repositório é 0.154 para o Jev e 0.097 para o Haiku, e quando o registro de auditoria de afirmações remede o `P(phishing)` do Jev em 10 faixas de 0 a 1, dá 0.170. Lido de qualquer dos dois jeitos, **o modelo que ergueu a calibração como objetivo de treino perdeu em calibração para um LLM feito com RLHF.** O mesmo autor tirou 91.6% só com a regra da lista de hosts dos links.
+Como essa propriedade aparece na prática, outro benchmark mostra. Numa [medição](https://github.com/anisselbd/jev-phishing-bench) com 2,000 e-mails de phishing e o Claude Haiku 4.5 como grupo de controle, a acurácia do Jev foi 62.6% e a do Haiku, 81.3%. O ECE reportado pelo repositório é 0.154 para o Jev e 0.097 para o Haiku, e quando o registro de auditoria de afirmações remede o `P(phishing)` do Jev em 10 faixas de 0 a 1, dá 0.170.
 
-Olhando o mesmo indicador em vários conjuntos, a amplitude fica ainda mais clara. A fração que dá para tratar automaticamente com :term[orçamento de erro]{key="error-budget"} de 5% é 0.486 no conjunto `scienthoon`, 0.695 no `transfer-v9` e 1.000 no `semif`. O corretor do Kev anota que esse valor é o máximo obtido escolhendo o limiar dentro da amostra. Esse valor não pode ser usado como garantia de erro depois do deploy. **Nenhum deles deve ser citado como se fosse a especificação do modelo.**
+Lido de qualquer dos dois jeitos, o modelo que ergueu a calibração como objetivo de treino perdeu em calibração para um LLM feito com RLHF. O mesmo autor tirou 91.6% só com a regra da lista de hosts dos links.
+
+Olhando o mesmo indicador em vários conjuntos, a amplitude fica ainda mais clara. A fração que dá para tratar automaticamente com :term[orçamento de erro]{key="error-budget"} de 5% é 0.486 no conjunto `scienthoon`, 0.695 no `transfer-v9` e 1.000 no `semif`.
+
+O corretor do Kev anota que esse valor é o máximo obtido escolhendo o limiar dentro da amostra. Esse valor não pode ser usado como garantia de erro depois do deploy. Nenhum deles deve ser citado como se fosse a especificação do modelo.
 
 ## O gate de detecção de transliteração
 
 Ler o benchmark dos outros é diferente de medir nos meus dados. Então passei de verdade pelo gate da abertura.
 
-**Rodei localmente o Kev-9B** mencionado antes. É uma implementação de reprodução que põe um :term[LoRA]{key="lora"} rank-16 e uma pointer head sobre o Qwen3.5-9B-Base e é Apache-2.0. Os números abaixo não são os do Jev. Os dados de treino do Kev são tarefas de decisão em inglês, e na medição do próprio autor o Kev-9B fica atrás do Jev até em tarefas em inglês. A taxa de automação com orçamento de erro de 5% vai de 0.45 a 0.57, contra 0.70 do Jev, e no MMLU-Pro é 0.52 contra 0.84. Além disso, a documentação da TypeSafe também declara, sobre o Jev, que [o inglês é a língua principal de treino e o CJK não está no mesmo nível](https://docs.typesafe.ai/models).
+Rodei localmente o Kev-9B mencionado antes. É uma implementação de reprodução que põe um :term[LoRA]{key="lora"} rank-16 e uma pointer head sobre o Qwen3.5-9B-Base e é Apache-2.0.
 
-O conjunto de avaliação saiu de 18 posts em coreano deste repositório. O critério de verdade dos rótulos é **qual grafia este repositório usa de forma consistente para aquela palavra**. Isso significa que o critério é o costume deste blog, em vez do consenso da comunidade de documentação técnica em coreano. Nas palavras em que os dois divergem, o modelo pode estar certo pelo critério da comunidade e errado por este.
+Os números abaixo não são os do Jev. Os dados de treino do Kev são tarefas de decisão em inglês, e na medição do próprio autor o Kev-9B fica atrás do Jev até em tarefas em inglês. A taxa de automação com orçamento de erro de 5% vai de 0.45 a 0.57, contra 0.70 do Jev, e no MMLU-Pro é 0.52 contra 0.84. Além disso, a documentação da TypeSafe também declara, sobre o Jev, que [o inglês é a língua principal de treino e o CJK não está no mesmo nível](https://docs.typesafe.ai/models).
 
-- **Conjunto do gate, 102 frases**: São palavras que o gate já conhece. Há 23 **positivos**, que são frases contrafactuais em que palavras escritas em inglês no texto original, como `calendar`, `picker` e `adapter`, foram revertidas para a transliteração coreana, e 79 **negativos**, que são frases em que de fato aparecem palavras marcadas como exceção pelo `write-post.md`, como `리렌더링` ou `콜 스택`. Aqui o gate de regex atual acerta 100% por definição.
-- **Conjunto pendente, 60 frases**: **São palavras que o gate nunca viu.** É o que em machine learning se chama conjunto :term[held-out]{key="held-out-set"}. Há 30 positivos, em que `loader`, `mutation` e `prefill`, que o texto só escreve em inglês, foram revertidos para transliteração, e 30 negativos com `리듀서`, `스냅샷` e `런타임`, que o texto só escreve em coreano. Aqui a regex não pega um único positivo.
+O conjunto de avaliação saiu de 18 posts em coreano deste repositório. O critério de verdade dos rótulos é qual grafia este repositório usa de forma consistente para aquela palavra. Isso significa que o critério é o costume deste blog, em vez do consenso da comunidade de documentação técnica em coreano. Nas palavras em que os dois divergem, o modelo pode estar certo pelo critério da comunidade e errado por este.
+
+- **Conjunto do gate, 102 frases**: São palavras que o gate já conhece, então o gate de regex atual acerta 100% por definição. Há 23 **positivos**, que são frases contrafactuais em que palavras escritas em inglês no texto original, como `calendar`, `picker` e `adapter`, foram revertidas para a transliteração coreana, e 79 **negativos**, que são frases em que de fato aparecem palavras marcadas como exceção pelo `write-post.md`, como `리렌더링` ou `콜 스택`.
+- **Conjunto pendente, 60 frases**: São palavras que o gate nunca viu, o que em machine learning se chama conjunto :term[held-out]{key="held-out-set"}, e aqui a regex não pega um único positivo. Há 30 positivos, em que `loader`, `mutation` e `prefill`, que o texto só escreve em inglês, foram revertidos para transliteração, e 30 negativos com `리듀서`, `스냅샷` e `런타임`, que o texto só escreve em coreano.
 
 ![Diagrama do conjunto gate de 102 frases e do conjunto reservado de 60 frases, sua composição de positivos e negativos, e como o gate de regex cobre todo o primeiro mas não pega nenhum positivo do segundo](6.png?w=720)
 
-Deixo claro desde já a assimetria de que os positivos são frases contrafactuais que eu mesmo construí e os negativos são frases reais. E **a amostra efetiva não é o número de frases, e sim o número de palavras.** Como o rótulo é definido por palavra, as frases que contêm a mesma palavra não podem ser consideradas observações independentes. O conjunto do gate tem 24 tipos e o conjunto pendente, 13.
+Deixo claro desde já a assimetria de que os positivos são frases contrafactuais que eu mesmo construí e os negativos são frases reais. E a amostra efetiva não é o número de frases, e sim o número de palavras. Como o rótulo é definido por palavra, as frases que contêm a mesma palavra não podem ser consideradas observações independentes. O conjunto do gate tem 24 tipos e o conjunto pendente, 13.
 
 A tabela abaixo agrega apenas uma pergunta `noul`, a que pergunta “esta palavra deve ser revertida para o inglês?”. Coloquei quatro perguntas na mesma requisição, mas as outras três eram a forma negativa, uma variante em `Choice` e um julgamento sobre compostos cujos rótulos eu não consegui definir direito, então não as misturei aqui. A **fração de automação com orçamento de 5%** é a maior fração tal que, cortando de cima para baixo pela certeza, o erro da faixa acima do corte não passa de 5%.
 
@@ -171,7 +205,9 @@ O baseline da classe majoritária é a nota de quem não lê a frase e chuta sem
 
 A última linha é a resposta deste experimento. **No conjunto pendente, por mais alto que eu colocasse o limiar, não houve uma única decisão que desse para tratar automaticamente dentro de 5% de erro.**
 
-Olhando a distribuição das predições, aparece o que aconteceu. O modelo respondeu **“deve ser revertida” a todas as 162 frases.** A todos os 37 tipos de palavra. Todas as frases que deveriam ser revertidas foram classificadas corretamente e todas as que deveriam ser mantidas foram classificadas incorretamente. Por isso, o 0.500 das palavras que não estão no gate vem do equilíbrio do conjunto, não revela a capacidade do modelo.
+Olhando a distribuição das predições, aparece o que aconteceu. O modelo respondeu “deve ser revertida” a todas as 162 frases. A todos os 37 tipos de palavra. Todas as frases que deveriam ser revertidas foram classificadas corretamente e todas as que deveriam ser mantidas foram classificadas incorretamente.
+
+Por isso, o 0.500 das palavras que não estão no gate vem do equilíbrio do conjunto, não revela a capacidade do modelo.
 
 E, ainda assim, a certeza média foi 0.876. No conjunto do gate, 49% passaram de 0.9 de certeza, e o acerto real dessa faixa é 0.240.
 
@@ -179,7 +215,7 @@ A identidade estrutural também não se sustentou. Somando as probabilidades de 
 
 É assim por design. As duas perguntas são avaliações separadas que não leem uma à outra, e a própria TypeSafe publicou na [página sobre jaggedness](https://docs.typesafe.ai/model-jaggedness/jev-1.13) um exemplo em que `refund` 0.72 e `not_refund` 0.47 somam 1.19.
 
-O ponto que pega na prática é este. **Um limiar calibrado para `Noul` não deve ser transferido para `Choice`.** As frases em que o julgamento é o mesmo mas a conclusão diverge foram de 14% a 17%.
+O ponto que pega na prática é este. Um limiar calibrado para `Noul` não deve ser transferido para `Choice`. As frases em que o julgamento é o mesmo mas a conclusão diverge foram de 14% a 17%.
 
 Se fosse um modelo que diz sim a qualquer coisa, este resultado seria sem sentido. Comecei checando isso.
 
@@ -191,13 +227,15 @@ Se fosse um modelo que diz sim a qualquer coisa, este resultado seria sem sentid
 | Coreano / inglês | Is this sentence written in English? | 0.01 |
 | Inglês / inglês | Is this sentence about software? | 0.96 |
 
-**Lê coreano, diz “não” e distingue 0.02 de 0.98.** Não é um viés de aquiescência global. O que se descarta vai até aí. Continua de pé a possibilidade de que a formulação da pergunta do gate seja ruim.
+Lê coreano, diz “não” e distingue 0.02 de 0.98. Não é um viés de aquiescência global. O que se descarta vai até aí. Continua de pé a possibilidade de que a formulação da pergunta do gate seja ruim.
 
 ## O resultado de pôr as regras no state
 
 E se eu der diretamente o conhecimento necessário para distinguir? O método de adaptação de domínio que a documentação da TypeSafe recomenda é esse: sem tocar nos pesos, você manda material de referência dentro do `state`.
 
-Peguei o parágrafo de regras que já está escrito no `write-post.md`, coloquei junto no `state` e rodei de novo. A entrada subiu de 100 tokens por frase para 450. **O lado das palavras que estão no gate é :term[vazamento de dados]{key="data-leakage"}**. Isso porque o material de referência lista pelo nome as palavras do gate e as palavras de exceção. Por isso, esse lado é um grupo de controle para ver “ele ao menos lê o material de referência?”, e o conjunto de palavras que não estão no gate é o que está sendo testado.
+Peguei o parágrafo de regras que já está escrito no `write-post.md`, coloquei junto no `state` e rodei de novo. A entrada subiu de 100 tokens por frase para 450.
+
+O lado das palavras que estão no gate é :term[vazamento de dados]{key="data-leakage"}. Isso porque o material de referência lista pelo nome as palavras do gate e as palavras de exceção. Por isso, esse lado é um grupo de controle para ver “ele ao menos lê o material de referência?”, e o conjunto de palavras que não estão no gate é o que está sendo testado.
 
 | | Gate (vazamento) | Gate +regras | Pendente | Pendente +regras |
 |---|---|---|---|---|
@@ -210,17 +248,19 @@ Peguei o parágrafo de regras que já está escrito no `write-post.md`, coloquei
 
 A latência é inferência local rodada num M2 Max, então está em outro eixo em relação à latência da API do Jev vista antes. O que interessa aqui é que a inclusão do material de referência a multiplica por 2.4.
 
-**No conjunto pendente, que é balanceado, a acurácia por frase foi de 0.500 para 0.500: não se moveu em nada.** Por palavra, chegou a cair de 7/13 para 5/13.
+No conjunto pendente, que é balanceado, a acurácia por frase foi de 0.500 para 0.500: não se moveu em nada. Por palavra, chegou a cair de 7/13 para 5/13.
 
 ![Antes e depois de colocar o parágrafo de regras no state, nas 60 frases fora do gate. Antes acertou as 30 frases a reverter e errou as 30 a manter; depois acertou 8 e 22. O total de acertos é 30 nas duas vezes](7.png?w=720)
 
-O salto de 0.225 para 0.676 no conjunto do gate não pode ser interpretado como ganho de competência. Antes, ele dizia “reverter” para todas as 102 frases; com o material de referência, passou a responder isso em apenas 12. Os negativos subiram de 0/79 para 68/79, mas os positivos desabaram de 23/23 para 1/23. Como naquele conjunto os negativos são 79 contra 23, uma constante do tipo “em geral, deixe como está” recebe automaticamente uma nota mais alta. **Não aprendeu a distinguir, apenas mudou a inclinação.**
+O salto de 0.225 para 0.676 no conjunto do gate não pode ser interpretado como ganho de competência. Antes, ele dizia “reverter” para todas as 102 frases; com o material de referência, passou a responder isso em apenas 12. Os negativos subiram de 0/79 para 68/79, mas os positivos desabaram de 23/23 para 1/23.
 
-Nem por isso o modelo deixa de ler as frases. São as mesmas frases das mesmas palavras, mas, ao receber o material de referência, as predições se espalharam frase a frase. O desvio padrão de `로더` foi de 0.096 para 0.217, e o de `뮤테이션`, de 0.042 para 0.236. **Ele lê, mas não consegue distinguir.**
+Como naquele conjunto os negativos são 79 contra 23, uma constante do tipo “em geral, deixe como está” recebe automaticamente uma nota mais alta. Não aprendeu a distinguir, apenas mudou a inclinação.
+
+Nem por isso o modelo deixa de ler as frases. São as mesmas frases das mesmas palavras, mas, ao receber o material de referência, as predições se espalharam frase a frase. O desvio padrão de `로더` foi de 0.096 para 0.217, e o de `뮤테이션`, de 0.042 para 0.236. Ele lê, mas não consegue distinguir.
 
 E este resultado também abala a interpretação da seção anterior. Se um único texto no state vira a saída inteira do avesso, o “reverte tudo” da primeira execução pode ter vindo da insuficiência do enunciado da pergunta, em vez de ser um limite do modelo. Este texto não conseguiu descartar essa possibilidade.
 
-Uma coisa melhorou bastante. A soma das probabilidades de “reverter” e “deixar” no conjunto pendente se aproximou, de 1.508 para 0.963, e as frases muito afastadas de 1 caíram de 59 para 18. **Só que a acurácia não se moveu.** Uma coisa é as probabilidades das duas perguntas baterem entre si; outra é essas probabilidades estarem certas.
+Uma coisa melhorou bastante. A soma das probabilidades de “reverter” e “deixar” no conjunto pendente se aproximou, de 1.508 para 0.963, e as frases muito afastadas de 1 caíram de 59 para 18. Só que a acurácia não se moveu. Uma coisa é as probabilidades das duas perguntas baterem entre si; outra é essas probabilidades estarem certas.
 
 ## O lugar dos modelos de decisão
 
@@ -235,11 +275,11 @@ Chegando até aqui é fácil pender para a conclusão de que essa categoria inte
 
 Só a linha de rerank é um indicador de qualidade de ranking de busca, então está num eixo diferente da acurácia das outras linhas.
 
-**Dentro da distribuição, a regex ou um classificador ajustado ganham ou empatam.** É o mesmo lugar em que a regex ganhou por 1.000 a 0.225 no meu conjunto do gate. Se dá para juntar rótulos, treinar um modelo pequeno sai mais barato, mais rápido e mais preciso. Isso é o que já se faz há muito tempo.
+Dentro da distribuição, a regex ou um classificador ajustado ganham ou empatam. É o mesmo lugar em que a regex ganhou por 1.000 a 0.225 no meu conjunto do gate. Se dá para juntar rótulos, treinar um modelo pequeno sai mais barato, mais rápido e mais preciso. Isso é o que já se faz há muito tempo.
 
-**A distância se abre quando a distribuição é nova e não há rótulos.** No spam :term[fora da distribuição]{key="out-of-distribution"}, 98.6% contra 73.0%. O classificador ajustado desmorona diante de um formato que nunca viu, e este lado aguenta. O lugar dos modelos de decisão é **a decisão para a qual não dá para juntar dados, rotular e treinar**. É onde a situação é nova toda vez, os rótulos não se acumulam e mesmo assim a decisão precisa sair em segundos.
+**A distância se abre quando a distribuição é nova e não há rótulos.** No spam :term[fora da distribuição]{key="out-of-distribution"}, 98.6% contra 73.0%. O classificador ajustado desmorona diante de um formato que nunca viu, e este lado aguenta. O lugar dos modelos de decisão é a decisão para a qual não dá para juntar dados, rotular e treinar. É onde a situação é nova toda vez, os rótulos não se acumulam e mesmo assim a decisão precisa sair em segundos.
 
-Por que a minha detecção de transliteração falhou também se explica por esse quadro. O que aquele julgamento exige não é raciocínio geral, mas **um conhecimento de domínio específico sobre quais termos se consolidaram na documentação técnica em coreano**, e, para uma implementação de reprodução de 9B treinada em tarefas de decisão em inglês, isso não está fora da distribuição, é apenas um conhecimento inexistente. É aí que está a razão de dar as regras por escrito também não ter funcionado.
+Por que a minha detecção de transliteração falhou também se explica por esse quadro. O que aquele julgamento exige não é raciocínio geral, mas um conhecimento de domínio específico sobre quais termos se consolidaram na documentação técnica em coreano, e, para uma implementação de reprodução de 9B treinada em tarefas de decisão em inglês, isso não está fora da distribuição, é apenas um conhecimento inexistente. É aí que está a razão de dar as regras por escrito também não ter funcionado.
 
 Numa matéria do TechCrunch, Armin Ronacher, CTO da Earendil, que faz o harness Pi, [disse o seguinte](https://techcrunch.com/2026/09/18/a-new-kind-of-ai-model-from-a-chatgpt-inventor-is-thrilling-developers/).
 
@@ -249,7 +289,9 @@ Não eliminou a alucinação, apenas passou o julgamento para quem desenvolve. A
 
 ## Os 194 projetos do jevable
 
-Como nos meus dados o Jev falhou, fui ver onde as outras pessoas o estão usando. O [jevable.com](https://jevable.com/) é uma curadoria independente montada por um desenvolvedor chamado Nikunj, que examina os projetos com Jev publicados no X e os reúne. Em 23 de setembro de 2026 eram 194, e as datas de registro se concentram entre 16 e 20 de setembro de 2026. 152 entraram num único dia, 18 de setembro. Três dias depois do lançamento.
+Como nos meus dados o Jev falhou, fui ver onde as outras pessoas o estão usando.
+
+O [jevable.com](https://jevable.com/) é uma curadoria independente montada por um desenvolvedor chamado Nikunj, que examina os projetos com Jev publicados no X e os reúne. Em 23 de setembro de 2026 eram 194, e as datas de registro se concentram entre 16 e 20 de setembro de 2026. 152 entraram num único dia, 18 de setembro. Três dias depois do lançamento.
 
 | Categoria | Quantidade |
 |---|---|
@@ -263,13 +305,23 @@ Como nos meus dados o Jev falhou, fui ver onde as outras pessoas o estão usando
 
 Se, em vez de por categoria, reagrupamos por “o que se pergunta”, saem três formas. Os números abaixo são todos os que cada autor escreveu na própria publicação.
 
-**Primeira, classificação e roteamento.** Classificar 1,500 e-mails, classificar documentos fiscais, classificar 1,891 anúncios de concorrentes em 19 segundos por $0.12, 14 typed checks num único diff de PR, detectar propaganda em notificações do Android, classificar 26 plantas de construção em 2.9 segundos. É a mesma forma do gate de transliteração do início. Como a tabela da seção anterior mostrou, é um lugar onde rótulos se acumulam todo dia, então, com o tempo, um classificador pequeno treinado nos próprios rótulos vence ou empata. A vantagem do Jev está no primeiro dia, quando ainda não há rótulos.
+### Classificação e roteamento
 
-**Segunda, loops de escolha de ação.** Um browser agent acoplado ao Browser Use que terminou uma busca de passagens aéreas em 7 segundos por $0.0039, um computer use que controla o Mac por voz, um jogo que, cada vez que o Mario morre, faz fork da VM em quatro ramos e escolhe o que sobrevive, um motor de expressões faciais que decide dez coisas a cada mensagem, como boca, sobrancelhas e olhar de um personagem 3D. Como o action space muda a cada passo, não dá para juntar rótulos, e o julgamento precisa descer para abaixo de um segundo. É o mesmo lugar em que a diferença se abriu no spam fora da distribuição. Acho que é também por isso que Games, com 39, é a maior categoria. Jogo é um loop de escolha de ação em que errar pode ser desfeito.
+Classificar 1,500 e-mails, classificar documentos fiscais, classificar 1,891 anúncios de concorrentes em 19 segundos por $0.12, 14 typed checks num único diff de PR, detectar propaganda em notificações do Android, classificar 26 plantas de construção em 2.9 segundos. É a mesma forma do gate de transliteração do início. Como a tabela da seção anterior mostrou, é um lugar onde rótulos se acumulam todo dia, então, com o tempo, um classificador pequeno treinado nos próprios rótulos vence ou empata. A vantagem do Jev está no primeiro dia, quando ainda não há rótulos.
 
-**Terceira, UIs que mostram a probabilidade ao usuário.** O Ask Jev, que devolve só o veredito em vez de uma resposta; o JevForm, formulário ramificado que escolhe a próxima pergunta por probabilidade; o Upweight, que reordena a primeira página do Hacker News com seis sliders como profundidade técnica e drama. Como o limiar não fica cravado no código e é uma pessoa que lê a probabilidade, é onde a exigência de calibração que este texto questionou é mais baixa.
+### Loops de escolha de ação
 
-194 descrições mencionam custo em 30 casos e velocidade em 53, mas acurácia ou uma linha de base em apenas 7. Como os resumos só trazem o começo de cada post, isso é um piso, mas a direção é clara. Que é rápido e barato dá para saber no primeiro dia; se está certo, só dá para saber medindo, e quem mede é raro. Um desses 7 é o `jevcal`. Partindo de que todo mundo escolhe o limiar no chute, é uma ferramenta que recebe os seus dados e a acurácia alvo e devolve o limiar e a fração de processamento automático. É exatamente o procedimento que a próxima seção recomenda, transformado em ferramenta.
+Um browser agent acoplado ao Browser Use que terminou uma busca de passagens aéreas em 7 segundos por $0.0039, um computer use que controla o Mac por voz, um jogo que, cada vez que o Mario morre, faz fork da VM em quatro ramos e escolhe o que sobrevive, um motor de expressões faciais que decide dez coisas a cada mensagem, como boca, sobrancelhas e olhar de um personagem 3D. Como o action space muda a cada passo, não dá para juntar rótulos, e o julgamento precisa descer para abaixo de um segundo. É o mesmo lugar em que a diferença se abriu no spam fora da distribuição.
+
+Acho que é também por isso que Games, com 39, é a maior categoria. Jogo é um loop de escolha de ação em que errar pode ser desfeito.
+
+### UIs que mostram a probabilidade
+
+O Ask Jev, que devolve só o veredito em vez de uma resposta; o JevForm, formulário ramificado que escolhe a próxima pergunta por probabilidade; o Upweight, que reordena a primeira página do Hacker News com seis sliders como profundidade técnica e drama. Como o limiar não fica cravado no código e é uma pessoa que lê a probabilidade, é onde a exigência de calibração que este texto questionou é mais baixa.
+
+194 descrições mencionam custo em 30 casos e velocidade em 53, mas acurácia ou uma linha de base em apenas 7. Como os resumos só trazem o começo de cada post, isso é um piso, mas a direção é clara. Que é rápido e barato dá para saber no primeiro dia; se está certo, só dá para saber medindo, e quem mede é raro.
+
+Um desses 7 é o `jevcal`. Partindo de que todo mundo escolhe o limiar no chute, é uma ferramenta que recebe os seus dados e a acurácia alvo e devolve o limiar e a fração de processamento automático. É exatamente o procedimento que a próxima seção recomenda, transformado em ferramenta.
 
 ## Como traçar a linha
 
@@ -277,7 +329,9 @@ A conclusão deste texto é esta. **Não leia a probabilidade que o modelo devol
 
 O procedimento para medir é este. Junte uns 100 casos rotulados, monte a tabela de taxa real de acerto por faixa de probabilidade e vá baixando o limiar de cima para baixo, olhando a taxa de erro da faixa acima dele. Se você definiu um orçamento de erro, a cobertura máxima que respeita esse orçamento é a fração que dá para automatizar. No meu experimento, que o acerto real da faixa acima de 0.9 de certeza fosse 0.240 apareceu com 102 frases.
 
-**Uma escala desalinhada quase sempre dá para consertar.** Se o excesso de certeza está espalhado de forma uniforme por todas as faixas, uma única temperatura acerta a maior parte. Foi assim que o Kev baixou o ECE de 0.106 para 0.042. O problema é que ajustar essa temperatura exige os rótulos daquela distribuição, e é exatamente isso que não existe em produção. Além do mais, a temperatura não muda a ordem das probabilidades, então a fração automatizável não sobe na mesma medida. Por isso a ordem vale mais que a escala, e a cobertura dentro do orçamento de erro é um indicador mais prático que o ECE.
+Uma escala desalinhada quase sempre dá para consertar. Se o excesso de certeza está espalhado de forma uniforme por todas as faixas, uma única temperatura acerta a maior parte. Foi assim que o Kev baixou o ECE de 0.106 para 0.042.
+
+O problema é que ajustar essa temperatura exige os rótulos daquela distribuição, e é exatamente isso que não existe em produção. Além do mais, a temperatura não muda a ordem das probabilidades, então a fração automatizável não sobe na mesma medida. Por isso a ordem vale mais que a escala, e a cobertura dentro do orçamento de erro é um indicador mais prático que o ECE.
 
 Se eu tivesse cravado no código o 0.9 que a documentação usa no exemplo, este gate teria corrigido 38 casos errados em silêncio. É uma falha difícil de perceber, porque não dá erro. A documentação da TypeSafe também escreve, logo abaixo daquele exemplo, que você deve testar nos seus próprios dados. O número de cima fica no código, enquanto a frase de baixo muitas vezes não fica.
 

@@ -8,7 +8,7 @@ description: "Refatoração do app de reserva de salas do 2º simulado do Toss F
 keywords: "Toss Frontend Fundamentals, refatoração de frontend, separação de componentes React, revisão de código, simulado da Toss, arquitetura frontend"
 locale: pt-BR
 translationOf: '260328'
-sourceHash: e223abfa19a4e42bb48ead8a7d57e219a11ce1b64807d43b9dbd2706a16ad406
+sourceHash: f995dda85160a153d6fe7fa9a32ffdcba4724b9ed77ec76796cbf63365e20000
 ---
 
 Neste post, quero contar como foi minha experiência de refatoração durante a 2ª edição do simulado do Toss Frontend Fundamentals.
@@ -20,14 +20,14 @@ No fim, trabalhei na refatoração durante dois dias e quero registrar aqui o qu
 
 ## Meu primeiro contato com o código
 
-A primeira coisa que fiz ao abrir o código foi **ler as especificações dos testes**. Afinal, os testes são a documentação que mostra com mais honestidade o que a aplicação deve fazer. Passei por `App.easy.spec.tsx` e `App.hard.spec.tsx` para entender os requisitos gerais da aplicação.
+A primeira coisa que fiz ao abrir o código foi ler as especificações dos testes. Afinal, os testes são a documentação que mostra com mais honestidade o que a aplicação deve fazer. Passei por `App.easy.spec.tsx` e `App.hard.spec.tsx` para entender os requisitos gerais da aplicação.
 
 Em seguida, examinei o código em si e dois componentes monolíticos chamaram minha atenção.
 
 - `ReservationStatusPage` era um componente com 385 linhas que reunia, em um único arquivo, seleção de data, visualização da timeline, tooltip com os detalhes da reserva, lista das minhas reservas e funcionalidade de cancelamento.
 - `RoomBookingPage` era um componente com cerca de 300 linhas no qual filtros, lista de salas, lógica de criação de reservas e sincronização dos parâmetros da URL estavam todos entrelaçados.
 
-Enquanto lia o código, antes mesmo de concluir que ele "precisava melhorar", concentrei-me em **classificar suas características**. A ideia era distinguir o que continha informações de domínio, o que tinha natureza utilitária e o que pertencia puramente à camada de UI.
+Enquanto lia o código, antes mesmo de concluir que ele "precisava melhorar", concentrei-me em classificar suas características. A ideia era distinguir o que continha informações de domínio, o que tinha natureza utilitária e o que pertencia puramente à camada de UI.
 
 ```typescript
 // 도메인 정보: 장비 라벨, 타임 슬롯 등 비즈니스 상수
@@ -62,7 +62,7 @@ Planejei executar a refatoração na seguinte ordem:
 5. **Separação da camada de UI**: dividir os componentes em unidades coerentes por responsabilidade
 6. **Abstração e separação de responsabilidades**: tratamento de erro/carregamento e gerenciamento de query keys
 
-Escolhi essa ordem para avançar **de fora para dentro na direção das dependências**. Primeiro, organizei a infraestrutura — código de servidor e utilitários —, depois estabeleci os modelos de domínio e, por fim, refinei a UI. Se eu separasse os componentes de UI antes, poderia acabar tendo de mover entre vários componentes uma lógica de domínio e um código de query que ainda não estavam organizados.
+Escolhi essa ordem para avançar de fora para dentro na direção das dependências. Primeiro, organizei a infraestrutura — código de servidor e utilitários —, depois estabeleci os modelos de domínio e, por fim, refinei a UI. Se eu separasse os componentes de UI antes, poderia acabar tendo de mover entre vários componentes uma lógica de domínio e um código de query que ainda não estavam organizados.
 
 Com a estratégia definida, era hora de colocá-la em prática, etapa por etapa.
 
@@ -83,7 +83,7 @@ export function formatYYYYMMDD(date: Date): string {
 }
 ```
 
-Embora fosse uma mudança pequena, ela teve um significado importante como primeiro commit da refatoração. Foi uma espécie de **aquecimento**: começar pela parte mais independente e com menos efeitos colaterais para confirmar que os testes continuavam passando.
+Embora fosse uma mudança pequena, ela teve um significado importante como primeiro commit da refatoração. Foi uma espécie de aquecimento: começar pela parte mais independente e com menos efeitos colaterais para confirmar que os testes continuavam passando.
 
 ### Extração dos hooks do React Query
 
@@ -131,7 +131,7 @@ export interface Reservation {
 }
 ```
 
-Por que separar os modelos de domínio é tão importante? Quando a lógica de negócio depende de um componente de UI, qualquer alteração nessa lógica exige que se examine também a lógica de renderização do componente. Quando ela existe de forma independente no diretório `models/`, porém, as regras de negócio podem mudar separadamente da UI. É claro que, na prática, uma separação perfeita é difícil, mas o essencial é ao menos criar uma estrutura na qual seja possível prever que **"essa lógica estará aqui"**.
+Por que separar os modelos de domínio é tão importante? Quando a lógica de negócio depende de um componente de UI, qualquer alteração nessa lógica exige que se examine também a lógica de renderização do componente. Quando ela existe de forma independente no diretório `models/`, porém, as regras de negócio podem mudar separadamente da UI. É claro que, na prática, uma separação perfeita é difícil, mas ao menos é possível criar uma estrutura na qual se consiga prever que "essa lógica estará aqui".
 
 Com os modelos de domínio separados, até que ponto a UI poderia ficar mais leve?
 
@@ -151,7 +151,7 @@ ReservationStatusPage/
     └── MyReservation.tsx        # 내 예약 목록 + 취소
 ```
 
-O critério para a separação foi: **"este código tem significado por si só?"** A visualização da timeline é uma responsabilidade independente, que recebe os dados das reservas de uma data e desenha uma grade. A lista das minhas reservas é outra responsabilidade independente, que consulta os dados de reserva do usuário e permite cancelá-las. Não havia motivo para que ambas ficassem no mesmo arquivo.
+O critério para a separação foi: "este código tem significado por si só?" A visualização da timeline é uma responsabilidade independente, que recebe os dados das reservas de uma data e desenha uma grade. A lista das minhas reservas é outra responsabilidade independente, que consulta os dados de reserva do usuário e permite cancelá-las. Não havia motivo para que ambas ficassem no mesmo arquivo.
 
 Depois da separação, `index.tsx` passou a exercer apenas o papel de **orquestrador (orchestrator)**. Ele ficou responsável pelo gerenciamento de estado, pela exibição de mensagens e pela composição dos componentes filhos, enquanto o fetching de dados e os detalhes de renderização foram delegados a esses componentes.
 
@@ -182,7 +182,7 @@ Esta foi a questão sobre a qual mais refleti durante o simulado.
 
 A lógica que determina se uma sala está disponível para reserva combina várias condições: se a capacidade é suficiente, se há os equipamentos necessários, se o andar preferido corresponde e se os horários não se sobrepõem. No código original, todas essas condições estavam escritas inline dentro de um único callback de `filter`.
 
-Ao extrair essa lógica para `models/roomFilter.ts`, separei cada condição em uma **função com nome próprio**.
+Ao extrair essa lógica para `models/roomFilter.ts`, separei cada condição em uma função com nome próprio.
 
 ```typescript
 const isEnoughCapacity = (room: Room, attendees: number) => room.capacity >= attendees;
@@ -208,9 +208,9 @@ export function filterAvailableRooms(rooms: Room[], reservations: Reservation[],
 }
 ```
 
-O ponto central aqui é que **só extraí uma função quando havia um nome claro para a abstração**. Nomes como `isEnoughCapacity` e `hasRequiredEquipment` permitem prever o comportamento sem olhar a implementação. Se o nome inevitavelmente ficasse vago, como `processRoomConditions`, a abstração poderia, na verdade, aumentar a carga cognitiva de quem lê.
+**Só extraí uma função quando havia um nome claro para a abstração.** Nomes como `isEnoughCapacity` e `hasRequiredEquipment` permitem prever o comportamento sem olhar a implementação. Se o nome inevitavelmente ficasse vago, como `processRoomConditions`, a abstração poderia, na verdade, aumentar a carga cognitiva de quem lê.
 
-Isso não significa, é claro, que essa seja a única resposta correta. Meu critério foi: **"é possível prever o comportamento apenas pelo nome da função?"** Se sim, vale abstrair; caso contrário, manter inline pode até favorecer a legibilidade.
+Isso não significa, é claro, que essa seja a única resposta correta. Meu critério foi: "é possível prever o comportamento apenas pelo nome da função?" Se sim, vale abstrair; caso contrário, manter inline pode até favorecer a legibilidade.
 
 ### searchParams vs. estado do formulário
 
@@ -231,7 +231,7 @@ useEffect(() => {
 }, [date, startTime, endTime, ...]);
 ```
 
-Primeiro, tentei introduzir `react-hook-form` + `zod` para gerenciar os filtros como um formulário. No fim, porém, removi essa solução e a substituí pelo hook `useBookingParams`, que usa os **searchParams como única fonte da verdade (Single Source of Truth)**.
+Primeiro, tentei introduzir `react-hook-form` + `zod` para gerenciar os filtros como um formulário. No fim, porém, removi essa solução e a substituí pelo hook `useBookingParams`, que usa os searchParams como **única fonte da verdade (Single Source of Truth)**.
 
 ```typescript
 // useBookingParams: searchParams가 곧 상태
@@ -255,9 +255,9 @@ export function useBookingParams() {
 }
 ```
 
-A principal razão para essa decisão foi a conclusão de que **"não fazia sentido que os estados evoluíssem separadamente"**. Quando `useState` e `searchParams` mantêm estados próprios, podem surgir divergências dependendo do momento da sincronização. Quando apenas os searchParams são usados como estado, por outro lado, a URL passa a ser o próprio estado da aplicação e o problema de sincronização simplesmente desaparece. De quebra, se o usuário compartilhar a URL, o mesmo estado dos filtros será reproduzido.
+O fundamento dessa decisão foi a conclusão de que "não fazia sentido que os estados evoluíssem separadamente". Quando `useState` e `searchParams` mantêm estados próprios, podem surgir divergências dependendo do momento da sincronização. Quando apenas os searchParams são usados como estado, por outro lado, a URL passa a ser o próprio estado da aplicação e o problema de sincronização simplesmente desaparece. De quebra, se o usuário compartilhar a URL, o mesmo estado dos filtros será reproduzido.
 
-Encontrei reflexões parecidas nos relatos de outros participantes: **"unifiquei os searchParams da URL como única fonte da verdade" e "optei por reunir as props individuais dos filtros em um único objeto `filter`"**. As formas de expressar a solução variavam, mas a percepção do problema era a mesma: **"estados dispersos precisam ser reunidos em um único conceito"**.
+Encontrei reflexões parecidas nos relatos de outros participantes: "unifiquei os searchParams da URL como única fonte da verdade" e "optei por reunir as props individuais dos filtros em um único objeto `filter`". As formas de expressar a solução variavam, mas a percepção do problema era a mesma: "estados dispersos precisam ser reunidos em um único conceito".
 
 
 ## Estabilidade
@@ -308,26 +308,32 @@ Assim, é possível usar a forma `useSuspenseQueries({ queries: [roomKeys.list, 
 
 Depois de concluir a refatoração, dei um passo atrás e me perguntei: o que este simulado pretendia avaliar?
 
-Ao ler os relatos de outros participantes, encontrei um ponto em comum interessante. Em quase todos aparecia a frase: **"código não é lido, é previsto"**. Nosso cérebro não interpreta o código linha por linha; ele o lê fazendo previsões com base nos padrões acumulados pela experiência. Quando essas previsões falham, a carga cognitiva aumenta de forma abrupta.
+Ao ler os relatos de outros participantes, encontrei um ponto em comum interessante. Em quase todos aparecia a frase: "código não é lido, é previsto". Nosso cérebro não interpreta o código linha por linha; ele o lê fazendo previsões com base nos padrões acumulados pela experiência. Quando essas previsões falham, a carga cognitiva aumenta de forma abrupta.
 
-Sob essa perspectiva, o simulado não avaliava apenas a capacidade de programar, mas uma competência de colaboração: **"até que ponto você consegue tornar o código previsível para seus colegas?"**. (Talvez a verdadeira competência de um engenheiro de software seja justamente ler a mente dos autores do desafio e dos colegas.)
+Sob essa perspectiva, o simulado não avaliava apenas a capacidade de programar, mas uma competência de colaboração: "até que ponto você consegue tornar o código previsível para seus colegas?". (Talvez a verdadeira competência de um engenheiro de software seja justamente ler a mente dos autores do desafio e dos colegas.)
 
-Ao examinar os relatos de outros participantes, identifiquei-me com observações como **"não é fácil entender o código escrito por outra pessoa" e "projetar a interface primeiro é importante, mas essa abordagem pode vacilar diante de uma base de código extensa"**. Passei por algo parecido. Quando o código existente já funciona, surge a tentação de racionalizar sua estrutura: "se já está funcionando, para que mexer?". Mas o ponto central do simulado era justamente superar essa tentação e avaliar **"com que rapidez outra pessoa, que não eu, conseguiria entender este código e se eu seria capaz de julgar o problema com meu próprio raciocínio e avançar até resolvê-lo"**.
+Ao examinar os relatos de outros participantes, identifiquei-me com observações como "não é fácil entender o código escrito por outra pessoa" e "projetar a interface primeiro é importante, mas essa abordagem pode vacilar diante de uma base de código extensa". Passei por algo parecido. Quando o código existente já funciona, surge a tentação de racionalizar sua estrutura: "se já está funcionando, para que mexer?". Mas, no simulado, era preciso superar essa tentação e avaliar com base em "com que rapidez outra pessoa, que não eu, conseguiria entender este código e se eu seria capaz de julgar o problema com meu próprio raciocínio e avançar até resolvê-lo".
 
 
 ## O que aprendi com a refatoração
 
-**A ordem da refatoração determina o resultado.** Avançar de fora — infraestrutura — para dentro — UI — foi um caminho seguro, que evitou emaranhados no meio do processo. Ao separar os componentes depois de organizar os utilitários e os modelos de domínio, ficou claro de que cada componente dependia.
+### A ordem da refatoração
 
-**O critério para uma abstração é seu "nome".** Se, ao extrair algo para uma função ou variável, o nome consegue explicar o comportamento, vale a pena abstrair. Se o nome inevitavelmente for vago, manter inline pode ser uma escolha melhor.
+A ordem da refatoração determina o resultado. Avançar de fora — infraestrutura — para dentro — UI — foi um caminho seguro, que evitou emaranhados no meio do processo. Ao separar os componentes depois de organizar os utilitários e os modelos de domínio, ficou claro de que cada componente dependia.
 
-**A localização do estado é a própria arquitetura.** Estados que precisam se mover juntos devem ficar no mesmo lugar. Em vez de sincronizar `useState` e `searchParams`, usar apenas os searchParams como fonte da verdade produz uma estrutura mais saudável.
+### O critério da abstração
+
+O critério para uma abstração é seu "nome". Se, ao extrair algo para uma função ou variável, o nome consegue explicar o comportamento, vale a pena abstrair. Se o nome inevitavelmente for vago, manter inline pode ser uma escolha melhor.
+
+### A localização do estado
+
+A localização do estado é a própria arquitetura. Estados que precisam se mover juntos devem ficar no mesmo lugar. Em vez de sincronizar `useState` e `searchParams`, usar apenas os searchParams como fonte da verdade produz uma estrutura mais saudável.
 
 
 ## Conclusão
 
-Depois de terminar a tarefa, conversei com dois colegas. Coisas que eu não percebia ao examinar o código sozinho começaram a aparecer quando desenvolvemos nossas ideias em conjunto. No instante em que alguém pergunta "por que você fez assim?" sobre uma escolha estrutural que eu havia considerado óbvia, tornam-se visíveis as lacunas de raciocínio das quais eu nem sequer tinha me dado conta.
+Depois de terminar a tarefa, conversei com dois colegas. Coisas que eu não percebia ao examinar o código sozinho começaram a aparecer quando desenvolvemos nossas ideias em conversa. No instante em que alguém perguntou "por que você fez assim?" sobre uma escolha estrutural que eu havia considerado óbvia, tornaram-se visíveis as lacunas de raciocínio das quais eu nem sequer tinha me dado conta.
 
-É verdade que a IA está reduzindo drasticamente o tempo necessário para escrever e revisar código. Ainda assim, experiências como essa explicam por que considero code reviews e reuniões diárias tão importantes. A IA pode verificar a consistência do código, mas apontar **"esta é a perspectiva que você deixou passar"** continua sendo papel de colegas que compartilham o mesmo contexto. Descobrir o que eu não consegui enxergar e, a partir dessa descoberta, estabilizar o produto: talvez essa seja a essência da colaboração.
+É verdade que a IA está reduzindo muito o tempo necessário para escrever e revisar código. Ainda assim, experiências como essa explicam por que considero code reviews e reuniões diárias tão importantes. A IA pode verificar a consistência do código, mas apontar "esta é a perspectiva que você deixou passar" continua sendo papel de colegas que compartilham o mesmo contexto. Descobrir o que eu não consegui enxergar e, a partir dessa descoberta, estabilizar o produto: talvez essa seja a essência da colaboração.
 
-Não existe uma resposta única para escrever código durante o processo de resolução de um problema. Outros participantes do mesmo simulado seguiram caminhos diferentes, cada um com suas próprias razões. O importante é **conseguir explicar "por que foi feito assim"**. Recomendo que os leitores deste texto também tentem olhar para o próprio código pelos olhos de quem o vê pela primeira vez. Essa perspectiva pode ser o critério mais poderoso para determinar a qualidade do código.
+Não existe uma resposta única para escrever código durante o processo de resolução de um problema. Outros participantes do mesmo simulado seguiram caminhos diferentes, cada um com suas próprias razões. **O importante é conseguir explicar "por que foi feito assim".** Recomendo que os leitores deste texto também tentem olhar para o próprio código pelos olhos de quem o vê pela primeira vez. Essa perspectiva pode ser o critério mais poderoso para determinar a qualidade do código.

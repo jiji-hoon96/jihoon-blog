@@ -9,20 +9,20 @@ description: "React Router 와 TanStack Query 를 쓰는 화면에서 ErrorBound
 keywords: "React ErrorBoundary 위치, 중첩 라우트 ErrorBoundary, ErrorBoundary 설계, fallbackRender, useRouteError, revalidate, useSuspenseQuery 에러 처리, TanStack Query retry 조건"
 ---
 
-이번 포스팅에서는 **`ErrorBoundary` 를 몇 개 두고 어디에 둘 것인가**에 대한 이야기를 해보려고 한다. React Router 와 TanStack Query 로 화면을 만들면서 실패를 라우트의 `ErrorBoundary`, `react-error-boundary`, `useQuery` 의 `isError` 중 어디서 받을지 고민하는 프론트엔드 개발자를 위한 글이다. 끝까지 읽으면 `ErrorBoundary` 를 둘 자리를 정하는 기준과, 자리마다 fallback 과 재시도 조건을 맞추는 방법을 얻을 수 있다.
+이번 포스팅에서는 `ErrorBoundary` 를 몇 개 두고 어디에 둘 것인가에 대한 이야기를 해보려고 한다. React Router 와 TanStack Query 로 화면을 만들면서 실패를 라우트의 `ErrorBoundary`, `react-error-boundary`, `useQuery` 의 `isError` 중 어디서 받을지 고민하는 프론트엔드 개발자를 위한 글이다. 끝까지 읽으면 `ErrorBoundary` 를 둘 자리를 정하는 기준과, 자리마다 fallback 과 재시도 조건을 맞추는 방법을 얻을 수 있다.
 
-먼저 결론부터 적으면, `ErrorBoundary` 의 개수는 취향이 아니라 두 가지가 정한다. **무엇이 던지느냐**와 **그것이 죽었을 때 화면에 무엇이 남아야 하느냐**다. 이 글은 뒤의 것으로 시작하고, 앞의 것은 필요한 자리에서 짚는다.
+먼저 결론부터 적으면, `ErrorBoundary` 의 개수는 취향이 아니라 두 가지가 정한다. 무엇이 던지느냐와 그것이 죽었을 때 화면에 무엇이 남아야 하느냐다. 이 글은 뒤의 것으로 시작하고, 앞의 것은 필요한 자리에서 짚는다.
 
 
 ## 내줘도 되는 범위
 
 `ErrorBoundary` 를 어디에 둘지 물으면 보통 어느 컴포넌트를 감쌀지를 생각한다. 그 질문으로는 답이 안 나온다. 감쌀 수 있는 컴포넌트는 언제나 여러 개고 어느 것을 골라도 코드는 돌아가기 때문이다.
 
-바꿔 물어야 한다. **이게 죽으면 화면에 무엇이 남아야 하나.**
+바꿔 물어야 한다. 이게 죽으면 화면에 무엇이 남아야 하나.
 
 이 질문에는 자리마다 답이 다르다. 화면의 뼈대가 되는 데이터가 없으면 그 화면은 성립하지 않는다. 이름도 상태도 없는데 동작 버튼만 덩그러니 두는 것은 의미가 없다. 반대로 곁가지 목록 하나가 실패했다고 화면 전체를 가리면, 사용자는 멀쩡히 볼 수 있었던 나머지를 전부 잃는다. 되돌리기 어려운 동작은 또 다르다. 실패했다는 사실을 누른 그 자리에서 알려야 한다.
 
-**`ErrorBoundary` 가 하는 일은 실패를 잡는 것이 아니라 fallback 이 그려지는 범위를 정하는 것이다.** fallback 은 실패했을 때 원래 화면 대신 그리는 것이다. 감싼 만큼이 사라진다. 그러니 `ErrorBoundary` 의 위치는 잡고 싶은 것이 아니라 **내줘도 되는 범위**로 정해진다.
+**`ErrorBoundary` 가 하는 일은 실패를 잡는 것이 아니라 fallback 이 그려지는 범위를 정하는 것이다.** fallback 은 실패했을 때 원래 화면 대신 그리는 것이다. 감싼 만큼이 사라진다. 그러니 `ErrorBoundary` 의 위치는 내줘도 되는 범위로 정해진다.
 
 그 범위가 네 단계로 갈린다.
 
@@ -35,26 +35,26 @@ keywords: "React ErrorBoundary 위치, 중첩 라우트 ErrorBoundary, ErrorBoun
 
 ![라우트 ErrorBoundary 안에 화면 ErrorBoundary 가 있고 그 안에 영역 ErrorBoundary 와 컴포넌트 안이 나란히 놓인 중첩 사각형. 왼쪽에서 loader 가 던진 것은 라우트 ErrorBoundary 로, 렌더 중에 던져진 것은 화면 ErrorBoundary 로, 그 영역의 실패는 영역 ErrorBoundary 로, 안 던지는 것은 컴포넌트 안으로 화살표가 들어온다. 컴포넌트 안에서 위로 향하는 화살표에는 빨간 가위표와 올라가지 않는다는 표시가 붙어 있다](1.png?w=720)
 
-이름은 넷이지만 종류는 둘이다. **라우트 `ErrorBoundary` 만 라우터의 것이고 나머지 둘은 트리에 두는 `ErrorBoundary` 다.** 화면 `ErrorBoundary` 와 영역 `ErrorBoundary` 는 같은 컴포넌트이고 붙어 있는 자리만 다르다. 맨 아래의 컴포넌트 안은 `ErrorBoundary` 가 아니라 컴포넌트가 직접 그리는 분기다.
+이름은 넷이지만 종류는 둘이다. 라우트 `ErrorBoundary` 만 라우터의 것이고 나머지 둘은 트리에 두는 `ErrorBoundary` 다. 화면 `ErrorBoundary` 와 영역 `ErrorBoundary` 는 같은 컴포넌트이고 붙어 있는 자리만 다르다. 맨 아래의 컴포넌트 안은 컴포넌트가 직접 그리는 분기다.
 
 아래 절들이 이 표의 각 행을 왜 지울 수 없는지를 본다.
 
 
 ## 지울 수 없는 세 층
 
-`react-error-boundary` 를 설치하고 나면 라우터 쪽은 지워도 될 것처럼 보인다. 이름이 같으니 하는 일도 같아 보인다. 그런데 어느 하나를 지우면 안 되는 이유가 세 가지 있다. 여기서 세는 셋은 위 표의 라우트, 화면, 영역이다. 컴포넌트 안은 `ErrorBoundary` 가 아니라 빠진다.
+`react-error-boundary` 를 설치하고 나면 라우터 쪽은 지워도 될 것처럼 보인다. 이름이 같으니 하는 일도 같아 보인다. 그런데 어느 하나를 지우면 안 되는 이유가 세 가지 있다. 여기서 세는 셋은 위 표의 라우트, 화면, 영역이다. 컴포넌트 안은 `ErrorBoundary` 가 아니라서 빠진다.
 
 ### ErrorBoundary 밖의 loader
 
-`ErrorBoundary` 는 `getDerivedStateFromError` 와 `componentDidCatch` 로 만들어진 클래스라 **React 트리 안에서 잡힌 것**만 온다. loader 는 렌더가 시작되기 전에 트리 밖에서 도는 함수다. 거기서 던진 것은 React 를 거치지 않으므로 아무리 감싸도 보이지 않는다. 같은 에러를 여러 자리에서 던져 보며 도착지를 확인한 과정은 [에러 전이](/251117)에 정리해 두었다.
+`ErrorBoundary` 는 `getDerivedStateFromError` 와 `componentDidCatch` 로 만들어진 클래스라 React 트리 안에서 잡힌 것만 온다. loader 는 렌더가 시작되기 전에 트리 밖에서 도는 함수다. 거기서 던진 것은 React 를 거치지 않으므로 아무리 감싸도 보이지 않는다. 같은 에러를 여러 자리에서 던져 보며 도착지를 확인한 과정은 [에러 전이](/251117)에 정리해 두었다.
 
-그래서 loader 를 쓰는 라우트가 하나라도 있으면 **라우트 `ErrorBoundary` 를 지울 수 없다.** 지우는 순간 그 실패는 갈 곳이 없어진다.
+그래서 loader 를 쓰는 라우트가 하나라도 있으면 라우트 `ErrorBoundary` 를 지울 수 없다. 지우는 순간 그 실패는 갈 곳이 없어진다.
 
 ### revalidate 가 못 푸는 캐시
 
 반대 방향도 막힌다. 라우트 `ErrorBoundary` 의 복구 수단은 `revalidate()` 인데, 이것은 loader 를 다시 돌릴 뿐 쿼리 캐시는 건드리지 않는다.
 
-loader 가 없는 라우트를 생각해 보자. 화면 안에서 `useSuspenseQuery` 가 실패하면 그것도 결국 라우트 `ErrorBoundary` 가 받기는 한다. 라우터가 라우트 트리를 `RenderErrorBoundary` 라는 자기 클래스로 감싸 두었고, 그 클래스도 `getDerivedStateFromError` 를 가지고 있기 때문이다. 그런데 그 `ErrorBoundary` 의 재시도를 눌러 봐야 **다시 돌릴 loader 도 없고 캐시에 박힌 에러도 그대로다.** 받기는 받았는데 되돌릴 수단이 없다.
+loader 가 없는 라우트를 생각해 보자. 화면 안에서 `useSuspenseQuery` 가 실패하면 그것도 결국 라우트 `ErrorBoundary` 가 받기는 한다. 라우터가 라우트 트리를 `RenderErrorBoundary` 라는 자기 클래스로 감싸 두었고, 그 클래스도 `getDerivedStateFromError` 를 가지고 있기 때문이다. 그런데 그 `ErrorBoundary` 의 재시도를 눌러 봐야 다시 돌릴 loader 도 없고 캐시에 박힌 에러도 그대로다. 받기는 받았는데 되돌릴 수단이 없다.
 
 **받는 것과 되돌리는 것은 다른 일이다.** `ErrorBoundary` 를 배치할 때 이 둘을 같이 보지 않으면, 받기는 하는데 아무도 못 푸는 fallback 이 생긴다.
 
@@ -71,22 +71,24 @@ function findNearestBoundary(matches, routeId) {
 }
 ```
 
-매치된 라우트를 뒤에서부터 훑어 `ErrorBoundary` 를 가진 첫 라우트를 고르고, 없으면 맨 앞으로 보낸다. 중첩 라우트의 자식에 `ErrorBoundary` 가 없으면 그 자리를 **부모가** 맡고, 부모에도 없으면 루트가 맡는다.
+매치된 라우트를 뒤에서부터 훑어 `ErrorBoundary` 를 가진 첫 라우트를 고르고, 없으면 맨 앞으로 보낸다. 중첩 라우트의 자식에 `ErrorBoundary` 가 없으면 그 자리를 부모가 맡고, 부모에도 없으면 루트가 맡는다.
 
 루트가 맡으면 화면이 통째로 사라진다. 실패한 것은 안쪽 영역 하나뿐인데 헤더도 내비게이션도 같이 없어진다. 자식 라우트에 `ErrorBoundary` 를 붙이면 fallback 이 `<Outlet />` 자리에만 그려진다.
 
-**그래서 아래에 `ErrorBoundary` 를 하나 더 두는 것은 겹치는 일이 아니다.** 같은 실패를 두 번 잡는 게 아니라 **어디까지 지울지를 바꾸는 것**이다. 셋을 겹쳐 두는 것처럼 보이는 배치는, 실은 서로 다른 것을 서로 다른 범위로 받게 두는 것이다.
+그래서 아래에 `ErrorBoundary` 를 하나 더 두는 것은 같은 실패를 두 번 잡는 일이 아니다. 어디까지 지울지를 바꾸는 일이다. 셋을 겹쳐 두는 것처럼 보이는 배치는, 실은 서로 다른 것을 서로 다른 범위로 받게 두는 것이다.
 
 
 ## 영역 ErrorBoundary 와 컴포넌트 안 사이
 
-층을 넷으로 나누고 나면 마지막 갈림이 남는다. 없어도 화면이 성립하는 영역 하나를 **`ErrorBoundary` 로 올릴지 그 자리에서 받을지**다.
+층을 넷으로 나누고 나면 마지막 갈림이 남는다. 없어도 화면이 성립하는 영역 하나를 `ErrorBoundary` 로 올릴지 그 자리에서 받을지다.
 
-어느 쪽이든 그 영역만 잃고 나머지는 지킨다. 갈리는 것은 잃는 범위가 아니라 **그 자리에 무엇을 대신 그리느냐**다.
+어느 쪽이든 그 영역만 잃고 나머지는 지킨다. 갈리는 것은 그 자리에 무엇을 대신 그리느냐다.
 
 `ErrorBoundary` 로 올리면 코드가 줄어든다. 안에서 `useSuspenseQuery` 를 부르면 그 컴포넌트에는 `isPending` 도 `isError` 도 없다. 대기는 바깥 `Suspense` 가, 실패는 바깥 `ErrorBoundary` 가 받는다. 컴포넌트는 데이터가 있는 경우만 그린다.
 
-아래의 `QueryAsyncBoundary` 는 그 `Suspense` 와 `ErrorBoundary` 를 한데 묶은 컴포넌트다. `QueryErrorResetBoundary` 안에 `ErrorBoundary` 를 두고 `onReset` 에 `reset` 을 이은 다음, 그 안을 `Suspense` 로 감쌌다. 이름에 `Query` 를 붙인 것은 의도다. `AsyncBoundary` 라고 부르면 어떤 비동기에나 쓸 수 있을 것처럼 읽히는데, 안에 `QueryErrorResetBoundary` 가 들어 있어서 그렇지 않다. 같은 이유로 `pendingFallback` 에 기본값을 두지 않았다. 기본값이 있으면 호출 지점 한 줄만 봐서는 무엇이 깔리는지 알 수 없다.
+아래의 `QueryAsyncBoundary` 는 그 `Suspense` 와 `ErrorBoundary` 를 한데 묶은 컴포넌트다. `QueryErrorResetBoundary` 안에 `ErrorBoundary` 를 두고 `onReset` 에 `reset` 을 이은 다음, 그 안을 `Suspense` 로 감쌌다.
+
+이름에 `Query` 를 붙인 것은 의도다. `AsyncBoundary` 라고 부르면 어떤 비동기에나 쓸 수 있을 것처럼 읽히는데, 안에 `QueryErrorResetBoundary` 가 들어 있어서 그렇지 않다. 같은 이유로 `pendingFallback` 에 기본값을 두지 않았다. 기본값이 있으면 호출 지점 한 줄만 봐서는 무엇이 깔리는지 알 수 없다.
 
 ```tsx
 <section>
@@ -99,11 +101,11 @@ function findNearestBoundary(matches, routeId) {
 
 대신 그 영역이 통째로 fallback 으로 바뀐다. 목록처럼 통째로 사라져도 남길 것이 없는 자리라면 손해가 없다.
 
-그 자리에서 받으면 반대다. `useQuery` 를 부르고 네 가지 상태(대기, 실패, 빈 결과, 결과)를 직접 그린다. 분기가 늘어나는 대신 **그 자리에 맞춘 문구와 동작**을 둘 수 있다. 실패한 줄에만 작은 재시도 버튼을 붙이고 싶다면 이쪽이다. `ErrorBoundary` 로 올리면 그 줄의 모양을 fallback 컴포넌트가 정하게 되는데, 그 fallback 은 대개 화면 `ErrorBoundary` 와 공유하는 것이라 한 줄짜리 실패에는 과하다.
+그 자리에서 받으면 반대다. `useQuery` 를 부르고 네 가지 상태(대기, 실패, 빈 결과, 결과)를 직접 그린다. 분기가 늘어나는 대신 그 자리에 맞춘 문구와 동작을 둘 수 있다. 실패한 줄에만 작은 재시도 버튼을 붙이고 싶다면 이쪽이다. `ErrorBoundary` 로 올리면 그 줄의 모양을 fallback 컴포넌트가 정하게 되는데, 그 fallback 은 대개 화면 `ErrorBoundary` 와 공유하는 것이라 한 줄짜리 실패에는 과하다.
 
 기준은 이렇게 정리된다. **영역이 통째로 사라져도 되면 `ErrorBoundary` 가 낫고, 그 자리에 맞춘 문구나 동작이 필요하면 `useQuery` 가 낫다.** `ErrorBoundary` 는 컴포넌트에서 분기를 걷어내 주지만 화면을 정할 자유를 같이 가져간다.
 
-`ErrorBoundary` 로 올리지 않기로 했다면 **네 가지 상태를 전부 핸들링 해줘야 한다.**
+`ErrorBoundary` 로 올리지 않기로 했다면 네 가지 상태를 전부 핸들링 해줘야 한다.
 
 ```tsx
 const { data, isPending, isError, refetch, isRefetching } = useQuery(commentsOptions(postId))
@@ -129,7 +131,7 @@ if (data.length === 0) return <p>아직 댓글이 없어요</p>
 
 ## 층마다 다른 fallback
 
-층을 놓았으니 각 층이 화면에 무엇을 그릴지 정한다. 여기서 라우트 `ErrorBoundary` 와 트리에 두는 `ErrorBoundary` 가 또 갈리는데, **고르는 기준은 취향이 아니라 그 층이 에러를 어떻게 전달받느냐**다.
+층을 놓았으니 각 층이 화면에 무엇을 그릴지 정한다. 여기서 라우트 `ErrorBoundary` 와 트리에 두는 `ErrorBoundary` 가 또 갈리는데, 고르는 기준은 그 층이 에러를 어떻게 전달받느냐다.
 
 ### 스스로 읽는 라우트 ErrorBoundary
 
@@ -144,7 +146,7 @@ export function RootErrorBoundary() {
 }
 ```
 
-그래서 라우트에는 컴포넌트만 꽂으면 된다. 자식 라우트의 `ErrorBoundary` 도 같은 모양이고 같은 훅을 쓴다. 둘을 가르는 것은 코드가 아니라 **붙어 있는 라우트**다. 어느 라우트에 붙었느냐가 곧 fallback 이 그려지는 범위다.
+그래서 라우트에는 컴포넌트만 꽂으면 된다. 자식 라우트의 `ErrorBoundary` 도 같은 모양이고 같은 훅을 쓴다. 둘은 붙어 있는 라우트만 다르고, 어느 라우트에 붙었느냐가 곧 fallback 이 그려지는 범위다.
 
 ### 넘겨받는 ErrorBoundary
 
@@ -179,16 +181,18 @@ function CommentsFallback({ error, resetErrorBoundary }: FallbackProps) {
 >
 ```
 
-필자는 이것을 골랐다. 이유는 **그 자리에서 이름을 갈아 끼울 수 있기 때문**이다. 위에서 `resetErrorBoundary` 가 `onRetry` 로 바뀌었다. 그 덕분에 `ErrorFallback` 은 `error` 와 `onRetry` 만 아는 컴포넌트가 되고, 복구 수단이 `revalidate` 인 라우트 `ErrorBoundary` 와 `resetErrorBoundary` 인 `ErrorBoundary` 가 **같은 fallback 을 쓴다.**
+필자는 그 자리에서 이름을 갈아 끼울 수 있어서 이것을 골랐다. 위에서 `resetErrorBoundary` 가 `onRetry` 로 바뀌었다. 그 덕분에 `ErrorFallback` 은 `error` 와 `onRetry` 만 아는 컴포넌트가 되고, 복구 수단이 `revalidate` 인 라우트 `ErrorBoundary` 와 `resetErrorBoundary` 인 `ErrorBoundary` 가 같은 fallback 을 쓴다.
 
 **두 층의 화면이 어긋나지 않는 것이 이 선택의 값이다.** 층을 넷으로 나누면 사용자가 보는 실패 화면도 넷이 될 위험이 있는데, 이름을 한 번 갈아 끼우는 것으로 하나가 된다.
 
 
 ## 재시도를 붙이지 않을 실패
 
-fallback 에 재시도 버튼을 달아도 모든 실패가 풀리지는 않는다. `ErrorBoundary` 는 자기 상태만 되돌리기 때문이다. 쿼리의 에러는 `QueryErrorResetBoundary` 의 `reset` 을 `onReset` 에 이어야 다시 요청되고, 서버가 200 으로 준 예상 밖의 값을 읽다 난 렌더 에러는 `queryFn` 에서 미리 검사해 쿼리의 에러로 바꿔야 풀리며, `React.lazy` 의 청크 로드 실패는 새로 고침으로만 풀린다. 세 경우를 소스로 확인한 과정은 앞서 링크한 "재시도 버튼이 안 듣는 이유"에 따로 정리해 두었다. 이렇게 복구가 되는 실패와 안 되는 실패가 갈리니 버튼도 갈라야 한다.
+fallback 에 재시도 버튼을 달아도 모든 실패가 풀리지는 않는다. `ErrorBoundary` 는 자기 상태만 되돌리기 때문이다. 쿼리의 에러는 `QueryErrorResetBoundary` 의 `reset` 을 `onReset` 에 이어야 다시 요청되고, 서버가 200 으로 준 예상 밖의 값을 읽다 난 렌더 에러는 `queryFn` 에서 미리 검사해 쿼리의 에러로 바꿔야 풀리며, `React.lazy` 의 청크 로드 실패는 새로 고침으로만 풀린다.
 
-모든 실패에 같은 버튼을 보여주면 사용자에게 **할 수 없는 행동을 안내하는 셈**이 된다. 404 에서 재시도를 눌러 봐야 같은 404 가 온다. 권한이 없어서 받은 403 도 같다. 청크 로드 실패는 위에서 본 대로 아예 안 듣는다.
+세 경우를 소스로 확인한 과정은 앞서 링크한 "재시도 버튼이 안 듣는 이유"에 따로 정리해 두었다. 이렇게 복구가 되는 실패와 안 되는 실패가 갈리니 버튼도 갈라야 한다.
+
+모든 실패에 같은 버튼을 보여주면 사용자에게 할 수 없는 행동을 안내하는 셈이 된다. 404 에서 재시도를 눌러 봐야 같은 404 가 온다. 권한이 없어서 받은 403 도 같다. 청크 로드 실패는 위에서 본 대로 아예 안 듣는다.
 
 공유하는 fallback 안에서 한 번만 갈라 두면 된다.
 
@@ -210,14 +214,14 @@ function describe(error: unknown) {
 }
 ```
 
-`isRouteErrorResponse` 가 여기 같이 있는 이유가 있다. 라우트 `ErrorBoundary` 와 트리에 두는 `ErrorBoundary` 가 fallback 을 공유하므로 이 함수가 **두 종류의 에러를 다 받는다.** 라우터가 던진 `Response` 에서 상태 코드를 읽는 방법과 직접 만든 HTTP 에러에서 읽는 방법이 다르기 때문에 둘 다 본다.
+`isRouteErrorResponse` 도 같이 쓴다. 라우트 `ErrorBoundary` 와 트리에 두는 `ErrorBoundary` 가 fallback 을 공유하므로 이 함수가 두 종류의 에러를 다 받는다. 라우터가 던진 `Response` 와 직접 만든 HTTP 에러는 상태 코드를 읽는 방법이 달라서 둘 다 본다.
 
 거대한 분기를 처음부터 만들 필요는 없다. **다시 눌러서 결과가 달라질 실패와 그렇지 않은 실패**만 갈라 두면 된다.
 
 
 ## ErrorBoundary 가 실패를 보는 시각
 
-`ErrorBoundary` 를 다 놓았는데 아직 하나가 남았다. **`ErrorBoundary` 는 언제 보는가.**
+`ErrorBoundary` 를 다 놓았는데 아직 하나가 남았다. `ErrorBoundary` 는 언제 보는가.
 
 층은 위에서 아래로 정했지만 실행 순서는 반대다. 재시도가 전부 소진된 뒤에야 `ErrorBoundary` 가 무언가를 본다. 그래서 재시도 조건은 **`ErrorBoundary` 설계의 일부**다.
 
@@ -233,7 +237,7 @@ mutation 은 `mutation.js` 에서 직접 0 을 넣는다.
 retry: this.options.retry ?? 0,
 ```
 
-**mutation 이 0 이라는 것은 요청이 한 번 오류로 끝나면 그 동작이 바로 실패한다는 뜻이다.** 되돌리기 어려운 동작에 재시도가 없는 것은 안전한 기본값이지만, 그 동작이 멱등하다면 한 번쯤 더 보내는 편이 사용자에게 낫다.
+mutation 이 0 이라는 것은 요청이 한 번 오류로 끝나면 그 동작이 바로 실패한다는 뜻이다. 되돌리기 어려운 동작에 재시도가 없는 것은 안전한 기본값이지만, 그 동작이 멱등하다면 한 번쯤 더 보내는 편이 사용자에게 낫다.
 
 양쪽에 같은 조건을 명시하는 편이 낫다.
 
@@ -246,9 +250,9 @@ export function retryOnServerError(failureCount: number, error: unknown): boolea
 }
 ```
 
-`failureCount` 는 0 에서 시작하고 **첫 실패 때 0 으로 물어본다.** 그래서 `MAX_RETRY` 가 2 면 총 세 번 보내고 멈춘다. 재시도 횟수이지 시도 횟수가 아니다.
+`failureCount` 는 0 에서 시작하고 첫 실패 때 0 으로 물어본다. 그래서 `MAX_RETRY` 가 2 면 총 세 번 보내고 멈춘다. 재시도 횟수이지 시도 횟수가 아니다.
 
-**4xx 를 뺀 것이 핵심이다.** 요청 자체가 틀린 것이라 몇 번을 보내도 같은 답이 온다. 그런데 뺄 이유가 낭비만은 아니다. 기본 지연이 지수적으로 늘어난다.
+이 조건은 4xx 를 재시도에서 뺀다. 요청 자체가 틀린 것이라 몇 번을 보내도 같은 답이 온다. 그런데 뺄 이유가 낭비만은 아니다. 기본 지연이 지수적으로 늘어난다.
 
 ```js
 function defaultRetryDelay(failureCount) {
@@ -256,11 +260,11 @@ function defaultRetryDelay(failureCount) {
 }
 ```
 
-첫 재시도가 1초, 그 다음이 2초이므로 두 번만 재시도해도 3초가 지나간다. 4xx 를 거르지 않으면 **고칠 수 없는 실패를 3초 동안 숨기는 셈**이다.
+첫 재시도가 1초, 그 다음이 2초이므로 두 번만 재시도해도 3초가 지나간다. 4xx 를 거르지 않으면 고칠 수 없는 실패를 3초 동안 숨기는 셈이다.
 
-렌더 에러와 청크 실패에는 이 시간이 없다. 요청을 보내지 않으니 재시도 자체가 없고 던진 순간 `ErrorBoundary` 가 본다. **같은 fallback 이 어떤 실패에는 3초 뒤에, 어떤 실패에는 즉시 뜨는 이유가 이것이다.**
+렌더 에러와 청크 실패에는 이 시간이 없다. 요청을 보내지 않으니 재시도 자체가 없고 던진 순간 `ErrorBoundary` 가 본다. 그래서 같은 fallback 이 어떤 실패에는 3초 뒤에, 어떤 실패에는 즉시 뜬다.
 
-재시도를 켜기 전에 확인할 전제가 하나 있다. 그 요청이 **멱등한가.** 같은 요청을 두 번 보내도 결과가 같아야 한다. 서버가 그것을 보장하지 않으면 재시도는 버그를 만드는 기능이다.
+재시도를 켜기 전에 그 요청이 멱등한지 확인한다. 같은 요청을 두 번 보내도 결과가 같아야 한다. 서버가 그것을 보장하지 않으면 재시도는 버그를 만드는 기능이다.
 
 
 ## 마무리
@@ -274,7 +278,7 @@ function defaultRetryDelay(failureCount) {
 - 재시도는 던진 쪽의 상태를 풀어야 듣는다. 쿼리는 `reset`, 렌더 에러는 `queryFn` 으로 올려서, 청크는 새로 고침이다.
 - `ErrorBoundary` 가 실패를 보는 시각은 재시도 조건이 정한다. 4xx 를 거르지 않으면 고칠 수 없는 실패를 몇 초 숨긴다.
 
-`ErrorBoundary` 하나와 토스트면 충분하지 않냐고 물을 수 있다. 화면이 두세 개인 제품이라면 그럴듯한 말이고, 사실 **층의 개수는 제품이 정한다.** 화면이 한 장이면 내줄 것도 한 장뿐이라 범위의 차이가 안 보인다. 화면 안에 독립적인 영역이 늘어날수록 그 차이가 커진다.
+`ErrorBoundary` 하나와 토스트면 충분하지 않냐고 물을 수 있다. 화면이 두세 개인 제품이라면 그럴듯한 말이고, 사실 층의 개수는 제품이 정한다. 화면이 한 장이면 내줄 것도 한 장뿐이라 범위의 차이가 안 보인다. 화면 안에 독립적인 영역이 늘어날수록 그 차이가 커진다.
 
 다만 개수와 무관하게 남는 것이 있다. 트리에 `ErrorBoundary` 를 몇 개 두든 `loader` 가 던진 것은 거기로 가지 않고, 재시도는 던진 쪽의 상태를 풀지 않으면 듣지 않는다. **줄일 수 있는 것은 층이지 이 사실들이 아니다.**
 

@@ -9,10 +9,10 @@ description: "Why React's Scheduler uses MessageChannel over requestIdleCallback
 keywords: "requestIdleCallback, MessageChannel, React Scheduler, setTimeout 4ms clamp, how the React scheduler works, shouldYieldToHost, requestAnimationFrame, React Fiber"
 locale: en
 translationOf: '250515'
-sourceHash: 2b9882e6b7b4a6ad16bcb679ac72102e95b7c50101ea3ffda6bbc08e3c63f7ca
+sourceHash: fc25c7ef3cb6d19d2a5964bc69db4ce3db19ba8d4244d573c5040013c6402ccb
 ---
 
-In this post, I want to talk about **why React schedules its work with MessageChannel instead of requestIdleCallback**.
+In this post, I want to talk about why React schedules its work with MessageChannel instead of requestIdleCallback.
 
 This is for frontend developers who studied Fiber, read that React "does a little work whenever the browser is idle," and were then confused to find `MessageChannel` in React's actual source code. To give the answer first: `requestIdleCallback` was not called as often as React needed, and `setTimeout` adds a delay of more than 4 ms once calls are nested. So React's Scheduler package uses `MessageChannel`, which in the browser can schedule the next macrotask without any artificial delay. How large that 4 ms really is, I check with numbers measured in headless Chrome.
 
@@ -21,13 +21,15 @@ This is for frontend developers who studied Fiber, read that React "does a littl
 
 Explanations of Fiber's concept often use code that splits work up with `requestIdleCallback`. It is a model in which one unit of work is processed each time the browser has nothing else to do. React did actually use this API at first, and it went through several PRs before reaching its current shape.
 
-- **January 2017**: React used the native `requestIdleCallback`, and in browsers without it, a polyfill that imitated it with `requestAnimationFrame` and `postMessage` ([PR #8833](https://github.com/facebook/react/pull/8833)). Browsers lacking the API, such as Safari, were handled by the polyfill from the start. Stable Safari [still does not have this API as of October 2026](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback#browser_compatibility).
-- **March and April 2018**: A flag was added to use the polyfill even when the native API existed. Andrew Clark wrote in the PR description that the point was to test whether the polyfill reduced the starvation issues they had been seeing (work never getting a chance to run and being pushed back again and again), adding that it was hard to say for certain because those issues were difficult to reproduce ([PR #12385](https://github.com/facebook/react/pull/12385)). A month later, having determined internally that it worked better than the native implementation, the team removed the flag and made the polyfill permanent ([PR #12648](https://github.com/facebook/react/pull/12648)).
+- **January 2017**: React used the native `requestIdleCallback`, and in browsers without it, a polyfill that imitated it with `requestAnimationFrame` and `postMessage` ([PR #8833](https://github.com/facebook/react/pull/8833)). Browsers lacking the API, such as Safari, were handled by the polyfill from the start, and stable Safari [still does not have this API as of October 2026](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback#browser_compatibility).
+- **March and April 2018**: A flag was added to use the polyfill even when the native API existed. Andrew Clark wrote in the PR description that the point was to test whether the polyfill reduced the starvation issues they had been seeing (work never getting a chance to run and being pushed back again and again), adding that it was hard to say for certain because those issues were difficult to reproduce ([PR #12385](https://github.com/facebook/react/pull/12385)), and a month later, having determined internally that it worked better than the native implementation, the team removed the flag and made the polyfill permanent ([PR #12648](https://github.com/facebook/react/pull/12648)).
 - **November 2018**: The message event that the polyfill had been posting to `window` was moved to a `MessageChannel`. Posting to `window` makes every other message handler on the page run on every frame as well ([PR #14234](https://github.com/facebook/react/pull/14234)).
 - **July 2019**: Instead of guessing the next vsync and yielding at the end of the frame, an experimental flag introduced a loop that works for 5 ms inside a message event and then yields ([PR #16214](https://github.com/facebook/react/pull/16214)). This loop does not use `requestAnimationFrame` at all.
 - **August and November 2019**: In August came a report that performance tests showed better CPU utilization for the message loop ([PR #16271](https://github.com/facebook/react/pull/16271), not merged), and in November the rAF implementation was deleted ([PR #17252](https://github.com/facebook/react/pull/17252)).
 
-Why the starvation happens can be inferred from how `requestIdleCallback` is defined. The [W3C specification](https://w3c.github.io/requestidlecallback/) leaves the idle period to the browser to decide, and gives the time left over between one frame and the next as one of its examples. Such periods come often during animation, but on a 60 Hz display they are typically shorter than 16 ms. When the main thread is busy with long tasks, even these shrink, and React's work, in my view, gets pushed back accordingly. Dan Abramov also wrote in an August 2018 issue comment that React stopped using this API because "it's not as aggressive as we need" ([facebook/react#11171](https://github.com/facebook/react/issues/11171#issuecomment-417349573)).
+Why the starvation happens can be inferred from how `requestIdleCallback` is defined. The [W3C specification](https://w3c.github.io/requestidlecallback/) leaves the idle period to the browser to decide, and gives the time left over between one frame and the next as one of its examples. Such periods come often during animation, but on a 60 Hz display they are typically shorter than 16 ms. When the main thread is busy with long tasks, even these shrink, and React's work, in my view, gets pushed back accordingly.
+
+Dan Abramov also wrote in an August 2018 issue comment that React stopped using this API because "it's not as aggressive as we need" ([facebook/react#11171](https://github.com/facebook/react/issues/11171#issuecomment-417349573)).
 
 The reasons for dropping the later `requestAnimationFrame` approach are in the description of PR #16214. That approach had to guess when the next vsync (the signal tied to the display's refresh cycle) would come. It started by assuming 30 fps, with a frame length of 33.33 ms, and whenever two consecutive frame intervals were both shorter than that, it shrank the frame length to the longer of the two. The deadline for the current frame was the frame's start time plus that length ([SchedulerHostConfig.default.js just before PR #17252](https://github.com/facebook/react/blob/6dc2734b41aef944e457eaa23ae218952fce0a54/packages/scheduler/src/forks/SchedulerHostConfig.default.js#L123-L336)). Because its only rule shrank the frame length, it could detect the refresh rate going up after page load but not going down, as the PR description says.
 
@@ -35,7 +37,7 @@ The message loop yields every 5 ms wherever it is in the vsync cycle. The PR des
 
 ## MessageChannel
 
-What remained as the scheduling mechanism once rAF was removed is **MessageChannel**. Below are [lines 530 to 561 of Scheduler.js](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/forks/Scheduler.js#L530-L561) in React v19.3.0, with the comments trimmed.
+What remained as the scheduling mechanism once rAF was removed is MessageChannel. Below are [lines 530 to 561 of Scheduler.js](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/forks/Scheduler.js#L530-L561) in React v19.3.0, with the comments trimmed.
 
 ```js
 let schedulePerformWorkUntilDeadline;

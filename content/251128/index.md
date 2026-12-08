@@ -22,7 +22,7 @@ keywords: "ErrorBoundary 재시도 안 됨, QueryErrorResetBoundary, retryOnMoun
 
 ### reset 이 푸는 쿼리 에러
 
-`resetErrorBoundary()` 가 하는 일은 `ErrorBoundary` 의 내부 상태(`didCatch`)를 되돌리는 것뿐이다. children 이 다시 마운트되면 쿼리 훅은 캐시를 다시 읽는다. 그런데 그 쿼리는 캐시에 **에러 상태로 박혀 있다.** 그래서 훅은 렌더 중에 같은 에러를 바로 던지고 `ErrorBoundary` 는 다시 fallback 을 그린다.
+`resetErrorBoundary()` 가 하는 일은 `ErrorBoundary` 의 내부 상태(`didCatch`)를 되돌리는 것뿐이다. children 이 다시 마운트되면 쿼리 훅은 캐시를 다시 읽는다. 그런데 그 쿼리는 캐시에 에러 상태로 박혀 있다. 그래서 훅은 렌더 중에 같은 에러를 바로 던지고 `ErrorBoundary` 는 다시 fallback 을 그린다.
 
 왜 재요청하지 않고 옛 에러를 쓰는지도 소스에 있다. `errorBoundaryUtils.js` 가 재마운트 때의 재요청을 이렇게 끈다.
 
@@ -32,7 +32,7 @@ if (options.suspense || throwOnError) {
 }
 ```
 
-바깥의 가드부터 읽어야 한다. **이 조건은 던지는 쿼리에만 걸린다.** `suspense` 이거나 `throwOnError` 를 켠 쿼리가 `isReset()` 이 거짓인 채로 마운트되면 `retryOnMount` 가 `false` 가 되어 재요청이 꺼진다. 던지지 않는 `useQuery` 는 해당이 없어 재마운트하면 그냥 다시 요청한다.
+바깥의 가드부터 읽어야 한다. 이 조건은 던지는 쿼리에만 걸린다. `suspense` 이거나 `throwOnError` 를 켠 쿼리가 `isReset()` 이 거짓인 채로 마운트되면 `retryOnMount` 가 `false` 가 되어 재요청이 꺼진다. 던지지 않는 `useQuery` 는 해당이 없어 재마운트하면 그냥 다시 요청한다.
 
 다만 `retryOnMount` 를 끄는 것이 효과를 내는 것은 캐시에 데이터가 한 번도 없었던 쿼리, 즉 첫 로드에서 실패한 쿼리뿐이다. 데이터가 있던 쿼리는 실패하면 `isInvalidated` 가 참이 되어 stale 로 취급되고, 재마운트 때 `refetchOnMount` 로 다시 요청한다. 이 글이 말하는 쿼리 에러는 첫 로드의 실패다.
 
@@ -40,7 +40,7 @@ if (options.suspense || throwOnError) {
 
 ![위쪽은 onReset 을 잇지 않았을 때의 흐름으로 재시도 클릭, ErrorBoundary 해제, 재마운트, 캐시의 에러를 다시 던짐이 이어지고 마지막에서 첫 칸으로 빨간 화살표가 되돌아와 같은 fallback 이라고 적혀 있다. 아래쪽은 onReset 을 이었을 때로 재시도 클릭, onReset 과 reset() 호출, ErrorBoundary 해제와 재마운트, 다시 요청이 파란 화살표로 한 방향으로 이어진다](1.png?w=720)
 
-**`retryOnMount` 가 꺼지는 것은 `ErrorBoundary` 로 올린 쿼리뿐이고, 그래서 `ErrorBoundary` 와 쿼리를 같이 풀어야 한다.** `isReset()` 이 읽는 플래그를 세우는 것이 `QueryErrorResetBoundary` 다. 소스를 열면 상태가 boolean 하나다.
+`retryOnMount` 가 꺼지는 것은 `ErrorBoundary` 로 올린 쿼리뿐이고, 그래서 `ErrorBoundary` 와 쿼리를 같이 풀어야 한다. `isReset()` 이 읽는 플래그를 세우는 것이 `QueryErrorResetBoundary` 다. 소스를 열면 상태가 boolean 하나다.
 
 ```js
 reset: () => {

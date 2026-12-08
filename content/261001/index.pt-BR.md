@@ -8,7 +8,7 @@ description: 'Dividimos uma tela de pagamento React em view, model e data seguin
 keywords: 'arquitetura React, separação em camadas React, layers em React, custom hooks React, domain object, padrão Strategy React, Presentation Domain Data layering, refatoração React, clean architecture frontend'
 locale: pt-BR
 translationOf: '261001'
-sourceHash: a471069dd1f6949b51da4ba268781878b3bb9d94f9bf5e928521cd4799ecef3e
+sourceHash: 109bae561b313a6d682d4909bb698fd99c64a54198cabca604368443c87e6614
 ---
 
 Neste post quero falar sobre como dividir o código de um app React em tela, regras de negócio e acesso a dados. É um texto para quem tem fetch, cálculo e render juntos em um único component e precisa ler tudo toda vez que mexe nele. Lendo até o fim, você vai saber a partir de quais sinais e em que ordem extrair hooks, pure components, domain objects, Strategy e um network client, e onde essa estrutura quebra quando é copiada como está.
@@ -19,7 +19,9 @@ A espinha dorsal é [Modularizing React Applications with Established UI Pattern
 
 Quando se aprende React, a ideia mais atraente é que a UI é uma função pura que transforma dados em DOM. Até certo ponto, é verdade. Mas no momento em que você manda uma requisição ao servidor ou navega para outra página, o component deixa de ser puro. Junte a isso o state global e o state local se entrelaçando, e o código fica complicado rapidinho.
 
-A resposta do autor é mudar o ponto de vista. Não existe uma espécie à parte de software chamada "aplicação React". React é uma library que desenha a UI, e onde colocar cálculos ou regras de negócio nunca foi uma preocupação dela. O que fica por cima é um app JavaScript comum. Sendo assim, dá para usar como estão os designs que vêm desde a época das GUIs de desktop, em especial a divisão do código em três layers: presentation, domain e data.
+A resposta do autor é mudar o ponto de vista. Não existe uma espécie à parte de software chamada "aplicação React". React é uma library que desenha a UI, e onde colocar cálculos ou regras de negócio nunca foi uma preocupação dela. O que fica por cima é um app JavaScript comum.
+
+Sendo assim, dá para usar como estão os designs que vêm desde a época das GUIs de desktop, em especial a divisão do código em três layers: presentation, domain e data.
 
 Um app de frontend real tem, além da view, router, local storage, vários níveis de cache, requisições de rede, integração com serviços externos e login, segurança, logging e ajuste de performance. Se você empurra tudo isso para components e hooks, num mesmo arquivo a linha que pede o status do pedido é seguida por uma linha que tira os espaços do começo de uma string, e depois por uma linha que navega para outra tela. Quem lê precisa ficar indo e voltando enquanto troca de nível de abstração o tempo todo.
 
@@ -27,7 +29,9 @@ Os motivos para dividir se resumem a dois. A tela muda com mais frequência do q
 
 ## Cinco estágios de crescimento de um app
 
-Antes de entrar na refatoração, o autor mostra em cinco figuras como a estrutura muda conforme o app cresce. O que importa é o gatilho para passar ao estágio seguinte. Não é um momento predeterminado: o incômodo que surge em cada estágio é o que chama o próximo. As cores têm o mesmo significado nas cinco figuras. Verde-claro é o container component que tem state, verde-escuro é o presentational component que só desenha, roxo é hook, azul é domain object e laranja é infrastructure, como a rede.
+Antes de entrar na refatoração, o autor mostra em cinco figuras como a estrutura muda conforme o app cresce. O gatilho para passar ao estágio seguinte não é um momento predeterminado, e sim o incômodo que surge em cada estágio.
+
+As cores têm o mesmo significado nas cinco figuras. Verde-claro é o container component que tem state, verde-escuro é o presentational component que só desenha, roxo é hook, azul é domain object e laranja é infrastructure, como a rede.
 
 No começo, um único component tem requisição de rede, state, cálculo e render. Para um app pequeno ou um projeto descartável isso basta, e como o código se parece com HTML, fica até mais fácil de ler. Quando o código que percorre uma lista para montar itens se mistura com o código que configura components externos e ler o que está acontecendo começa a tomar tempo, é hora do próximo estágio.
 
@@ -120,7 +124,7 @@ Parece que acabou, mas ainda restam dois lugares. Dentro da view há a decisão 
 
 ## Regras reunidas em um domain object
 
-O terceiro sinal é **quando as decisões sobre os mesmos dados estão espalhadas entre a view e o hook**. As decisões e conversões que vazaram são reunidas em uma única class `PaymentMethod`. É colocar a regra ao lado dos dados, como tratei em [modelo de domínio](/260418) aqui no blog.
+O terceiro sinal é **quando as decisões sobre os mesmos dados estão espalhadas entre a view e o hook**. As decisões e conversões que vazaram são reunidas em uma única class `PaymentMethod`. Como tratei em [modelo de domínio](/260418) aqui no blog, a regra fica ao lado dos dados.
 
 ```ts
 class PaymentMethod {
@@ -196,7 +200,9 @@ export const useRoundUp = (amount: number) => {
 
 O `toPrecision(10)` é um trecho cujo motivo o original não explica. Quando rodei no Node 24, `20 - 19.8` deu `0.1999999999999993`. É um mecanismo para eliminar o erro de ponto flutuante.
 
-O autor vê esse tipo de hook como "a state machine por trás da view". Quando chega um evento da UI, ele cria um state novo, e o state novo dispara outro render. Os hooks foram criados originalmente para vários components compartilharem logic, mas a posição do autor é que, mesmo com um único lugar usando, vale extrair, porque deixa o component focado no render. Acrescento uma coisa: como aponta [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks), da documentação oficial do React, o que um custom hook compartilha é a logic que lida com o state, não o state em si. Essa state machine nasce separadamente para cada component que chama o hook.
+O autor vê esse tipo de hook como "a state machine por trás da view". Quando chega um evento da UI, ele cria um state novo, e o state novo dispara outro render. Os hooks foram criados originalmente para vários components compartilharem logic, mas a posição do autor é que, mesmo com um único lugar usando, vale extrair, porque deixa o component focado no render.
+
+Acrescento uma coisa: como aponta [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks), da documentação oficial do React, o que um custom hook compartilha é a logic que lida com o state, não o state em si. Essa state machine nasce separadamente para cada component que chama o hook.
 
 Terminada a limpeza, o component de pagamento chama dois hooks e enfileira dois subcomponents e um botão. Ganhou uma funcionalidade, e o papel do component de pagamento continua o mesmo.
 
@@ -223,7 +229,7 @@ A mesma decisão `countryCode === "JP"` entrou em três lugares: no hook, no hel
 
 ![Figura com barras coloridas, que representam as regras por país, espalhadas por vários components, hooks e domain objects](10.png?w=720)
 
-O que diferencia este estágio dos três anteriores é que o sinal não vem do código, e sim de um **pedido de mudança**. Olhando só o código atual, três ramificações não são difíceis de ler. O problema só aparece quando você conta quantos lugares precisa alterar para acrescentar mais um país. Então, para onde levar as ramificações espalhadas?
+Diferentemente dos três estágios anteriores, neste o sinal não vem do código, e sim de um pedido de mudança. Olhando só o código atual, três ramificações não são difíceis de ler. O problema só aparece quando você conta quantos lugares precisa alterar para acrescentar mais um país. Então, para onde levar as ramificações espalhadas?
 
 ## Diferenças por país reunidas em um Strategy
 
@@ -278,7 +284,9 @@ export const usePaymentMethods = () => {
 };
 ```
 
-O autor escreve que essa função funciona como uma Anti-Corruption Layer ou um Gateway. Ou seja, mesmo que a estrutura da resposta do servidor mude, o lugar a corrigir fica restrito a essa função. Só que os dois nomes não são a mesma coisa. O [Gateway](https://martinfowler.com/articles/gateway-pattern.html) de Fowler é um objeto que encapsula num só lugar o acesso a um sistema externo, enquanto Anti-Corruption Layer é um termo do DDD de Eric Evans: uma fronteira que traduz um modelo externo, com outro sistema de significados, para que ele não contamine o seu modelo. A resposta do servidor neste exemplo é só `{ name }`, então quase não há diferença de significado a traduzir, e por isso eu acho que Gateway é o nome mais preciso. Quando o servidor é um legado de outro time e o próprio significado de meio de pagamento é diferente, esse mesmo lugar vira uma Anti-Corruption Layer.
+O autor escreve que essa função funciona como uma Anti-Corruption Layer ou um Gateway. Ou seja, mesmo que a estrutura da resposta do servidor mude, o lugar a corrigir fica restrito a essa função.
+
+Só que os dois nomes não são a mesma coisa. O [Gateway](https://martinfowler.com/articles/gateway-pattern.html) de Fowler é um objeto que encapsula num só lugar o acesso a um sistema externo, enquanto Anti-Corruption Layer é um termo do DDD de Eric Evans: uma fronteira que traduz um modelo externo, com outro sistema de significados, para que ele não contamine o seu modelo. A resposta do servidor neste exemplo é só `{ name }`, então quase não há diferença de significado a traduzir, e por isso eu acho que Gateway é o nome mais preciso. Quando o servidor é um legado de outro time e o próprio significado de meio de pagamento é diferente, esse mesmo lugar vira uma Anti-Corruption Layer.
 
 A estrutura final é esta. O render está no component, o state no hook, as regras no domain object e a requisição de rede em uma função.
 
@@ -306,7 +314,9 @@ export const Payment = ({
 };
 ```
 
-Os default parameters do JavaScript [são avaliados a cada chamada](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters). E o `useMemo` compara as dependencies com `Object.is`. Quando os dois se encontram, nasce uma instância nova a cada render e o memo recalcula toda vez. Fazendo render da mesma estrutura quatro vezes no React 18, o cálculo rodou 4 vezes usando o valor padrão e 1 vez passando a mesma instância. O `App.tsx` do repositório não passa Strategy (`<Payment amount={19.9} />`), então o caminho de execução do app é exatamente o do valor padrão.
+Os default parameters do JavaScript [são avaliados a cada chamada](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters). E o `useMemo` compara as dependencies com `Object.is`. Quando os dois se encontram, nasce uma instância nova a cada render e o memo recalcula toda vez.
+
+Fazendo render da mesma estrutura quatro vezes no React 18, o cálculo rodou 4 vezes usando o valor padrão e 1 vez passando a mesma instância. O `App.tsx` do repositório não passa Strategy (`<Payment amount={19.9} />`), então o caminho de execução do app é exatamente o do valor padrão.
 
 O cálculo deste exemplo são algumas somas, então não há custo. O problema é a estrutura. Nem o texto nem o repositório definem quem cria o Strategy e onde, e só os testes criam instâncias do Japão e da Dinamarca. No meu lugar, eu deixaria as instâncias como constantes no nível do module e as passaria buscando pelo código do país.
 
@@ -319,7 +329,7 @@ const strategies = {
 <Payment amount={amount} strategy={strategies[countryCode]} />
 ```
 
-### O fetch do repositório não tem dependency array
+### O fetch sem dependency array
 
 O `useEffect` do código no original tem `[]`, mas o `usePaymentMethods` do repositório não tem dependency array do primeiro ao último commit. Um effect sem array roda de novo a cada render. Quando a resposta chega, o state é trocado por um array novo, isso dispara um render e o effect faz fetch de novo. Como `convertPaymentMethods` devolve um array novo toda vez, isso não para.
 
@@ -347,11 +357,17 @@ O próprio autor diz que dividir não é uma regra fixa. Components pequenos e c
 
 No mesmo texto sobre layering, Fowler diz para usar essa separação apenas em unidades relativamente pequenas. Ter view, model e data como pastas de nível superior tudo bem em sistemas pequenos, mas, se alguma delas crescer demais, o nível superior deve ser dividido por domínio e, dentro dele, por layer. Levar as pastas `components/`, `hooks/` e `models/` vistas acima como estão para a estrutura de nível superior de um app grande resulta justamente no formato que Fowler manda evitar.
 
-Dan Abramov tem uma trajetória parecida. Em 2015, ele propôs dividir em [presentational e container components](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0) e, em 2019, colocou no topo do texto uma atualização dizendo que não recomenda mais dividir assim. O motivo era que os Hooks fazem a mesma coisa sem uma divisão arbitrária, e ele acrescentou que tinha visto essa divisão ser imposta de forma dogmática, sem necessidade, vezes demais. A extração de hooks do original se aproxima do jeito que essa atualização descreve. Não existe um component separado chamado container: o `Payment`, que chama o hook, acumula esse papel.
+Dan Abramov tem uma trajetória parecida. Em 2015, ele propôs dividir em [presentational e container components](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0) e, em 2019, colocou no topo do texto uma atualização dizendo que não recomenda mais dividir assim. O motivo era que os Hooks fazem a mesma coisa sem uma divisão arbitrária, e ele acrescentou que tinha visto essa divisão ser imposta de forma dogmática, sem necessidade, vezes demais.
 
-Sobre fetch, a documentação oficial do React vai um passo além. [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) diz que extrair a fetch logic para um custom hook facilita migrar depois para uma estratégia melhor, mas recomenda em primeiro lugar o fetching embutido do framework ou um client cache como o TanStack Query. Se você extrai o fetch para uma função comum, como no último estágio do original, dá para passar essa função como está para o `queryFn` do TanStack Query, e a race e as chamadas repetidas da seção anterior ficam por conta da library. Para mim, esse é o ganho mais prático, que o original menciona em uma única frase. Como amarrar chaves e funções eu tratei à parte em [queryKey](/260104).
+A extração de hooks do original se aproxima do jeito que essa atualização descreve. Não existe um component separado chamado container: o `Payment`, que chama o hook, acumula esse papel.
 
-Resumindo, minha avaliação é esta. A ordem do original (hook, pure component, domain object, Strategy, network client) vale ser seguida como está, porque em cada estágio o incômodo daquele estágio vira o motivo do seguinte. Mas não é preciso ir até o fim: basta ver de qual estágio é o incômodo que você sente agora e parar ali. Se há muito código sem relação com render, vá até o hook. Se a mesma decisão está espalhada, até o domain object. Se uma única mudança faz você mexer em vários arquivos, até o Strategy. E, se for usar Strategy, defina primeiro onde as instâncias são criadas. Se for deixar o fetch em um effect, escreva antes de tudo o cleanup e as dependencies. Essas duas coisas que o original omitiu foram os primeiros lugares a quebrar quando o código foi copiado de verdade.
+Sobre fetch, a documentação oficial do React vai um passo além. [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) diz que extrair a fetch logic para um custom hook facilita migrar depois para uma estratégia melhor, mas recomenda em primeiro lugar o fetching embutido do framework ou um client cache como o TanStack Query. Se você extrai o fetch para uma função comum, como no último estágio do original, dá para passar essa função como está para o `queryFn` do TanStack Query, e a race e as chamadas repetidas da seção anterior ficam por conta da library.
+
+Para mim, esse é o ganho mais prático, que o original menciona em uma única frase. Como amarrar chaves e funções eu tratei à parte em [queryKey](/260104).
+
+Resumindo, minha avaliação é esta. A ordem do original (hook, pure component, domain object, Strategy, network client) vale ser seguida como está, porque em cada estágio o incômodo daquele estágio vira o motivo do seguinte. Mas não é preciso ir até o fim: basta ver de qual estágio é o incômodo que você sente agora e parar ali. Se há muito código sem relação com render, vá até o hook. Se a mesma decisão está espalhada, até o domain object. Se uma única mudança faz você mexer em vários arquivos, até o Strategy.
+
+E, se for usar Strategy, defina primeiro onde as instâncias são criadas. Se for deixar o fetch em um effect, escreva antes de tudo o cleanup e as dependencies. Essas duas coisas que o original omitiu foram os primeiros lugares a quebrar quando o código foi copiado de verdade.
 
 Não existe resposta certa, mas espero que você, que está lendo, pare um momento para ver de qual estágio é o incômodo que o seu código está sentindo agora.
 

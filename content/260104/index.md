@@ -9,16 +9,16 @@ description: "TanStack Query의 queryKey 관리 방식이 인라인 배열, 상�
 keywords: "queryKey, query key factory, TanStack Query queryKey, queryKey 작성 규칙, queryOptions, setQueryData, TkDodo query keys, query-key-factory, React Query v5, 쿼리 무효화"
 ---
 
-이번 포스팅에서는 **TanStack Query의 queryKey**에 대한 이야기를 해보려고 한다.
+이번 포스팅에서는 TanStack Query의 queryKey에 대한 이야기를 해보려고 한다.
 
 TanStack Query를 쓰면서 queryKey를 인라인 배열로 둘지, 상수 객체나 query key factory로 모을지, v5의 `queryOptions`로 옮길지 고민하는 프론트엔드 개발자를 위한 글이다. 끝까지 읽으면 각 관리 방식이 어떤 문제를 풀려고 등장했는지 알 수 있고, 지금 코드베이스에 어느 단계가 맞는지 판단할 기준을 얻을 수 있다.
 
-필자는 실무에서 TanStack Query를 쓰면서 **queryKey 관리 방식을 몇 번이나 갈아엎었던** 경험이 있다. 처음에는 그냥 컴포넌트 안에서 `['user', userId]` 같은 배열을 인라인으로 박아 썼다가, 무효화할 때마다 같은 키를 여러 곳에 적느라 오타를 내기 시작했고, 그래서 `QUERY_KEYS` 같은 상수 객체로 옮겼다. 그러다 TkDodo의 글을 읽고 query key factory 패턴으로 넘어갔고, 한참 뒤에는 `@lukemorales/query-key-factory` 라이브러리를 도입했고, 그러다 v5가 나오고서 `queryOptions`로 또 한 번 갈아엎었다.
+필자는 실무에서 TanStack Query를 쓰면서 queryKey 관리 방식을 몇 번이나 갈아엎었던 경험이 있다. 처음에는 그냥 컴포넌트 안에서 `['user', userId]` 같은 배열을 인라인으로 박아 썼다가, 무효화할 때마다 같은 키를 여러 곳에 적느라 오타를 내기 시작했고, 그래서 `QUERY_KEYS` 같은 상수 객체로 옮겼다. 그러다 TkDodo의 글을 읽고 query key factory 패턴으로 넘어갔고, 한참 뒤에는 `@lukemorales/query-key-factory` 라이브러리를 도입했고, 그러다 v5가 나오고서 `queryOptions`로 또 한 번 갈아엎었다.
 
 
 ## queryKey가 없던 시절
 
-본격적인 이야기에 앞서 한 가지 짚고 넘어가자. 우리는 지금 너무 당연하게 `TanStack Query`, `SWR` 같은 라이브러리를 쓰고 있지만, 이 라이브러리가 없던 시절에는 비동기 데이터를 어떻게 다뤘을까?
+우리는 지금 너무 당연하게 `TanStack Query`, `SWR` 같은 라이브러리를 쓰고 있지만, 이 라이브러리가 없던 시절에는 비동기 데이터를 어떻게 다뤘을까?
 
 가장 흔한 형태는 `useState`, `useEffect`, `fetch`, `axios` 등을 조합하는 것이었을것이다.
 
@@ -53,7 +53,7 @@ function UserProfile({ userId }: { userId: string }) {
 }
 ```
 
-이 코드의 문제는 명백하다. 같은 `userId`를 보는 컴포넌트가 페이지에 두 개만 있어도 **동일한 요청이 두 번 나간다.** 이유는 캐시가 없기 때문이다. 그리고 사용자가 다른 페이지로 갔다가 돌아오면 또 다시 처음부터 fetch한다. 데이터가 1초 전에 가져온 것인지 1시간 전에 가져온 것인지 구분할 방법이 없으니, "캐시된 값을 보여주면서 백그라운드에서 갱신"같은 동작을 흉내내기도 어렵다. (이것을 구현하기위해 자체적으로 캐시 시스템을 도입할 수 있지만 관리하기 상당히 까다롭다고 생각한다.)
+이 코드의 문제는 명백하다. 같은 `userId`를 보는 컴포넌트가 페이지에 두 개만 있어도 동일한 요청이 두 번 나간다. 이유는 캐시가 없기 때문이다. 그리고 사용자가 다른 페이지로 갔다가 돌아오면 또 다시 처음부터 fetch한다. 데이터가 1초 전에 가져온 것인지 1시간 전에 가져온 것인지 구분할 방법이 없으니, "캐시된 값을 보여주면서 백그라운드에서 갱신"같은 동작을 흉내내기도 어렵다. (이것을 구현하기위해 자체적으로 캐시 시스템을 도입할 수 있지만 관리하기 상당히 까다롭다고 생각한다.)
 
 이걸 해결하려고 등장한 것이 Redux + redux-thunk(혹은 redux-saga) 조합이었다. 데이터 fetching 로직을 thunk로 빼서 store에 결과를 저장해두면, 다른 컴포넌트에서도 같은 데이터를 재사용할 수 있었다. 하지만 매번 액션 타입을 정의하고, reducer를 작성하고, 로딩/성공/실패 상태를 직접 관리해야 했다. 데이터 하나를 가져오기 위한 보일러플레이트가 어마어마했다. (필자는 이 시기에 실무를 시작했고, "왜 데이터 하나 가져오는데 파일을 여러개나 만들어야 하지?"라는 의문을 품었다.)
 
@@ -76,9 +76,9 @@ At its core, TanStack Query manages query caching for you based on query keys. Q
 :::
 ::::
 
-핵심은 두 가지다. **직렬화 가능해야 하고, 그 데이터에 고유해야 한다.** 같은 키는 같은 데이터를 의미하고, 다른 데이터는 다른 키를 가져야 한다. 이 단순한 규칙이 캐시 시스템의 전체 동작을 결정한다.
+**queryKey는 직렬화 가능해야 하고, 그 데이터에 고유해야 한다.** 같은 키는 같은 데이터를 의미하고, 다른 데이터는 다른 키를 가져야 한다. 이 단순한 규칙이 캐시 시스템의 전체 동작을 결정한다.
 
-그리고 한 가지 더 중요한 점이 있다. **queryKey는 동시에 의존성 배열의 역할을 한다.** React의 `useEffect`에서 deps가 바뀌면 effect가 다시 실행되듯이, queryKey가 바뀌면 TanStack Query가 자동으로 새 데이터를 fetch한다.
+queryKey는 의존성 배열의 역할도 한다. React의 `useEffect`에서 deps가 바뀌면 effect가 다시 실행되듯이, queryKey가 바뀌면 TanStack Query가 자동으로 새 데이터를 fetch한다.
 
 ```tsx
 const { data } = useQuery({
@@ -137,7 +137,7 @@ useQuery({
 [{ filter: 'done' }, 'list', 'todos']
 ```
 
-이 순서가 중요한 이유는 **무효화(invalidation)** 때문이다. TanStack Query의 `invalidateQueries`는 기본적으로 **prefix matching**으로 동작한다.
+이 순서가 중요한 이유는 **무효화(invalidation)** 때문이다. TanStack Query의 `invalidateQueries`는 기본적으로 prefix matching으로 동작한다.
 
 ```tsx
 // 모든 todos 관련 쿼리 무효화
@@ -154,7 +154,7 @@ queryClient.invalidateQueries({ queryKey: ['todos', 'list'] });
 
 ## queryKey 관리의 변천사
 
-여기까지가 queryKey의 동작 원리와 사용법에 관한 이야기였다. 이제 본격적으로 **queryKey 관리가 어떤 흐름으로 변경되었을까?** 라는 질문으로 넘어가자.
+여기까지가 queryKey의 동작 원리와 사용법에 관한 이야기였다. 이제 queryKey 관리가 어떤 흐름으로 바뀌어 왔는지 본다.
 
 필자가 실무에서 거쳐온 단계를 시간순으로 정리해보겠다.
 
@@ -290,7 +290,7 @@ queryClient.invalidateQueries(queries.users.detail('abc'));   // 특정 항목
 
 ### queryOptions (v5 공식)
 
-TanStack Query v5의 가장 중요한 변화 중 하나가 바로 `queryOptions` API의 도입이다. v4에서 v5로 넘어오면서 모든 hook의 인자가 단일 객체로 통일되었는데, 이 변화의 진짜 목적은 그 객체를 **재사용 가능한 단위**로 빼낼 수 있게 만드는 것이었다.
+TanStack Query v5의 가장 중요한 변화 중 하나가 바로 `queryOptions` API의 도입이다. v4에서 v5로 넘어오면서 모든 hook의 인자가 단일 객체로 통일되었는데, 이 변화의 진짜 목적은 그 객체를 재사용 가능한 단위로 빼낼 수 있게 만드는 것이었다.
 
 ```tsx
 import { queryOptions } from '@tanstack/react-query';
@@ -311,12 +311,12 @@ queryClient.setQueryData(userDetailOptions('abc').queryKey, newUser);
 
 처음 보면 "이게 뭐가 다르지? 그냥 객체를 함수로 감싼 것 같은데?"라는 생각이 든다. TkDodo도 [The Query Options API](https://tkdodo.eu/blog/the-query-options-api) 글에서 이 점을 인정한다. 런타임에서는 정말로 받은 객체를 그대로 돌려줄 뿐이다.
 
-진짜 효율적인 일은 **타입 시스템 안에서** 일어난다. 이어서 이야기해보자.
+진짜 효율적인 일은 타입 시스템 안에서 일어난다. 이어서 이야기해보자.
 
 
 ## queryOptions의 DataTag
 
-`queryOptions`가 단순한 헬퍼가 아닌 이유는, **반환된 queryKey에 데이터 타입 정보를 심어두기 때문이다.** 이 메커니즘을 TanStack Query 내부에서는 `DataTag`라고 부른다.
+`queryOptions`는 단순한 헬퍼가 아니다. 반환된 queryKey에 데이터 타입 정보를 심어 둔다. 이 메커니즘을 TanStack Query 내부에서는 `DataTag`라고 부른다.
 
 대략적인 구현은 이렇다.
 
@@ -345,9 +345,9 @@ const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // Use
 
 물론 한계도 있다. `getQueriesData`처럼 여러 쿼리를 한 번에 가져오는 메서드는 결과가 이질적인 튜플 배열이라 타입 추론이 적용되지 않는다. 그리고 `unique symbol`을 사용하기 때문에 `.d.ts` 생성 시 모노레포 환경에서 TS4023 에러가 날 수 있는데, 이는 `dataTagSymbol`을 명시적으로 import해서 우회한다.
 
-여기까지의 메커니즘을 정리하면 한 가지 사실이 분명해진다. **queryOptions의 타입 추론은 queryKey와 queryFn이 한 자리에서 함께 선언되어 있다는 사실에 전적으로 의존한다.** queryFn의 반환 타입을 queryKey에 새겨 넣으려면, 둘이 같은 곳에서 선언되어야 하기 때문이다.
+**queryOptions의 타입 추론은 queryKey와 queryFn이 한 자리에서 함께 선언되어 있다는 사실에 전적으로 의존한다.** queryFn의 반환 타입을 queryKey에 새겨 넣으려면, 둘이 같은 곳에서 선언되어야 하기 때문이다.
 
-이 점은 query key factory의 설계 방향에 묵직한 함의를 던진다. 이전 세대의 패턴들은 queryKey 관리를 별도의 추상화 단위로 떼어내는 데 무게를 두었다. 그런데 v5의 권고는 정반대이다. **queryKey와 queryFn을 한 단위로 다시 묶는 것**이다. TkDodo는 이를 두고 "queryKey와 queryFn을 분리한 것은 실수였다"고까지 표현한다. 키는 결국 함수가 사용하는 의존성의 모음이고, 둘은 떼어놓을 수 없는 관계이기 때문이다.
+이 점은 query key factory의 설계 방향을 바꾼다. 이전 세대의 패턴들은 queryKey 관리를 별도의 추상화 단위로 떼어내는 데 무게를 두었다. 그런데 v5는 정반대로 queryKey와 queryFn을 한 단위로 다시 묶으라고 권한다. TkDodo는 이를 두고 "queryKey와 queryFn을 분리한 것은 실수였다"고까지 표현한다. 키는 결국 함수가 사용하는 의존성의 모음이고, 둘은 떼어놓을 수 없는 관계이기 때문이다.
 
 
 ## 실무에서 쓰는 queryOptions 합성 패턴
@@ -404,7 +404,7 @@ const { data: title } = useQuery({
 
 v4 시절의 일반적인 패턴은 도메인별 커스텀 훅을 만드는 것이었다.
 
-이 방식의 문제는, **prefetch가 필요해지는 순간 같은 정의를 또 한 번 작성해야 한다는 것**이었다. `useTodoDetail`은 hook이라 컴포넌트 밖에서 호출할 수 없으니, 라우터의 loader나 이벤트 핸들러에서는 다시 `queryClient.prefetchQuery({ queryKey: [...], queryFn: ... })`를 적어야 했다.
+이 방식의 문제는, prefetch가 필요해지는 순간 같은 정의를 또 한 번 작성해야 한다는 것이었다. `useTodoDetail`은 hook이라 컴포넌트 밖에서 호출할 수 없으니, 라우터의 loader나 이벤트 핸들러에서는 다시 `queryClient.prefetchQuery({ queryKey: [...], queryFn: ... })`를 적어야 했다.
 
 `queryOptions`를 쓰면 이 중복이 사라진다.
 
@@ -455,7 +455,7 @@ queryOptions({
 });
 ```
 
-이 패턴이 왜 유용할까? TkDodo의 [Leveraging the Query Function Context](https://tkdodo.eu/blog/leveraging-the-query-function-context)에 따르면, **queryKey와 queryFn의 의존성을 강제로 동기화**할 수 있기 때문이다.
+이 패턴이 왜 유용할까? TkDodo의 [Leveraging the Query Function Context](https://tkdodo.eu/blog/leveraging-the-query-function-context)에 따르면, queryKey와 queryFn의 의존성을 강제로 동기화할 수 있기 때문이다.
 
 ```tsx
 const sortBy = 'name';
@@ -468,7 +468,7 @@ queryOptions({
 
 이 코드는 queryFn이 외부 변수에 의존하고 있는 위험한 코드다. 그리고 `sortBy`가 바뀌어도 캐시가 갱신되지 않는다. 키에 의존성을 안 넣었기 때문이다. 그런데 `queryFn`이 외부 클로저에서 변수를 끌어다 쓰는 한, 이런 실수는 언제든 일어날 수 있다.
 
-해결책은 단순하다. `queryFn`이 외부 변수에 의존하지 않게 만드는 것이다. **모든 의존성을 queryKey에서 꺼내 쓰면**, queryKey에 안 들어간 변수는 애초에 함수 안에서 쓸 수 없게 된다.
+해결책은 단순하다. `queryFn`이 외부 변수에 의존하지 않게 만드는 것이다. 모든 의존성을 queryKey에서 꺼내 쓰면, queryKey에 안 들어간 변수는 애초에 함수 안에서 쓸 수 없게 된다.
 
 ```tsx
 queryOptions({
@@ -477,23 +477,23 @@ queryOptions({
 });
 ```
 
-이렇게 짜두면 의존성이 새로 생겼을 때 queryKey에 안 넣고는 함수 안에서 쓸 방법이 없다. 컴파일러가 "그런 키 없는데?"라고 잡아준다. 키와 함수의 동기화를 컨벤션이 아니라 **타입 시스템에 위임**하는 것이다.
+이렇게 짜두면 의존성이 새로 생겼을 때 queryKey에 안 넣고는 함수 안에서 쓸 방법이 없다. 컴파일러가 "그런 키 없는데?"라고 잡아준다. 키와 함수의 동기화를 컨벤션 대신 타입 시스템에 맡기는 셈이다.
 
 
 ## 어디까지 분리할 것인가
 
 여기까지 읽으면 한 가지 의문이 들 수 있다. "그럼 모든 쿼리를 다 `queryOptions`로 빼야 하나?"
 
-필자의 답은 늘 그렇듯, **"상황에 따라 다르다"** 이다.
+필자의 답은 늘 그렇듯, "상황에 따라 다르다"이다.
 
-기억해둘 것은, **추상화가 늘 좋은 것은 아니라는 점**이다. 한 번만 쓰이는 쿼리를 굳이 도메인 factory로 빼면, 코드를 읽는 사람이 두 파일을 오가야 할 뿐이다. queryKey 관리 패턴의 진화는 "더 정교한 도구를 항상 써야 한다"가 아니라, **"필요해진 시점에 사다리를 한 칸씩 올라갈 선택지가 있다"** 는 의미로 받아들이는 게 좋다.
+**추상화가 늘 좋은 것은 아니다.** 한 번만 쓰이는 쿼리를 굳이 도메인 factory로 빼면, 코드를 읽는 사람이 두 파일을 오가야 할 뿐이다. queryKey 관리 패턴의 진화는 "더 정교한 도구를 항상 써야 한다"가 아니라, "필요해진 시점에 사다리를 한 칸씩 올라갈 선택지가 있다"는 의미로 받아들이는 게 좋다.
 
 
 ## 마무리
 
-정리하면, queryKey는 **TanStack Query가 비동기 데이터를 식별하고 캐싱하는 가장 근본적인 단위**이다. 그 작은 배열 안에는 캐시 슬롯의 식별자, 의존성 배열, 무효화의 범위, v5에 들어와서는 데이터 타입 정보까지 응축되어 있다. 그리고 이 한 점에 그렇게 많은 책임이 모여 있기 때문에, 어떻게 작성하고 어떻게 관리할지가 코드베이스 전체의 인지 부하에 직결된다.
+정리하면, queryKey는 TanStack Query가 비동기 데이터를 식별하고 캐싱하는 가장 근본적인 단위이다. 그 작은 배열 안에는 캐시 슬롯의 식별자, 의존성 배열, 무효화의 범위, v5에 들어와서는 데이터 타입 정보까지 응축되어 있다. 그리고 이 한 점에 그렇게 많은 책임이 모여 있기 때문에, 어떻게 작성하고 어떻게 관리할지가 코드베이스 전체의 인지 부하에 직결된다.
 
-각 단계는 그 시점에 누군가가 마주친 실제 문제에 대한 답이었다. 그래서 단순히 "지금은 v5니까 무조건 `queryOptions`만 쓰면 된다"가 아니라, **"내 코드베이스가 지금 어떤 단계의 문제를 겪고 있는가"** 를 먼저 보는 게 맞는 순서이다. 인라인 배열로도 충분한 프로젝트에 도메인 factory를 도입하는 것은 그 자체로 과잉 설계가 될 수 있다.
+각 단계는 그 시점에 누군가가 마주친 실제 문제에 대한 답이었다. 그래서 단순히 "지금은 v5니까 무조건 `queryOptions`만 쓰면 된다"가 아니라, "내 코드베이스가 지금 어떤 단계의 문제를 겪고 있는가"를 먼저 보는 게 맞는 순서이다. 인라인 배열로도 충분한 프로젝트에 도메인 factory를 도입하는 것은 그 자체로 과잉 설계가 될 수 있다.
 
 이 글을 읽는 독자 분들도 자신의 프로젝트에서 한 번쯤 점검해보시길 바란다. queryKey가 코드 전체에 어떻게 흩어져 있는지, 무효화는 어떤 방식으로 이루어지고 있는지, 그리고 그 구조가 지금의 팀 규모와 도메인 복잡도에 맞는지를 말이다.
 

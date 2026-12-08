@@ -9,7 +9,7 @@ description: "Tres casos en que reintentar en un fallback de react-error-boundar
 keywords: "ErrorBoundary no reintenta, QueryErrorResetBoundary, retryOnMount, resetErrorBoundary, onReset, React.lazy error al cargar chunk, error en useSuspenseQuery, react-error-boundary"
 locale: es
 translationOf: '251128'
-sourceHash: fcf6001b4010f388052cef96f91df83091e0a33fd111de033ea9cf622021a566
+sourceHash: 8c4aa9c061177ff42d8478526cb765bbc1196f725521b5b4297507cfa23ab8d9
 ---
 
 En esta entrada quiero hablar de **por qué el botón de reintentar de un `ErrorBoundary` no hace nada**.
@@ -25,7 +25,7 @@ Hay tres causas, y cada una se resuelve en un sitio distinto. Tienen una cosa en
 
 ### El error de query que reset limpia
 
-Lo único que hace `resetErrorBoundary()` es devolver a su sitio el estado interno del `ErrorBoundary` (`didCatch`). Cuando los children se vuelven a montar, el hook de la query vuelve a leer la caché. Pero esa query está **clavada en la caché en estado de error.** Así que el hook lanza el mismo error enseguida, durante el render, y el `ErrorBoundary` vuelve a dibujar el fallback.
+Lo único que hace `resetErrorBoundary()` es devolver a su sitio el estado interno del `ErrorBoundary` (`didCatch`). Cuando los children se vuelven a montar, el hook de la query vuelve a leer la caché. Pero esa query está clavada en la caché en estado de error. Así que el hook lanza el mismo error enseguida, durante el render, y el `ErrorBoundary` vuelve a dibujar el fallback.
 
 Por qué usa el error viejo en lugar de volver a pedir también está en el código. `errorBoundaryUtils.js` apaga así la nueva petición al remontar.
 
@@ -35,7 +35,7 @@ if (options.suspense || throwOnError) {
 }
 ```
 
-Hay que leer primero la guarda de fuera. **Esta condición solo afecta a las queries que lanzan.** Si una query con `suspense`, o con `throwOnError` activado, se monta mientras `isReset()` es falso, `retryOnMount` pasa a `false` y la nueva petición queda apagada. Un `useQuery` que no lanza no entra ahí y, al volver a montarse, simplemente vuelve a pedir.
+Hay que leer primero la guarda de fuera. Esta condición solo afecta a las queries que lanzan. Si una query con `suspense`, o con `throwOnError` activado, se monta mientras `isReset()` es falso, `retryOnMount` pasa a `false` y la nueva petición queda apagada. Un `useQuery` que no lanza no entra ahí y, al volver a montarse, simplemente vuelve a pedir.
 
 Ahora bien, apagar `retryOnMount` solo tiene efecto en una query que nunca tuvo datos en la caché, es decir, una query que falló en su primera carga. Una query que ya tenía datos, al fallar, queda con `isInvalidated` en verdadero, se trata como stale y vuelve a pedir al remontarse gracias a `refetchOnMount`. Los errores de query de los que habla este artículo son fallos de la primera carga.
 
@@ -43,7 +43,7 @@ Eso no significa que la nueva petición quede apagada para siempre. Mientras se 
 
 ![Arriba, el flujo cuando onReset no está conectado: clic en reintentar, ErrorBoundary liberado, remontaje, vuelve a lanzar el error de la caché, y desde la última casilla una flecha roja vuelve a la primera con la etiqueta el mismo fallback. Abajo, el flujo cuando onReset sí está conectado: clic en reintentar, onReset y la llamada a reset(), ErrorBoundary liberado y remontaje, nueva petición, encadenados en una sola dirección con flechas azules](1.png?w=720)
 
-**`retryOnMount` solo se apaga en la query subida a un `ErrorBoundary`, y por eso hay que limpiar el `ErrorBoundary` y la query a la vez.** Quien levanta la bandera que lee `isReset()` es `QueryErrorResetBoundary`. Si abres el código, el estado es un solo booleano.
+`retryOnMount` solo se apaga en la query subida a un `ErrorBoundary`, y por eso hay que limpiar el `ErrorBoundary` y la query a la vez. Quien levanta la bandera que lee `isReset()` es `QueryErrorResetBoundary`. Si abres el código, el estado es un solo booleano.
 
 ```js
 reset: () => {

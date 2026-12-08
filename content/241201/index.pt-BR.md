@@ -8,14 +8,14 @@ description: "Biome versus ESLint e Prettier: desempenho de linting e formataç�
 keywords: "Biome vs ESLint, Biome vs Prettier, migração para Biome, comparação de linters JavaScript, linter baseado em Rust, ferramentas de desenvolvimento frontend"
 locale: pt-BR
 translationOf: '241201'
-sourceHash: 817da6c8efe14e3c4cb096fa4601a39a9942936ef701ac5bad67c2982e97d4fa
+sourceHash: cb1b191b74d978cea158ab26c55850ab915856d53f458fb4a09bb7effa403c05
 ---
 
 Neste post, quero falar sobre uma ferramenta chamada Biome.
 
 A equipe em que trabalho enfrentava bastante dificuldade para manter um estilo de código consistente em um ambiente no qual as pessoas usavam IDEs diferentes, como WebStorm e VSCode. Também era trabalhoso gerenciar arquivos de configuração separados para cada IDE, e as revisões de código frequentemente recebiam comentários sobre diferenças de formatação sem relação com a lógica.
 
-Nesse cenário, as regras de formatação do ESLint foram marcadas como Deprecated, e tivemos que procurar uma nova alternativa. A combinação **Prettier + ESLint** exigia configurações adicionais para evitar conflitos entre as ferramentas, enquanto o **@stylistic/eslint-plugin-ts** ainda estava em uma fase inicial de adoção pela comunidade e não tinha estabilidade suficientemente comprovada. Foi então que o Biome chamou nossa atenção.
+Nesse cenário, as regras de formatação do ESLint foram marcadas como Deprecated, e tivemos que procurar uma nova alternativa. A combinação Prettier + ESLint exigia configurações adicionais para evitar conflitos entre as ferramentas, enquanto o @stylistic/eslint-plugin-ts ainda estava em uma fase inicial de adoção pela comunidade e não tinha estabilidade suficientemente comprovada. Foi então que o Biome chamou nossa atenção.
 
 Mas o que exatamente é o Biome e será que ele realmente pode substituir o ESLint e o Prettier?
 
@@ -23,7 +23,7 @@ Mas o que exatamente é o Biome e será que ele realmente pode substituir o ESLi
 
 O Biome é uma toolchain all-in-one para projetos web. Ele oferece, em uma única ferramenta, formatação e linting integrados para código JavaScript, TypeScript, JSX, CSS, JSON, GraphQL e muito mais. Sua filosofia central é cumprir, com um único binário, os papéis que tradicionalmente ficavam divididos entre ESLint e Prettier.
 
-O antecessor do Biome foi o [Rome](https://github.com/rome/tools). A **Rome Tools Inc.** começou com grandes ambições depois de captar US$ 4,5 milhões em investimento de venture capital em 2021, mas, em meados de 2023, demitiu todos os funcionários e arquivou o repositório. Depois disso, os principais contributors fizeram um fork do projeto e o relançaram como Biome em agosto de 2023. Deixando para trás a imagem do Rome de “prometer demais e entregar de menos”, o projeto vem conquistando confiança com releases práticas e constantes.
+O antecessor do Biome foi o [Rome](https://github.com/rome/tools). A Rome Tools Inc. começou com grandes ambições depois de captar US$ 4,5 milhões em investimento de venture capital em 2021, mas, em meados de 2023, demitiu todos os funcionários e arquivou o repositório. Depois disso, os principais contributors fizeram um fork do projeto e o relançaram como Biome em agosto de 2023. Deixando para trás a imagem do Rome de “prometer demais e entregar de menos”, o projeto vem conquistando confiança com releases práticas e constantes.
 
 Sua característica mais marcante é ter sido escrito em Rust. Mais adiante, veremos em detalhes a diferença que isso faz no desempenho.
 
@@ -31,13 +31,19 @@ Sua característica mais marcante é ter sido escrito em Rust. Mais adiante, ver
 
 Há três motivos principais para escolher o Biome.
 
-**Uma única ferramenta cuida tanto da formatação quanto do linting.** Com a combinação ESLint + Prettier, eram necessárias configurações adicionais, como `eslint-config-prettier`, para evitar conflitos de regras entre as duas ferramentas. O Biome elimina essa complexidade pela raiz.
+### Uma única ferramenta
 
-**O desempenho é impressionante.** Segundo os benchmarks oficiais, ele é cerca de 35 vezes mais rápido que o Prettier e aproximadamente 15 vezes mais rápido que o ESLint. Mais adiante, vamos comparar diretamente o que esses números representam na prática.
+Uma única ferramenta cuida tanto da formatação quanto do linting. Com a combinação ESLint + Prettier, eram necessárias configurações adicionais, como `eslint-config-prettier`, para evitar conflitos de regras entre as duas ferramentas. O Biome elimina essa complexidade pela raiz.
+
+### Desempenho
+
+O desempenho é impressionante. Segundo os benchmarks oficiais, ele é cerca de 35 vezes mais rápido que o Prettier e aproximadamente 15 vezes mais rápido que o ESLint. Mais adiante, vamos comparar diretamente o que esses números representam na prática.
 
 ![Comparativo de formatação do site do Biome: 0,41 s contra 14,35 s do Prettier em 171.127 linhas de 2.104 arquivos, cerca de 35 vezes mais rápido](1.png)
 
-**Ele é compatível com as ferramentas existentes.** O Biome oferece cerca de 97% de compatibilidade de formatação com o Prettier e inclui nativamente as principais regras do ESLint. Regras de plugins usados com frequência, como `eslint-plugin-react-hooks` e `eslint-plugin-jsx-a11y`, também vêm integradas, o que torna a migração relativamente tranquila.
+### Compatibilidade com as ferramentas existentes
+
+Ele é compatível com as ferramentas existentes. O Biome oferece cerca de 97% de compatibilidade de formatação com o Prettier e inclui nativamente as principais regras do ESLint. Regras de plugins usados com frequência, como `eslint-plugin-react-hooks` e `eslint-plugin-jsx-a11y`, também vêm integradas, o que torna a migração relativamente tranquila.
 
 ## Como usar?
 
@@ -80,20 +86,20 @@ Dizer apenas que é rápido não torna a diferença muito concreta, então compa
 ![Servidor de desenvolvimento do Vite com Biome, pronto em 506 ms](biome1.png)  ![Servidor de desenvolvimento do Vite com ESLint e Prettier, pronto em 630 ms](lint1.png)
 
 
-O Biome levou **506ms**, enquanto o ESLint + Prettier levou **630ms**, resultando em um tempo de execução cerca de 20% menor.
+O Biome levou 506ms, enquanto o ESLint + Prettier levou 630ms, resultando em um tempo de execução cerca de 20% menor.
 
 ### Tempo de build de um projeto Vite
 
 ![Build do Vite com Biome: 117,13 segundos](biome2.png) ![Build do Vite com ESLint e Prettier: 131,48 segundos](lint2.png)
 
 
-O Biome levou **117.13s**, enquanto o ESLint + Prettier levou **131.48s**, resultando em um tempo de build cerca de 10% menor.
+O Biome levou 117.13s, enquanto o ESLint + Prettier levou 131.48s, resultando em um tempo de build cerca de 10% menor.
 
 ### Tarefa de linting
 
 ![Execução de lint com Biome: 0,79 segundo e 0,470 segundo de CPU](biome3.png) ![Execução de lint com ESLint: 16,32 segundos e 8,600 segundos de CPU](lint3.png)
 
-A maior diferença apareceu na tarefa de linting. O Biome levou **0.79s** (CPU 0.470s), enquanto o ESLint levou **16.32s** (CPU 8.600s), ou seja, **o Biome apresentou um desempenho cerca de 20 vezes mais rápido**. O uso da CPU também foi muito mais eficiente.
+A maior diferença apareceu na tarefa de linting. O Biome levou 0.79s (CPU 0.470s), enquanto o ESLint levou 16.32s (CPU 8.600s), ou seja, **o Biome apresentou um desempenho cerca de 20 vezes mais rápido**. O uso da CPU também foi muito mais eficiente.
 
 A diferença já é perceptível no ambiente de desenvolvimento, mas se torna ainda mais drástica quando uma pipeline de CI/CD verifica centenas de arquivos. Como o Biome pode executar seu binário diretamente, sem instalação via npm, ele também reduz o tempo de cold start do CI.
 
@@ -142,7 +148,7 @@ O desempenho e a praticidade do Biome são claramente atraentes. No entanto, nã
 
 ### Quando o Biome é uma boa opção
 
-- Quando você mantém uma **base de código de grande escala** em que o desempenho de build e linting é importante
+- Quando você mantém uma base de código de grande escala em que o desempenho de build e linting é importante
 - Quando quer reduzir o tempo de verificação de código em uma pipeline de CI/CD
 - Quando está cansado da complexidade de configurar ESLint + Prettier
 - Quando está iniciando um projeto novo e quer uma configuração de ferramentas simples
@@ -153,9 +159,9 @@ Minha equipe também mantinha um projeto de grande escala no qual o linting cons
 
 **A maior limitação é o ecossistema de plugins.** O ESLint tem milhares de plugins da comunidade, enquanto o Biome se concentra em regras integradas. Muitas regras de plugins importantes, como `eslint-plugin-react`, `eslint-plugin-react-hooks`, `eslint-plugin-jsx-a11y`, `eslint-plugin-unicorn` e `typescript-eslint`, vêm incluídas, mas nem todas as regras de cada plugin foram portadas. Um sistema de plugins baseado em GritQL foi anunciado para o Biome v2, porém ainda está em fase experimental. Projetos que dependem de regras específicas de frameworks, como `@next/eslint-plugin-next` ou `eslint-plugin-angular`, precisam abordar a migração com cautela.
 
-**Também é preciso verificar o escopo do suporte a linguagens.** JavaScript, TypeScript, JSX, CSS, JSON e GraphQL têm suporte estável, mas, nos arquivos SFC (Single File Component) do Vue e do Svelte, apenas o bloco `<script>` tem suporte parcial. HTML, YAML e Markdown ainda não são compatíveis.
+Também é preciso verificar o escopo do suporte a linguagens. JavaScript, TypeScript, JSX, CSS, JSON e GraphQL têm suporte estável, mas, nos arquivos SFC (Single File Component) do Vue e do Svelte, apenas o bloco `<script>` tem suporte parcial. HTML, YAML e Markdown ainda não são compatíveis.
 
-**Não podemos esquecer que o ESLint também está evoluindo.** O Flat Config (`eslint.config.js`), introduzido no ESLint v9 em abril de 2024, simplificou significativamente a complexidade do antigo formato `.eslintrc`. Além disso, com os lançamentos de `@eslint/json` em outubro de 2024 e `@eslint/css` em fevereiro de 2025, o ESLint vem expandindo o linting para linguagens além do JavaScript. O projeto ESLint Stylistic (`@stylistic/eslint-plugin`) oferece a opção de cuidar da formatação somente com o ESLint, sem o Prettier. Assim, a vantagem “all-in-one” do Biome está sendo um pouco reduzida pela evolução do ecossistema do ESLint.
+Não podemos esquecer que o ESLint também está evoluindo. O Flat Config (`eslint.config.js`), introduzido no ESLint v9 em abril de 2024, simplificou significativamente a complexidade do antigo formato `.eslintrc`. Além disso, com os lançamentos de `@eslint/json` em outubro de 2024 e `@eslint/css` em fevereiro de 2025, o ESLint vem expandindo o linting para linguagens além do JavaScript. O projeto ESLint Stylistic (`@stylistic/eslint-plugin`) oferece a opção de cuidar da formatação somente com o ESLint, sem o Prettier. Assim, a vantagem “all-in-one” do Biome está sendo um pouco reduzida pela evolução do ecossistema do ESLint.
 
 Também vale lembrar a história da transição do Rome para o Biome. Os transtornos enfrentados pelos usuários existentes quando o Rome foi arquivado mostram como a sustentabilidade de um projeto é importante na escolha de uma ferramenta. Felizmente, o Biome é financiado pelo OpenCollective e pelo GitHub Sponsors e mantém um ritmo constante de releases.
 

@@ -8,7 +8,7 @@ description: "Refactoring the meeting room reservation app from the second Toss 
 keywords: "Toss Frontend Fundamentals, frontend refactoring, React component decomposition, code review, Toss mock exam, frontend architecture"
 locale: en
 translationOf: '260328'
-sourceHash: e223abfa19a4e42bb48ead8a7d57e219a11ce1b64807d43b9dbd2706a16ad406
+sourceHash: f995dda85160a153d6fe7fa9a32ffdcba4724b9ed77ec76796cbf63365e20000
 ---
 
 In this post, I want to share my experience refactoring the project from the second Toss Frontend Fundamentals mock exam.
@@ -20,14 +20,14 @@ In the end, I spent two days on the refactoring. Here are my reflections on the 
 
 ## My First Encounter with the Code
 
-The first thing I did after opening the code was **read the test specifications**. Tests are the most honest documentation of what an application is supposed to do. I skimmed through `App.easy.spec.tsx` and `App.hard.spec.tsx` to understand the application's overall requirements.
+The first thing I did after opening the code was read the test specifications. Tests are the most honest documentation of what an application is supposed to do. I skimmed through `App.easy.spec.tsx` and `App.hard.spec.tsx` to understand the application's overall requirements.
 
 I then turned to the implementation itself, where two monolithic components immediately stood out.
 
 - `ReservationStatusPage` was a component of 385 lines, with date selection, timeline visualization, reservation detail tooltips, the user's reservation list, and cancellation functionality all packed into a single file.
 - `RoomBookingPage` was a component of roughly 300 lines, with filters, the room list, reservation creation logic, and URL parameter synchronization all tangled together.
 
-As I read through the code, rather than immediately deciding that it “needed improvement,” I first focused on **classifying the characteristics of the code**. I distinguished between code that contained domain knowledge, code that behaved like a utility, and code that belonged purely to the UI layer.
+As I read through the code, rather than immediately deciding that it “needed improvement,” I first focused on classifying the characteristics of the code. I distinguished between code that contained domain knowledge, code that behaved like a utility, and code that belonged purely to the UI layer.
 
 ```typescript
 // 도메인 정보: 장비 라벨, 타임 슬롯 등 비즈니스 상수
@@ -62,7 +62,7 @@ I planned to carry out the refactoring in the following order.
 5. **Separate the UI layer**: divide components into coherent units by concern
 6. **Abstract and separate concerns**: handle errors/loading and manage query keys
 
-I chose this order so I could work **from the outside of the dependency structure inward**. The idea was to organize the infrastructure—the server code and utilities—first, establish the domain models next, and refine the UI last. If I split the UI components first, I might end up moving still-unorganized domain logic and query code back and forth across multiple components.
+I chose this order so I could work from the outside of the dependency structure inward. The idea was to organize the infrastructure—the server code and utilities—first, establish the domain models next, and refine the UI last. If I split the UI components first, I might end up moving still-unorganized domain logic and query code back and forth across multiple components.
 
 With the strategy in place, it was time to execute it one step at a time.
 
@@ -83,7 +83,7 @@ export function formatYYYYMMDD(date: Date): string {
 }
 ```
 
-It was a small change, but it was an important first commit in the refactoring. Starting with the most independent part with the fewest side effects and confirming that the tests still passed served as a kind of **warm-up**.
+It was a small change, but it was an important first commit in the refactoring. Starting with the most independent part with the fewest side effects and confirming that the tests still passed served as a kind of warm-up.
 
 ### Extracting the React Query Hooks
 
@@ -131,7 +131,7 @@ export interface Reservation {
 }
 ```
 
-Why is separating domain models important? When business logic is coupled to UI components, changing that logic requires inspecting the component's rendering logic as well. When it exists independently in a `models/` directory, changes to business rules can be made separately from the UI. Perfect separation is difficult in practice, of course, but the key is at least to create a structure where people can predict that **“this logic will be here.”**
+Why is separating domain models important? When business logic is coupled to UI components, changing that logic requires inspecting the component's rendering logic as well. When it exists independently in a `models/` directory, changes to business rules can be made separately from the UI. Perfect separation is difficult in practice, of course, but you can at least create a structure where people can predict that “this logic will be here.”
 
 Once the domain models were separated, how much lighter could the UI become?
 
@@ -151,7 +151,7 @@ ReservationStatusPage/
     └── MyReservation.tsx        # 내 예약 목록 + 취소
 ```
 
-My criterion for separating the code was **“Does this code have independent meaning?”** Timeline visualization is an independent concern: it takes reservation data for a date and renders a grid. The user's reservation list is another independent concern: it retrieves and cancels the user's reservations. There was no reason for them to live in the same file.
+My criterion for separating the code was “Does this code have independent meaning?” Timeline visualization is an independent concern: it takes reservation data for a date and renders a grid. The user's reservation list is another independent concern: it retrieves and cancels the user's reservations. There was no reason for them to live in the same file.
 
 After the split, `index.tsx` served only as an **orchestrator**. It managed state, displayed messages, and composed the child components, while delegating the actual data fetching and rendering details to those components.
 
@@ -182,7 +182,7 @@ This was the part I wrestled with most during the mock exam.
 
 The logic that determines whether a room is available combines several conditions: whether its capacity is sufficient, whether it has the required equipment, whether it is on the preferred floor, and whether its schedule overlaps with another reservation. In the original code, all of these conditions were written inline inside a single `filter` callback.
 
-When I extracted this logic into `models/roomFilter.ts`, I separated each condition into a **named function**.
+When I extracted this logic into `models/roomFilter.ts`, I separated each condition into a named function.
 
 ```typescript
 const isEnoughCapacity = (room: Room, attendees: number) => room.capacity >= attendees;
@@ -208,9 +208,9 @@ export function filterAvailableRooms(rooms: Room[], reservations: Reservation[],
 }
 ```
 
-The key here was that I extracted a condition into a function **only when there was a clear name for the abstraction**. Names such as `isEnoughCapacity` and `hasRequiredEquipment` let readers predict what the functions do without seeing their implementations. If the name had to be vague, like `processRoomConditions`, the abstraction could instead impose additional cognitive load on the reader.
+**I extracted a condition into a function only when there was a clear name for the abstraction.** Names such as `isEnoughCapacity` and `hasRequiredEquipment` let readers predict what the functions do without seeing their implementations. If the name had to be vague, like `processRoomConditions`, the abstraction could instead impose additional cognitive load on the reader.
 
-This is not to say that my approach is the one correct answer. My criterion was simply **“Can I predict the behavior from the function name alone?”** If so, I abstracted it. If not, I thought leaving it inline might actually make the code easier to read.
+This is not to say that my approach is the one correct answer. My criterion was simply “Can I predict the behavior from the function name alone?” If so, I abstracted it. If not, I thought leaving it inline might actually make the code easier to read.
 
 ### searchParams vs. Form State
 
@@ -231,7 +231,7 @@ useEffect(() => {
 }, [date, startTime, endTime, ...]);
 ```
 
-I initially tried managing it as a form with `react-hook-form` and `zod`. Ultimately, however, I removed them and replaced them with a `useBookingParams` hook that uses **searchParams as the Single Source of Truth**.
+I initially tried managing it as a form with `react-hook-form` and `zod`. Ultimately, however, I removed them and replaced them with a `useBookingParams` hook that uses searchParams as the **Single Source of Truth**.
 
 ```typescript
 // useBookingParams: searchParams가 곧 상태
@@ -255,9 +255,9 @@ export function useBookingParams() {
 }
 ```
 
-The core rationale for this decision was that **“it does not make sense for these states to evolve separately.”** If `useState` and `searchParams` each hold their own state, they can fall out of sync depending on when synchronization occurs. If searchParams alone holds the state, however, the URL becomes the application state and the synchronization problem disappears entirely. As a bonus, sharing the URL reproduces the same filter state for another user.
+The rationale for this decision was the judgment that “it does not make sense for these states to evolve separately.” If `useState` and `searchParams` each hold their own state, they can fall out of sync depending on when synchronization occurs. If searchParams alone holds the state, however, the URL becomes the application state and the synchronization problem disappears entirely. As a bonus, sharing the URL reproduces the same filter state for another user.
 
-I found similar considerations in other participants' retrospectives. **“We standardized on URL searchParams as the Single Source of Truth,” and “We chose to consolidate the individual filter props into a single `filter` object.”** The expressions differed, but the underlying recognition was the same: **“Scattered state needs to be grouped into a single concept.”**
+I found similar considerations in other participants' retrospectives. “We standardized on URL searchParams as the Single Source of Truth,” and “We chose to consolidate the individual filter props into a single `filter` object.” The expressions differed, but the underlying recognition was the same: “Scattered state needs to be grouped into a single concept.”
 
 
 ## Resilience
@@ -308,26 +308,32 @@ This makes it possible to use them in the form `useSuspenseQueries({ queries: [r
 
 After completing the refactoring, I took a step back and reflected. What was this mock exam trying to evaluate?
 
-While reading other participants' retrospectives, I noticed an interesting common thread. Nearly every post included the sentence **“Code is not read; it is predicted.”** Our brains do not interpret code one line at a time. We read by making predictions based on patterns accumulated through experience, and cognitive load rises sharply when those predictions are violated.
+While reading other participants' retrospectives, I noticed an interesting common thread. Nearly every post included the sentence “Code is not read; it is predicted.” Our brains do not interpret code one line at a time. We read by making predictions based on patterns accumulated through experience, and cognitive load rises sharply when those predictions are violated.
 
-From this perspective, the mock exam was assessing not merely coding ability, but the collaborative skill of **“making code as predictable as possible for your colleagues.”** (Perhaps the ability to read the minds of exam authors and coworkers is the true mark of a software engineer.)
+From this perspective, the mock exam was assessing not merely coding ability, but the collaborative skill of “making code as predictable as possible for your colleagues.” (Perhaps the ability to read the minds of exam authors and coworkers is the true mark of a software engineer.)
 
-Looking through other participants' retrospectives, I related to comments such as **“Understanding code written by someone else is not easy,” and “Designing the interface first is important, but that approach can falter when you face a vast existing codebase.”** I had a similar experience. When existing code already works, there is a temptation to rationalize its structure: “It already works, so why bother?” But the point of the mock exam was to move past that temptation and judge the code by **“how quickly someone other than me can understand it, and whether I can assess and solve the problem using my own judgment.”**
+Looking through other participants' retrospectives, I related to comments such as “Understanding code written by someone else is not easy,” and “Designing the interface first is important, but that approach can falter when you face a vast existing codebase.” I had a similar experience. When existing code already works, there is a temptation to rationalize its structure: “It already works, so why bother?” But in the mock exam, I had to move past that temptation and judge the code by “how quickly someone other than me can understand it, and whether I can assess and solve the problem using my own judgment.”
 
 
 ## What I Learned from Refactoring
 
-**The order of refactoring shapes the outcome.** Working from the outside—the infrastructure—inward to the UI was a safe path that kept the process from becoming tangled midway through. Once the utilities and domain models were organized, splitting the components made each component's dependencies clear.
+### Refactoring Order
 
-**The criterion for abstraction is the name.** If the name of an extracted function or variable can explain its behavior, it is worth abstracting. If the name must remain vague, leaving the code inline may be the better choice.
+The order of refactoring shapes the outcome. Working from the outside—the infrastructure—inward to the UI was a safe path that kept the process from becoming tangled midway through. Once the utilities and domain models were organized, splitting the components made each component's dependencies clear.
 
-**Where state lives is architecture.** State that needs to move together should live in the same place. Using searchParams alone as the source of truth is structurally healthier than synchronizing `useState` with `searchParams`.
+### The Criterion for Abstraction
+
+The criterion for abstraction is the name. If the name of an extracted function or variable can explain its behavior, it is worth abstracting. If the name must remain vague, leaving the code inline may be the better choice.
+
+### Where State Lives
+
+Where state lives is architecture. State that needs to move together should live in the same place. Using searchParams alone as the source of truth is structurally healthier than synchronizing `useState` with `searchParams`.
 
 
 ## Closing Thoughts
 
-After finishing the task, I discussed it with two colleagues. Things I had not noticed while examining the code alone began to emerge as I worked through my thoughts in conversation. The moment someone asked “Why did you do it that way?” about a structural choice I had taken for granted, gaps in my reasoning that I had not recognized became visible.
+After finishing the task, I discussed it with two colleagues. Things I had not noticed while examining the code alone began to emerge as I talked my thoughts through. The moment someone asked “Why did you do it that way?” about a structural choice I had taken for granted, I saw gaps in my reasoning that I had not recognized.
 
-It is true that AI is dramatically reducing the time required to write and review code. Even so, experiences like this are precisely why I believe code reviews and daily meetings remain important. AI can verify the consistency of code, but pointing out **“Here is the perspective you missed”** ultimately falls to colleagues who share the same context. Discovering what I could not see, then using that discovery to make the product more stable—is that not the essence of collaboration?
+It is true that AI is greatly reducing the time required to write and review code. Even so, experiences like this are precisely why I believe code reviews and daily meetings remain important. AI can verify the consistency of code, but pointing out “Here is the perspective you missed” ultimately falls to colleagues who share the same context. Discovering what I could not see, then using that discovery to make the product more stable—is that not the essence of collaboration?
 
-There is no single correct answer when writing code as part of solving a problem. Other participants who took the same mock exam followed different paths, each with their own rationale. What matters is being able to explain **“why the code was written this way.”** I encourage readers to look at their own code through the eyes of someone seeing it for the first time. That perspective may be the most powerful standard for determining code quality.
+There is no single correct answer when writing code as part of solving a problem. Other participants who took the same mock exam followed different paths, each with their own rationale. **What matters is whether you can explain “why the code was written this way.”** I encourage readers to look at their own code through the eyes of someone seeing it for the first time. That perspective may be the most powerful standard for determining code quality.

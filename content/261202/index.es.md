@@ -8,7 +8,7 @@ description: 'Traducción de "The Big List of Slop" de Ohad Ravid: 10 patrones d
 keywords: 'AI slop, código generado por IA, revisión de código con LLM, antipatrones en revisión de código, Parse don''t validate, change-detector test, Ohad Ravid, The Big List of Slop'
 locale: es
 translationOf: '261202'
-sourceHash: c29bd69e281a0ddff4e722404742094cbad08e6b0f6c3c25b67b4128ffaa8fba
+sourceHash: 48ec49ed851b4ce4948e718dc7c775a4d98bfef8ed18caefb7f661047bd26acc
 ---
 
 En esta publicación quiero traducir el artículo de Ohad Ravid [The Big List of Slop](https://ohadravid.github.io/posts/2026-11-list-of-slop/).
@@ -87,7 +87,7 @@ El slop típico consiste en añadir aquí una comprobación de que la lista de v
  bisect(data, 3)
 ```
 
-- **🤖🤖⚪**: Slop clásico. No aporta valor, pero tampoco es incorrecto, e incluso detectaría una versión descarriada de `make_sorted_list`. Probablemente por eso parte del código TDD tiene esta pinta.
+- **🤖🤖⚪**: Es slop clásico, que no aporta valor pero tampoco es incorrecto, e incluso detectaría una versión descarriada de `make_sorted_list`. Probablemente por eso parte del código TDD tiene esta pinta.
 - **😐**: Hay más líneas que leer y más tests que ejecutar, y aun así algunos edge cases pueden colarse (solo parece que no pueden).
 
 **Remedio**: Según lo expresivo que sea tu lenguaje, borra la comprobación o usa un tipo que garantice que la lista está ordenada.
@@ -173,7 +173,7 @@ def test_validate_stuff():
 
 **Remedio**: Cada test debe generar valor para el accionista. El accionista eres tú. Borra los tests que no generen valor.
 
-### ☣️ Insanity-Driven Tests (🤖🤖🤖)
+## ☣️ Insanity-Driven Tests (🤖🤖🤖)
 
 Si subes el volumen de la paranoia hasta el 11, también puedes testear todas y cada una de las líneas de una función.
 
@@ -222,7 +222,7 @@ def process_bar(bar: Bar) -> (int, dict):
     return 1, {"task_took_ms": now() - t0, "missed": ...}
 ```
 
-- **💥**: Es de los malos, y por algo pasó de moda. Evítalo a toda costa. Si lo subes a producción, te arrepentirás.
+- **💥**: Es de los malos, y por algo pasó de moda. Si lo subes a producción te arrepentirás, así que evítalo a toda costa.
 
 **Remedio**: Hazlo o no lo hagas (Do or do not). Si algo es importante, hay que darle tipos, documentación, atención y esfuerzo. Si no lo es, hay que eliminarlo.
 

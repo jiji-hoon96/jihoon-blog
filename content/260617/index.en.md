@@ -9,16 +9,16 @@ description: 'Why I built Kalyx, a headless React DatePicker, and how it differs
 keywords: 'Kalyx, React DatePicker, headless DatePicker, React date picker timezone, ISO 8601 UTC date string, date off by one day bug, DST bug JavaScript, fast-check property testing, react-day-picker alternative'
 locale: en
 translationOf: '260617'
-sourceHash: 623e415de2fed4e1a482540920a8081dd7a4923f5cd41f61f749302cba79cc1d
+sourceHash: 3dbce00a68ac242df7989949dd0c79928c7f76775ae31e9557b0abb3d7a1a10e
 ---
 
-In this post, I want to talk about **Kalyx**, the headless React DatePicker library I built.
+In this post, I want to talk about Kalyx, the headless React DatePicker library I built.
 
 This is a rewrite of a retrospective I wrote in June 2026. The original post's headline claim, "seven pickers behind one API, smaller than a single calendar from a competing library," turned out on re-examination to be half wrong and half not a differentiator. So I am reorganizing it in three parts: why I built it, how it differs from existing options, and a technical definition.
 
-To give the conclusion first, what sets Kalyx apart is not the number of components but its **value model**. The reference versions are `@kalyx/react` 1.4.7 and `@kalyx/core` 1.4.8 (MIT, React 19 only), and code excerpts come from the [GitHub repository](https://github.com/jiji-hoon96/kalyx) at `main` as of 2026-09-16 (`0bb302e`).
+To give the conclusion first, what sets Kalyx apart is not the number of components but its value model. The reference versions are `@kalyx/react` 1.4.7 and `@kalyx/core` 1.4.8 (MIT, React 19 only), and code excerpts come from the [GitHub repository](https://github.com/jiji-hoon96/kalyx) at `main` as of 2026-09-16 (`0bb302e`).
 
-## I wanted to use date pickers declaratively
+## Why I built it
 
 I had two reasons for building it. I wanted to use complex, hard-to-use date libraries in a more declarative and simple way, and I wanted to learn how such a library is built on the inside. "Hard to use" is vague, so I went back to each library's type definitions to check whether the places I got stuck are still there in the latest versions.
 
@@ -38,7 +38,9 @@ It is a well-crafted union, but branches multiply as modes are added, and the co
 
 ### Where value types and timezones leak
 
-react-datepicker and react-day-picker pass native `Date` objects around. Both do have an IANA `timeZone` prop. react-datepicker requires the optional peer `date-fns-tz` and react-day-picker's is experimental, but either way the value type is still `Date`. Because a `Date` is interpreted in the runtime's local timezone, in Seoul, `new Date(2026, 3, 15)` run through `toISOString()` gives `2026-04-14T15:00:00.000Z`. You pick April 15, and the server sees the 14th. react-datepicker's ["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) issue was opened in September 2017 and closed in December 2025.
+react-datepicker and react-day-picker pass native `Date` objects around. Both do have an IANA `timeZone` prop. react-datepicker requires the optional peer `date-fns-tz` and react-day-picker's is experimental, but either way the value type is still `Date`.
+
+Because a `Date` is interpreted in the runtime's local timezone, in Seoul, `new Date(2026, 3, 15)` run through `toISOString()` gives `2026-04-14T15:00:00.000Z`. You pick April 15, and the server sees the 14th. react-datepicker's ["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) issue was opened in September 2017 and closed in December 2025.
 
 On the other side, Ark UI and React Aria use `@internationalized/date` objects such as `CalendarDate` and `ZonedDateTime`. The semantics are precise, but in an app where form state and server responses are all strings, conversion code appears at every boundary.
 
@@ -71,7 +73,7 @@ The following was verified on 2026-09-16 by installing the latest version of eac
 
 react-day-picker states in its [official guide](https://daypicker.dev/guides/timepicker) that "DayPicker does not include a built-in time picker." The MUI size includes `@mui/material` and emotion, so if you already have a MUI app, the increase is much smaller.
 
-### Complete headless options already exist
+### Complete headless options that already exist
 
 The rows that matter in the table are Ark UI and React Aria. [Ark UI](https://ark-ui.com/docs/components/date-picker) offers single, multiple, and range selection plus month- and year-level selection through a dot notation composition API such as `DatePicker.Root`. [React Aria](https://react-aria.adobe.com/DatePicker) is Adobe's accessibility-focused implementation. So Kalyx's niche is narrower than I first thought.
 
@@ -79,7 +81,7 @@ The rows that matter in the table are Ark UI and React Aria. [Ark UI](https://ar
 
 Still, "values are strings, which is nice" is a weak claim. A `CalendarDate` becomes a string with a single `toString()`. The differentiator is not the format but **the contract that the string is always a real moment (an instant) and never mixed up with a calendar cell (a coordinate), and the tests that keep that contract**.
 
-### Re-measuring bundle size with one method
+### Bundle size measured with one method
 
 The bundle size on the README badge was not a quantity you could compare with other libraries. The badge's roughly 19.5KB is a single file in `@kalyx/react`'s `dist`, and that file leaves `@kalyx/core`, `@kalyx/adapter-date-fns`, and `@floating-ui/react` as external imports. I had placed that number next to other libraries' numbers that included their dependencies.
 
@@ -112,9 +114,11 @@ Here is the consumer-facing API. `value` and `onChange` use `string | null`, and
 </DatePicker>
 ```
 
-### Values are instants, calendar cells are coordinates
+### Instants and calendar coordinates
 
-Two kinds of ISO strings with the same format flow through Kalyx. A **coordinate** is a single cell of the calendar grid, written as `YYYY-MM-DDT00:00:00.000Z` but carrying no notion of timezone. Grid computation runs only in UTC, so it is independent of the runtime environment. An **instant** is the value that leaves through `onChange`: the actual moment that is midnight of that day in `displayTimezone`. The same January 15 is `2026-01-15T05:00:00.000Z` in New York and `2026-01-14T15:00:00.000Z` in Seoul.
+Two kinds of ISO strings with the same format flow through Kalyx. A **coordinate** is a single cell of the calendar grid, written as `YYYY-MM-DDT00:00:00.000Z` but carrying no notion of timezone. Grid computation runs only in UTC, so it is independent of the runtime environment.
+
+An **instant** is the value that leaves through `onChange`: the actual moment that is midnight of that day in `displayTimezone`. The same January 15 is `2026-01-15T05:00:00.000Z` in New York and `2026-01-14T15:00:00.000Z` in Seoul.
 
 ![The calendar coordinate 2026-01-15T00:00:00.000Z becomes the New York and Seoul instants through civilMidnightFromUtcDay, and returns to the coordinate through calendarDayFromInstant.](2.png?w=720)
 
@@ -198,7 +202,7 @@ If they differ, it re-reads both candidates in that zone and checks which matche
 
 "Gaps move forward, ambiguity takes the earlier one" matches the `disambiguation` default `"compatible"` described in [MDN's Temporal.ZonedDateTime documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime). Why the 1.4.7 London row is off is covered later.
 
-### The adapter boundary is 21 string methods
+### The string adapter boundary
 
 If core computes timezones, what do date-fns or dayjs handle? Date arithmetic and parsing. That boundary, `DateAdapter`, has 21 methods, and every date argument and return value is an ISO string.
 
@@ -219,11 +223,13 @@ Four methods accept a timezone, `format`, `isSameDay`, `startOfDay`, and `today`
 
 The two entry points also split along this boundary. The default entry, `@kalyx/react`, calls `setDefaultAdapter(DateFnsAdapter)` at module load, so it works right after installation (`packages/react/src/index.ts:9-11`). `@kalyx/react/headless` has no such call and is bundled separately, so no date-fns code gets in.
 
-This boundary shape came at a price. In June 2026, I shelved a Temporal adapter. Temporal's value lies in **types carrying meaning**, as with `PlainDate` and `ZonedDateTime`, but when the boundary is a string, that meaning cannot pass through. Wrapping it would only flatten it into a string, so I judged there was no correctness gain. Looking back, the problem from the previous section, "coordinates and instants are the same `string`," is exactly what Temporal solves in the type system with `PlainDate` and `Instant`. The string boundary made swapping adapters easy, but in exchange it closed off the path to solving this with types.
+This boundary shape came at a price. In June 2026, I shelved a Temporal adapter. Temporal's value lies in types carrying meaning, as with `PlainDate` and `ZonedDateTime`, but when the boundary is a string, that meaning cannot pass through. Wrapping it would only flatten it into a string, so I judged there was no correctness gain.
 
-### Seven pickers are combinations of three contexts
+Looking back, the problem from the previous section, "coordinates and instants are the same `string`," is exactly what Temporal solves in the type system with `PlainDate` and `Instant`. The string boundary made swapping adapters easy, but in exchange it closed off the path to solving this with types.
 
-Kalyx ships seven pickers: DatePicker, RangePicker, TimePicker, DateTimePicker, MonthPicker, YearPicker, and WeekPicker. What matters is not the count but **the fact that the seven are not independent implementations**. There are only three contexts: `DatePickerContext`, `RangePickerContext`, and `TimePickerContext`.
+### Seven pickers built from three contexts
+
+Kalyx ships seven pickers: DatePicker, RangePicker, TimePicker, DateTimePicker, MonthPicker, YearPicker, and WeekPicker, but the seven are not implemented separately. There are only three contexts: `DatePickerContext`, `RangePickerContext`, and `TimePickerContext`.
 
 | Picker | Root that holds state | Context | Where the difference comes from |
 | --- | --- | --- | --- |
@@ -265,13 +271,13 @@ In positive-offset zones the two shifts cancelled out and it happened to be righ
 
 The mechanisms differ, but both broke the same rule: convert only once per direction, with the function assigned to that direction.
 
-This incident widened core's round-trip property tests from "a few representative zones" to "every zone the runtime knows." (Component tests on the React side still use representative zones such as `America/New_York`.) **Defects that only appear where the sign flips are not caught by sampling.**
+This incident widened core's round-trip property tests from "a few representative zones" to "every zone the runtime knows." (Component tests on the React side still use representative zones such as `America/New_York`.) Defects that only appear where the sign flips are not caught by sampling.
 
 ### London's 01:30 resolved late
 
 The third came up while I extended this post's DST table to other zones. 1.4.7 started measuring the offset at the point where the requested time is read as UTC, and in zones whose post-transition offset is 0 or more, that point is already past the transition, so it converged on the later offset. Checking every transition from 2020 to 2045 in 418 zones against temporal-polyfill, 1,908 of the 3,395 overlap transitions resolved to the later instant, across 84 zones. (All 3,394 gap transitions were correct, and New York, with its negative offset, just happened to land on the right side.)
 
-In [#226](https://github.com/jiji-hoon96/kalyx/pull/226) I changed it to read one day before and after, released it as `@kalyx/core` 1.4.8, and kept the same comparison as `timezone.dst-oracle.test.ts`. (temporal-polyfill is used only in tests.) The source comment that wrongly said `'earlier'` now says `'compatible'`. Once again, **the samples were concentrated on one sign.**
+In [#226](https://github.com/jiji-hoon96/kalyx/pull/226) I changed it to read one day before and after, released it as `@kalyx/core` 1.4.8, and kept the same comparison as `timezone.dst-oracle.test.ts`. (temporal-polyfill is used only in tests.) The source comment that wrongly said `'earlier'` now says `'compatible'`. Once again, the samples were concentrated on one sign.
 
 ### The 3KB spent on correctness
 
@@ -283,7 +289,7 @@ Size was a selling point shown on the README badge. A date picker that slips by 
 
 ## Not the conclusion I started with
 
-What I wanted was to use complex date libraries declaratively. After building Kalyx, I found that declarative composition APIs and complete headless options already existed. The remaining difference lay deeper. **Fix the value as a single instant, narrow conversion between coordinates and instants to two functions, and guard that round trip with tests in every timezone.** The Intl-based DST handling, the string adapter boundary, and the seven pickers built from three contexts are the consequences of that decision.
+What I wanted was to use complex date libraries declaratively. After building Kalyx, I found that declarative composition APIs and complete headless options already existed. The remaining difference lay deeper. **Kalyx fixes the value as a single instant, narrows conversion between coordinates and instants to two functions, and guards that round trip with tests in every timezone.** The Intl-based DST handling, the string adapter boundary, and the seven pickers built from three contexts are the consequences of that decision.
 
 Measured against my goal of learning, the biggest lesson was how to claim that something is "correct." The original post's bundle comparison was measuring different quantities, and the test that passed in Seoul was wrong in New York. Unless you also record what you measured and which samples you checked against, numbers easily turn into bragging.
 

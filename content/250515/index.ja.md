@@ -9,10 +9,10 @@ description: "React SchedulerがrequestIdleCallback、requestAnimationFrame、se
 keywords: "requestIdleCallback, MessageChannel, React Scheduler, setTimeout 4ms, Reactスケジューラーの仕組み, shouldYieldToHost, requestAnimationFrame, React Fiber"
 locale: ja
 translationOf: '250515'
-sourceHash: 2b9882e6b7b4a6ad16bcb679ac72102e95b7c50101ea3ffda6bbc08e3c63f7ca
+sourceHash: fc25c7ef3cb6d19d2a5964bc69db4ce3db19ba8d4244d573c5040013c6402ccb
 ---
 
-今回の記事では、**ReactがrequestIdleCallbackではなくMessageChannelで作業を予約する理由**について話してみたい。
+今回の記事では、ReactがrequestIdleCallbackではなくMessageChannelで作業を予約する理由について話してみたい。
 
 Fiberを学ぶなかで「ブラウザーが暇なときに少しずつ働く」という説明を読んだのに、実際のReactのソースコードでは`MessageChannel`に出会って混乱したフロントエンド開発者に向けた記事である。先に答えを書くと、`requestIdleCallback`はReactが望むほど頻繁には呼ばれず、`setTimeout`はネストすると4msを超える遅延が付く。そのためReactのSchedulerパッケージは、ブラウザーでは人為的な遅延なしに次のマクロタスクを予約できる`MessageChannel`を使う。その4msが実際にどれほど大きいかは、headless Chromeで測った数字で確かめる。
 
@@ -21,13 +21,15 @@ Fiberを学ぶなかで「ブラウザーが暇なときに少しずつ働く」
 
 Fiberの概念を説明するときには、`requestIdleCallback`で作業を分けて実行するコードがよく使われる。ブラウザーにやることがないたびに作業単位を一つずつ処理するモデルである。Reactも最初は実際にこのAPIを使っており、今の形にたどり着くまでにいくつかのPRを経た。
 
-- **2017年1月**：ネイティブの`requestIdleCallback`を使い、ないブラウザーでは`requestAnimationFrame`と`postMessage`で模倣したpolyfillを使うようにした（[PR #8833](https://github.com/facebook/react/pull/8833)）。SafariのようにこのAPIがないブラウザーは、最初からpolyfillが担っていた。Safariの正式版には[2026年10月現在もこのAPIがない](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback#browser_compatibility)。
-- **2018年3月と4月**：ネイティブAPIがあってもpolyfillを使うフラグを入れた。Andrew ClarkはPR本文で、それまで悩まされてきたstarvation（作業が実行の機会を得られず後回しにされ続ける現象）の問題をpolyfillが減らすかを試すためだと書き、再現が難しいので確実なことは言いにくいと付け加えた（[PR #12385](https://github.com/facebook/react/pull/12385)）。1か月後、社内でネイティブ実装より良いと判断してフラグを削除し、polyfillに確定した（[PR #12648](https://github.com/facebook/react/pull/12648)）。
+- **2017年1月**：ネイティブの`requestIdleCallback`を使い、ないブラウザーでは`requestAnimationFrame`と`postMessage`で模倣したpolyfillを使うようにした（[PR #8833](https://github.com/facebook/react/pull/8833)）。SafariのようにこのAPIがないブラウザーは、最初からpolyfillが担っており、Safariの正式版には[2026年10月現在もこのAPIがない](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback#browser_compatibility)。
+- **2018年3月と4月**：ネイティブAPIがあってもpolyfillを使うフラグを入れた。Andrew ClarkはPR本文で、それまで悩まされてきたstarvation（作業が実行の機会を得られず後回しにされ続ける現象）の問題をpolyfillが減らすかを試すためだと書き、再現が難しいので確実なことは言いにくいと付け加え（[PR #12385](https://github.com/facebook/react/pull/12385)）、1か月後、社内でネイティブ実装より良いと判断してフラグを削除し、polyfillに確定した（[PR #12648](https://github.com/facebook/react/pull/12648)）。
 - **2018年11月**：polyfillが`window`に送っていたmessageイベントを`MessageChannel`に移した。`window`に送ると、ページのほかのmessageハンドラーまで毎フレーム呼ばれるからだ（[PR #14234](https://github.com/facebook/react/pull/14234)）。
 - **2019年7月**：次のvsyncを推測してフレームの終わりに譲る方式の代わりに、messageイベントの中で5ms働いて譲るループを実験フラグとして入れた（[PR #16214](https://github.com/facebook/react/pull/16214)）。このループは`requestAnimationFrame`をまったく使わない。
 - **2019年8月と11月**：8月に性能テストでmessageループのほうがCPU利用効率が良かったという報告（[PR #16271](https://github.com/facebook/react/pull/16271)、マージされず）があり、それを経て11月にrAF実装を削除した（[PR #17252](https://github.com/facebook/react/pull/17252)）。
 
-starvationがなぜ起きるかは、`requestIdleCallback`の定義から推し量れる。[W3C仕様](https://w3c.github.io/requestidlecallback/)はアイドル期間（idle period）をブラウザーが決めるものとし、フレームとフレームの間の余った時間をその例の一つに挙げる。アニメーション中はこの期間が頻繁に来るが、60Hzの画面では普通16msより短い。メインスレッドが長いタスクで忙しければこれさえ減り、Reactの作業はその分後回しになると筆者は見ている。Dan Abramovも2018年8月のissueコメントで、ReactがこのAPIを使うのをやめた理由を「it's not as aggressive as we need」と書いている（[facebook/react#11171](https://github.com/facebook/react/issues/11171#issuecomment-417349573)）。
+starvationがなぜ起きるかは、`requestIdleCallback`の定義から推し量れる。[W3C仕様](https://w3c.github.io/requestidlecallback/)はアイドル期間（idle period）をブラウザーが決めるものとし、フレームとフレームの間の余った時間をその例の一つに挙げる。アニメーション中はこの期間が頻繁に来るが、60Hzの画面では普通16msより短い。メインスレッドが長いタスクで忙しければこれさえ減り、Reactの作業はその分後回しになると筆者は見ている。
+
+Dan Abramovも2018年8月のissueコメントで、ReactがこのAPIを使うのをやめた理由を「it's not as aggressive as we need」と書いている（[facebook/react#11171](https://github.com/facebook/react/issues/11171#issuecomment-417349573)）。
 
 その後の`requestAnimationFrame`方式を捨てた理由はPR #16214の本文にある。この方式は次のvsync（ディスプレイが画面を更新する周期に合わせた信号）のタイミングを推測しなければならなかった。最初は30fpsを仮定してフレーム長を33.33msとし、連続する二つのフレーム間隔がどちらもそれより短ければ、二つのうち長いほうにフレーム長を縮めた。今回のフレームの締め切りは、フレームが始まった時刻にこの長さを足した値だった（[PR #17252直前のSchedulerHostConfig.default.js](https://github.com/facebook/react/blob/6dc2734b41aef944e457eaa23ae218952fce0a54/packages/scheduler/src/forks/SchedulerHostConfig.default.js#L123-L336)）。フレーム長を縮める規則しかなかったので、PR本文のとおり、ページを開いた後にリフレッシュレートが上がることは検知できても、下がることは検知できなかった。
 
@@ -35,7 +37,7 @@ messageループはvsync周期のどこにいても5msごとに譲る。PR本文
 
 ## MessageChannel
 
-rAFを取り除いたあとに残った予約手段が**MessageChannel**だ。以下はReact v19.3.0の[Scheduler.js 530〜561行](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/forks/Scheduler.js#L530-L561)で、コメントは削った。
+rAFを取り除いたあとに残った予約手段がMessageChannelだ。以下はReact v19.3.0の[Scheduler.js 530〜561行](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/forks/Scheduler.js#L530-L561)で、コメントは削った。
 
 ```js
 let schedulePerformWorkUntilDeadline;

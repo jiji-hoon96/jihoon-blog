@@ -9,10 +9,10 @@ description: "How TanStack Query judges new queryKey arrays equal: hashKey seria
 keywords: "queryKey comparison, hashKey, queryHash, TanStack Query cache key, React Query queryKey order, queryKeyHashFn, JSON.stringify sorted keys, QueryCache"
 locale: en
 translationOf: '251230'
-sourceHash: 47c18317b91a4b6f5d16479d680433d97c9f8ee7a016da28cd3387dd9417f417
+sourceHash: 163e68d3c019b1cb49dea6e8125430cba9ffebcdd726c5514afc51ff82cdb5ae
 ---
 
-In this post, I want to talk about **how TanStack Query decides that two queryKeys are the same key**.
+In this post, I want to talk about how TanStack Query decides that two queryKeys are the same key.
 
 This is for TanStack Query users who have wondered why a queryKey, which is created as a new array on every render, does not cause a cache miss every time, and whether object key order or `undefined` values affect the cache, and by the end you will know the rule that makes two keys equal and how that rule affects the cache. To give the conclusion first, TanStack Query uses the string produced by serializing the queryKey with `hashKey` as the cache key, and in that process object key order is ignored while array element order is preserved.
 
@@ -21,13 +21,15 @@ A queryKey is the array TanStack Query uses as the basis for managing the query 
 
 ## Inside QueryCache
 
-According to TkDodo's [Inside React Query](https://tkdodo.eu/blog/inside-react-query), `QueryCache` is ultimately just **an in-memory data structure**. In the v5 [official implementation](https://github.com/TanStack/query/blob/%40tanstack%2Fquery-core%405.104.1/packages/query-core/src/queryCache.ts), that data structure is not a plain object but a `Map<string, Query>`. The field is typed as `QueryStore`, and the constructor assigns it a `new Map<string, Query>()`. Entries are stored and looked up with `queryHash` as the key. The key is the serialized form of the queryKey (`queryHash`), and the value is an instance of the `Query` class. The code and output in this post are based on `@tanstack/query-core` 5.104.1.
+According to TkDodo's [Inside React Query](https://tkdodo.eu/blog/inside-react-query), `QueryCache` is ultimately just an in-memory data structure. In the v5 [official implementation](https://github.com/TanStack/query/blob/%40tanstack%2Fquery-core%405.104.1/packages/query-core/src/queryCache.ts), that data structure is not a plain object but a `Map<string, Query>`.
+
+The field is typed as `QueryStore`, and the constructor assigns it a `new Map<string, Query>()`. Entries are stored and looked up with `queryHash` as the key. The key is the serialized form of the queryKey (`queryHash`), and the value is an instance of the `Query` class. The code and output in this post are based on `@tanstack/query-core` 5.104.1.
 
 Unlike the plain object that older versions used, a `Map` never collides with keys inherited from a prototype.
 
-What happens each time `useQuery` is called is straightforward. **The queryKey is converted into a hash, and that hash is used to look it up in the Map.** If an entry exists, TanStack Query retrieves the cached `Query` instance. Otherwise, it creates a new one and calls `set`.
+What happens each time `useQuery` is called is straightforward. The queryKey is converted into a hash, and that hash is used to look it up in the Map. If an entry exists, TanStack Query retrieves the cached `Query` instance. Otherwise, it creates a new one and calls `set`.
 
-This naturally leads to another question: **why serialize the queryKey into a string at all?** Why not use the array itself as the key, as in `Map<QueryKey, Query>`?
+But why serialize the queryKey into a string at all? Why not use the array itself as the key, as in `Map<QueryKey, Query>`?
 
 The answer lies in JavaScript's equality model. A native `Map` compares keys using **reference equality**. Even when their contents are identical, objects at different locations in memory are treated as different keys.
 
@@ -37,9 +39,9 @@ m.set(['user', 1], 'alice');
 m.get(['user', 1]); // undefined. 새로 만든 배열은 다른 참조다
 ```
 
-But in a React component, `useQuery({ queryKey: ['user', userId] })` **creates a new array instance on every render.** The queryKey arrays from the first and second renders are separate objects in memory even if their contents match. If the cache depended on reference equality, a component displaying the same data would miss the cache on every render.
+But in a React component, `useQuery({ queryKey: ['user', userId] })` creates a new array instance on every render. The queryKey arrays from the first and second renders are separate objects in memory even if their contents match. If the cache depended on reference equality, a component displaying the same data would miss the cache on every render.
 
-The solution to the problem caused by reference equality is simple: **convert reference equality into structural equality**. Create a deterministic string using only the contents of the queryKey, then use that string as the Map key. This restores the semantics we want: "equal contents mean the same key." `JSON.stringify` is simply the most straightforward tool for that conversion.
+**TanStack Query solves this by turning reference equality into structural equality.** Create a deterministic string using only the contents of the queryKey, then use that string as the Map key. This restores the semantics we want: "equal contents mean the same key." `JSON.stringify` is simply the most straightforward tool for that conversion.
 
 ## Key Sorting in hashKey
 
@@ -60,19 +62,21 @@ export function hashKey(queryKey: QueryKey | MutationKey): string {
 }
 ```
 
-It uses `JSON.stringify` with a [replacer callback](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_replacer_parameter) that **sorts the keys of plain objects lexicographically** before serialization. Strictly speaking, this is UTF-16 code unit order, the default comparison of `sort()`, so uppercase keys come before lowercase ones.
+It uses `JSON.stringify` with a [replacer callback](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_replacer_parameter) that sorts the keys of plain objects lexicographically before serialization. Strictly speaking, this is UTF-16 code unit order, the default comparison of `sort()`, so uppercase keys come before lowercase ones.
 
-This sorting is fundamental because string serialization carries an additional, stronger requirement: **semantically equivalent inputs must always produce the same string.** Ordinary `JSON.stringify`, however, preserves key order. `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` are semantically equivalent objects, but they serialize into different strings and therefore occupy different cache slots. That would bring back duplicate requests for the same data.
+Serializing to a string adds one more requirement: **semantically equivalent inputs must always produce the same string.** Ordinary `JSON.stringify`, however, preserves key order. `{ a: 1, b: 2 }` and `{ b: 2, a: 1 }` are semantically equivalent objects, but they serialize into different strings and therefore occupy different cache slots. That would bring back duplicate requests for the same data.
 
-The technique that consistently prevents this is a **canonical form**. It forces semantically equivalent inputs to map to exactly one representation. This is why the `hashKey` replacer sorts the keys of plain objects. By producing the same output regardless of input order, it makes semantically equivalent objects always become the same string. The reverse is not guaranteed, as we will see later.
+The technique that consistently prevents this is a **canonical form**. It forces semantically equivalent inputs to map to exactly one representation. That is why the `hashKey` replacer sorts the keys of plain objects. By producing the same output regardless of input order, it makes semantically equivalent objects always become the same string. The reverse is not guaranteed, as we will see later.
 
-The fact that arrays are not sorted is the other side of the same principle. An array is a data structure in which order itself carries meaning, so sorting it would destroy information. Object key order is incidental; array element order is intentional. `hashKey` treats the two accordingly. Maintainer TkDodo's advice in [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys) to structure a queryKey from the most generic to the most specific also follows from array order carrying meaning. The reason he gives is invalidation: keys that share the same leading part can all be invalidated at once with `['todos']`. That comparison is handled not by the hash but by prefix matching, which we will see later.
+The fact that arrays are not sorted is the other side of the same principle. An array is a data structure in which order itself carries meaning, so sorting it would destroy information. Object key order is incidental; array element order is intentional. `hashKey` treats the two accordingly.
 
-Key sorting applies only to **plain objects**. In the same file, `isPlainObject` checks whether `Object.prototype.toString` returns `[object Object]` and whether the prototype is `Object.prototype` (or `null`) to distinguish **plain object literals** from **class instances**. As a result, a literal such as `{ foo: 1 }` is sorted, while an instance created with `class User { ... }` passes through unsorted. If you put a class instance directly into a queryKey, its keys are not sorted, so it is serialized in the order its fields were assigned, and equal values can still produce different hashes.
+Maintainer TkDodo's advice in [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys) to structure a queryKey from the most generic to the most specific also follows from array order carrying meaning. The reason he gives is invalidation: keys that share the same leading part can all be invalidated at once with `['todos']`. That comparison is handled not by the hash but by prefix matching, which we will see later.
+
+Key sorting applies only to plain objects. In the same file, `isPlainObject` checks whether `Object.prototype.toString` returns `[object Object]` and whether the prototype is `Object.prototype` (or `null`) to distinguish plain object literals from class instances. As a result, a literal such as `{ foo: 1 }` is sorted, while an instance created with `class User { ... }` passes through unsorted. If you put a class instance directly into a queryKey, its keys are not sorted, so it is serialized in the order its fields were assigned, and equal values can still produce different hashes.
 
 Seen from the calling side, there are two results.
 
-### Object key order does not matter
+### Object key order
 
 ```tsx
 useQuery({ queryKey: ['todos', { status: 'done', page: 1 }], queryFn });
@@ -82,7 +86,7 @@ useQuery({ queryKey: ['todos', { page: 1, status: 'done' }], queryFn });
 
 Without key sorting, you would have to remember the key order every time you used an object literal.
 
-### Array element order matters
+### Array element order
 
 ```tsx
 useQuery({ queryKey: ['todos', status, page], queryFn });
@@ -127,7 +131,9 @@ Running other values the same way gives the following summary.
 
 The most dangerous ones are `Map` and `Set`. In the code above, data stored under `new Map([['a', 1]])` came back when looked up with `new Map([['b', 2]])`. Since there is no error, there is also no clue that the screen is rendering the wrong data.
 
-Only two cases surface as errors: `BigInt` and circular references. For circular references, the error depends on what forms the cycle. A cycle that runs only through plain objects ends in `RangeError: Maximum call stack size exceeded`, while a cycle that passes through even one array or class instance, as in `arr.push(arr)`, ends in `TypeError: Converting circular structure to JSON`. Because the replacer returns a new object for every plain object, the cycle detection in `JSON.stringify` never sees the same object twice, whereas the replacer returns arrays and class instances as is, so the cycle is caught. `Date`, on the other hand, becomes an ISO string through `toJSON`, so for cache lookup the same instant produces the same key, which makes it relatively safe.
+Only two cases surface as errors: `BigInt` and circular references. For circular references, the error depends on what forms the cycle. A cycle that runs only through plain objects ends in `RangeError: Maximum call stack size exceeded`, while a cycle that passes through even one array or class instance, as in `arr.push(arr)`, ends in `TypeError: Converting circular structure to JSON`.
+
+Because the replacer returns a new object for every plain object, the cycle detection in `JSON.stringify` never sees the same object twice, whereas the replacer returns arrays and class instances as is, so the cycle is caught. `Date`, on the other hand, becomes an ISO string through `toJSON`, so for cache lookup the same instant produces the same key, which makes it relatively safe.
 
 I once placed a `Date` directly in a key and spent a long time wondering, "Why is the cache refreshing even though it is the same instant?" A `Date` that points to the same instant becomes the same ISO string even if it is a different instance, so it produces the same hash. If a different key came out every time, the time itself was different, even if it looked like the same instant. Creating a `new Date()` during render puts a time that differs by milliseconds into every render, and each one becomes a new key.
 
@@ -136,7 +142,7 @@ So it is safest to put only strings, numbers, booleans, `null`, and arrays and p
 
 ## queryKeyHashFn
 
-There is an escape hatch from this constraint. Through the `queryKeyHashFn` option, TanStack Query lets you **replace the hash function itself**. Internally, `hashQueryKeyByOptions(queryKey, options)` branches: if `queryKeyHashFn` exists in the options, it calls that; otherwise, it calls the default `hashKey`.
+There is an escape hatch from this constraint. Through the `queryKeyHashFn` option, TanStack Query lets you replace the hash function itself. Internally, `hashQueryKeyByOptions(queryKey, options)` branches: if `queryKeyHashFn` exists in the options, it calls that; otherwise, it calls the default `hashKey`.
 
 Replacing it means substituting `hashKey` entirely. The key sorting described earlier goes away with it, so if you need sorting you have to implement it yourself. The case where this option is useful is a value that the default serialization throws on, such as `BigInt`. I ran the code below in the same environment.
 
@@ -186,7 +192,11 @@ So keys that are equal by hash are not guaranteed to be equal in a filter. A que
 
 ## Conclusion
 
-In short, TanStack Query does not compare queryKey array references. Instead, `hashKey` sorts plain object keys while serializing with `JSON.stringify`, and the resulting string (`queryHash`) becomes the key of a `Map`. As a result, object key order does not affect the cache, array element order does, and a property whose value is `undefined` is, for hashing, the same as an absent one. Most values that JSON cannot represent turn into other values without any error, so different keys silently become the same key. You can swap the hash function with `queryKeyHashFn`, but that also throws away key sorting, so it is safer to convert values into serializable ones when building the key. Filters such as invalidation, by default, skip the hash and match the structure of the queryKey from the front, so it is better not to expect keys that are equal by hash to be equal in a filter. In the end, cache lookups compare a key's content through `hashKey` and filters compare its leading part, so if you put only simple values whose meaning survives serialization into a queryKey, both comparisons behave as you expect.
+In short, TanStack Query does not compare queryKey array references. Instead, `hashKey` sorts plain object keys while serializing with `JSON.stringify`, and the resulting string (`queryHash`) becomes the key of a `Map`. As a result, object key order does not affect the cache, array element order does, and a property whose value is `undefined` is, for hashing, the same as an absent one.
+
+Most values that JSON cannot represent turn into other values without any error, so different keys silently become the same key. You can swap the hash function with `queryKeyHashFn`, but that also throws away key sorting, so it is safer to convert values into serializable ones when building the key. Filters such as invalidation, by default, skip the hash and match the structure of the queryKey from the front, so it is better not to expect keys that are equal by hash to be equal in a filter.
+
+In the end, cache lookups compare a key's content through `hashKey` and filters compare its leading part, so if you put only simple values whose meaning survives serialization into a queryKey, both comparisons behave as you expect.
 
 How this rule carries over to writing and managing queryKeys, that is, the path from inline arrays through query key factories to `queryOptions`, is covered in [queryKey](/260104).
 
