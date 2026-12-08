@@ -148,8 +148,7 @@ Biomeの性能と利便性は明らかに魅力的だ。しかし、すべての
 
 ### Biomeが適している場合
 
-- 大規模なコードベースを
-運用しており、ビルドやLintの性能が重要な場合
+- 大規模なコードベースを運用しており、ビルドやLintの性能が重要な場合
 - CI/CDパイプラインでコード検査の時間を短縮したい場合
 - ESLint + Prettierの設定の複雑さに疲れた場合
 - 新しいプロジェクトを始めるにあたり、簡潔なツール設定を求める場合
@@ -160,9 +159,9 @@ Biomeの性能と利便性は明らかに魅力的だ。しかし、すべての
 
 **プラグインエコシステムの制約が最も大きい。** ESLintには数千のコミュニティプラグインが存在するが、Biomeはビルトインルールを中心に運営されている。`eslint-plugin-react`、`eslint-plugin-react-hooks`、`eslint-plugin-jsx-a11y`、`eslint-plugin-unicorn`、`typescript-eslint`など主要プラグインのルールは相当数が内蔵されているものの、各プラグインのすべてのルールが移植されたわけではない。Biome v2ではGritQLベースのプラグインシステムの導入が予告されているが、まだ実験的な段階だ。`@next/eslint-plugin-next`や`eslint-plugin-angular`のようなフレームワーク固有のルールが不可欠なプロジェクトでは、慎重に移行する必要がある。
 
-言語サポートの範囲も確認が必要だ。 JavaScript、TypeScript、JSX、CSS、JSON、GraphQLは安定してサポートされているが、VueやSvelteのSFC（Single File Component）ファイルは`<script>`ブロックのみ部分的に対応している。HTML、YAML、Markdownはまだサポートされていない。
+言語サポートの範囲も確認が必要だ。JavaScript、TypeScript、JSX、CSS、JSON、GraphQLは安定してサポートされているが、VueやSvelteのSFC（Single File Component）ファイルは`<script>`ブロックのみ部分的に対応している。HTML、YAML、Markdownはまだサポートされていない。
 
-ESLintも進化していることを忘れてはいけない。 ESLint v9（2024年4月）で導入されたFlat Config（`eslint.config.js`）は、従来の`.eslintrc`方式の複雑さを大幅に軽減した。さらに`@eslint/json`（2024年10月）と`@eslint/css`（2025年2月）をリリースし、JavaScript以外の言語にもLintの範囲を広げている。ESLint Stylistic（`@stylistic/eslint-plugin`）プロジェクトは、PrettierなしでもESLintだけでフォーマットを処理できる選択肢を提供する。Biomeの「オールインワン」という利点が、ESLintエコシステムの進化によってやや薄まりつつある構図だ。
+ESLintも進化していることを忘れてはいけない。ESLint v9（2024年4月）で導入されたFlat Config（`eslint.config.js`）は、従来の`.eslintrc`方式の複雑さを大幅に軽減した。さらに`@eslint/json`（2024年10月）と`@eslint/css`（2025年2月）をリリースし、JavaScript以外の言語にもLintの範囲を広げている。ESLint Stylistic（`@stylistic/eslint-plugin`）プロジェクトは、PrettierなしでもESLintだけでフォーマットを処理できる選択肢を提供する。Biomeの「オールインワン」という利点が、ESLintエコシステムの進化によってやや薄まりつつある構図だ。
 
 また、RomeからBiomeへ移行した歴史も覚えておく必要がある。Romeがアーカイブされた際に既存ユーザーが経験した不便は、ツール選びにおいてプロジェクトの持続可能性がいかに重要かを示す事例だ。幸いBiomeはOpenCollectiveとGitHub Sponsorsによる資金で運営され、安定したリリースサイクルを維持している。
 

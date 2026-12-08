@@ -81,7 +81,7 @@ At its core, TanStack Query manages query caching for you based on query keys. Q
 
 **queryKey はシリアライズ可能で、そのデータに対して一意でなければならない。** 同じキーは同じデータを意味し、異なるデータには異なるキーが必要だ。この単純な規則が、キャッシュシステム全体の動作を決める。
 
-queryKey は依存配列としての役割も担う。 React の `useEffect` で依存配列が変わると副作用が再実行されるのと同じように、queryKey が変わると TanStack Query は自動的に新しいデータをフェッチする。
+queryKey は依存配列としての役割も担う。React の `useEffect` で依存配列が変わると副作用が再実行されるのと同じように、queryKey が変わると TanStack Query は自動的に新しいデータをフェッチする。
 
 ```tsx
 const { data } = useQuery({

@@ -83,7 +83,7 @@ Anthropic 提到的[案例](https://www.anthropic.com/engineering/managed-agents
 
 第二条线是我个人最感兴趣的部分。2026 年初的文章仿佛事先约好一样，全都聚向评估（eval）。
 
-想想原因就很自然。context 是否组织得当，harness 是否设计得好，cost 是否真的节省了，要用什么来确认？ agent 越是自主处理漫长而复杂的工作，人就越难逐项用肉眼确认。信任的依据会转向测量。因此，围绕评估的主题走到了前台。“如何设计 agent 评估”“如何消除评估本身的噪声”“如何处理 model 察觉评估后改变行为的 eval awareness”等等。
+想想原因就很自然。context 是否组织得当，harness 是否设计得好，cost 是否真的节省了，要用什么来确认？agent 越是自主处理漫长而复杂的工作，人就越难逐项用肉眼确认。信任的依据会转向测量。因此，围绕评估的主题走到了前台。“如何设计 agent 评估”“如何消除评估本身的噪声”“如何处理 model 察觉评估后改变行为的 eval awareness”等等。
 
 ![对比 pass@k 与 pass^k 的曲线图：试验次数增加时，pass@k 趋近 100%，pass^k 趋近 0%](4.png)
 

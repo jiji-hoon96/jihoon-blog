@@ -30,11 +30,11 @@ sourceHash: 7b03882cbf72611c4465bda86f9527ccb3c7707e126ad4073222ccdf39062e5b
 
 React 官方文档给出了更形式化的定义。页面标题就是 [“State: A Component's Memory”](https://react.dev/learn/state-a-components-memory)，展开来说，大致是指“组件在多次渲染之间保留（retain）数据，并在数据更新时触发 React 重新渲染的机制”。也就是说，这类数据不会随时间消失，会因某个事件而更新，并在更新时让 UI 重新绘制。
 
-还有一点需要指出：状态按组件实例彼此隔离。 即使页面上存在十个相同组件，它们也各自拥有独立状态。这个事实与后文“状态应该放在哪里”的讨论直接相关。
+还有一点需要指出：状态按组件实例彼此隔离。即使页面上存在十个相同组件，它们也各自拥有独立状态。这个事实与后文“状态应该放在哪里”的讨论直接相关。
 
 两种定义指向的是同一件事：“**会影响渲染，并随时间变化的值**”就是状态。不变的常量（constant）不是状态。构建时就固定下来的原始设计 token 不是状态，但由用户切换的深色模式是状态。（严格来说，值本身会根据深色/浅色主题这一状态完成 resolve，因此更准确的理解是，“主题选择”才是状态，token 则是映照该状态的镜子。）
 
-并非所有状态都存在于组件中。 有些状态存在 Cookie 中，有些存在 localStorage、sessionStorage 或 IndexedDB 中，还有些存在 URL 中。把服务端数据带到客户端并加以缓存，也会形成一种状态。浏览器自身维护的滚动位置和历史记录栈，在它们会决定应用行为时，也需要被当作状态处理。
+并非所有状态都存在于组件中。有些状态存在 Cookie 中，有些存在 localStorage、sessionStorage 或 IndexedDB 中，还有些存在 URL 中。把服务端数据带到客户端并加以缓存，也会形成一种状态。浏览器自身维护的滚动位置和历史记录栈，在它们会决定应用行为时，也需要被当作状态处理。
 
 
 ## 为什么如此棘手
@@ -58,7 +58,7 @@ React 官方文档给出了更形式化的定义。页面标题就是 [“State:
 
 [TanStack Query 官方文档](https://tanstack.com/query/latest/docs/framework/react/guides/does-this-replace-client-state)将 TanStack Query 定义为 Server State 库，用于管理服务端与客户端之间的异步工作；Redux、MobX、Zustand 等工具则被定义为 Client State 库。（它们虽然能够存储异步数据，但这样做效率不高。）
 
-**Server State 与 Client State 是不同的问题。** Server State 是异步的，可能被其他用户修改，并会随时间变得 stale。Client State 是同步的、受我们控制，并会在刷新后消失。（准确地说，页面 unload 时，JavaScript 运行时会重新启动，heap 内存中的组件树及其状态会一并被回收。 因此再次 mount 时，会从 `useState` 的初始值重新开始。）
+**Server State 与 Client State 是不同的问题。** Server State 是异步的，可能被其他用户修改，并会随时间变得 stale。Client State 是同步的、受我们控制，并会在刷新后消失。（准确地说，页面 unload 时，JavaScript 运行时会重新启动，heap 内存中的组件树及其状态会一并被回收。因此再次 mount 时，会从 `useState` 的初始值重新开始。）
 
 如果试图用同一种工具管理两者，就必须亲手实现缓存失效、后台刷新、乐观更新等模式。
 
@@ -146,7 +146,7 @@ Server State 的棘手之处，不在于工具，而在于数据的本质。
 
 这一行 URL 中已经包含了“鞋类商品按价格降序排列后的第 2 页”这一完整状态，无需再用 useState 单独保存。
 
-那么，什么时候适合用 URL 管理状态？URL 是公开接口。 密码、认证 token、用户不愿让他人看到的临时备忘等信息，都不应放入 URL。
+那么，什么时候适合用 URL 管理状态？URL 是公开接口。密码、认证 token、用户不愿让他人看到的临时备忘等信息，都不应放入 URL。
 
 此外，如果把变化过于频繁的值（每次输入都会变化的搜索词）直接写进 URL，历史记录栈就会被垃圾填满。这种情况下，应在 debounce 后再同步，仅在合适时使用 `push`，而对不应新增历史记录的更新使用 `replace`。
 
@@ -194,10 +194,10 @@ JSON.stringify({ value: undefined });
 
 `Date` 在 JSON 往返转换后会变成字符串，`Map`、`Set` 和 `undefined` 则可能丢失数据。默认情况下，`BigInt` 会让 `JSON.stringify` 抛出 `TypeError`，导致序列化直接失败。把对象存入外部存储时，必须始终留意哪些类型可能消失、改变或导致序列化失败，必要时应提供序列化适配器。
 
-外部状态最主要的问题是，React 无法自动检测它的变化。 即使向 localStorage 写入值，React 组件也不会重新渲染。解决这一问题通常有三种模式。
+外部状态最主要的问题是，React 无法自动检测它的变化。即使向 localStorage 写入值，React 组件也不会重新渲染。解决这一问题通常有三种模式。
 
-- 用自定义 hook（useLocalStorage）再封装一层，把外部状态同步为 React state。 这种方式轻量，但如果自行实现，就必须处理多标签页、SSR、tearing 等各种边界情况。
-- 使用 React 18 引入的 `useSyncExternalStore` hook，“与 React 外部状态同步”。 借此可以确保并发渲染中不会发生 tearing。 它是连接 localStorage、浏览器 API 与外部 store 的标准工具。
+- 用自定义 hook（useLocalStorage）再封装一层，把外部状态同步为 React state。这种方式轻量，但如果自行实现，就必须处理多标签页、SSR、tearing 等各种边界情况。
+- 使用 React 18 引入的 `useSyncExternalStore` hook，“与 React 外部状态同步”。借此可以确保并发渲染中不会发生 tearing。它是连接 localStorage、浏览器 API 与外部 store 的标准工具。
 - Zustand 的 `persist` middleware、Jotai 的 `atomWithStorage` 等状态库，把外部存储集成作为一等能力提供，因此也可以直接使用已有的库。
 
 这里再补充一条判断准则：**一旦把外部状态带入 React，同步责任就落到了我们身上。** 如果另一个标签页更新了它呢？如果服务端修改了 Cookie 呢？如果用户通过浏览器开发者工具直接修改 localStorage 呢？这些情况往往会成为最严重的 bug 温床。
@@ -237,7 +237,7 @@ function ProtectedRoute({ children }) {
 
 每个守卫只作出一个决定，组合关系由树形结构负责。添加新守卫时，无需修改现有守卫。
 
-处理守卫时，比起拦截本身，更需要考虑的是把用户送到哪里，以及后续如何处理。 只会拦截、没有 fallback 的守卫，最终只会留下白屏或无限 spinner。
+处理守卫时，比起拦截本身，更需要考虑的是把用户送到哪里，以及后续如何处理。只会拦截、没有 fallback 的守卫，最终只会留下白屏或无限 spinner。
 
 最常见的 bug 是：“在守卫的异步检查完成前，受保护内容会短暂闪现。” 认证 token 校验、权限查询大多是异步操作，在此期间，`isAuthenticated` 会有一小段时间处于 `undefined` 或 `false`。如果不显式处理加载状态，受保护页面就可能在这个间隙暴露，或用户可能被错误重定向到登录页。
 

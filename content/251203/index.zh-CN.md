@@ -38,7 +38,7 @@ sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
 
 ![嵌套的矩形：路由 ErrorBoundary 里面有屏幕 ErrorBoundary，屏幕 ErrorBoundary 里面并排放着区域 ErrorBoundary 和组件内部。左侧有箭头进来：loader 抛出的东西进入路由 ErrorBoundary，渲染过程中抛出的东西进入屏幕 ErrorBoundary，那个区域的失败进入区域 ErrorBoundary，不抛出的东西进入组件内部。从组件内部向上的箭头上打着红叉，并标注为不会往上走](1.png?w=720)
 
-名字有四个，种类只有两种。只有路由 `ErrorBoundary` 属于路由器，其余两个是放在树里的 `ErrorBoundary`。 屏幕 `ErrorBoundary` 和区域 `ErrorBoundary` 是同一个组件，只是挂的位置不同。最下面的组件内部是组件自己画的分支。
+名字有四个，种类只有两种。只有路由 `ErrorBoundary` 属于路由器，其余两个是放在树里的 `ErrorBoundary`。屏幕 `ErrorBoundary` 和区域 `ErrorBoundary` 是同一个组件，只是挂的位置不同。最下面的组件内部是组件自己画的分支。
 
 下面几节要看的是，这张表的每一行为什么都删不掉。
 
@@ -51,13 +51,13 @@ sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
 
 `ErrorBoundary` 是用 `getDerivedStateFromError` 和 `componentDidCatch` 造出来的类，所以只有在 React 树内被捕获的东西才会到它这里。loader 是在渲染开始之前、在树外运行的函数。它在那里抛出的东西不经过 React，所以包得再多也看不见。从多个位置抛出同一个错误、确认落点的过程，整理在[错误的传播](/251117)里。
 
-所以只要有一条路由用了 loader，路由 `ErrorBoundary` 就删不掉。 一删，那个失败就没有地方可去了。
+所以只要有一条路由用了 loader，路由 `ErrorBoundary` 就删不掉。一删，那个失败就没有地方可去了。
 
 ### revalidate 解不开的缓存
 
 反方向也被堵住了。路由 `ErrorBoundary` 的恢复手段是 `revalidate()`，而它只是重新跑一遍 loader，并不碰查询缓存。
 
-设想一条没有 loader 的路由。屏幕里的 `useSuspenseQuery` 失败了，最后路由 `ErrorBoundary` 也确实会接住。因为路由器把路由树包在了自己的一个类 `RenderErrorBoundary` 里，而那个类同样有 `getDerivedStateFromError`。可是在那个 `ErrorBoundary` 上按重试也没用，既没有可以重跑的 loader，缓存里扎着的错误也还在。 接是接住了，却没有撤回的手段。
+设想一条没有 loader 的路由。屏幕里的 `useSuspenseQuery` 失败了，最后路由 `ErrorBoundary` 也确实会接住。因为路由器把路由树包在了自己的一个类 `RenderErrorBoundary` 里，而那个类同样有 `getDerivedStateFromError`。可是在那个 `ErrorBoundary` 上按重试也没用，既没有可以重跑的 loader，缓存里扎着的错误也还在。接是接住了，却没有撤回的手段。
 
 **接收和撤回是两件不同的事。** 布置 `ErrorBoundary` 时不把这两件事一起看，就会做出一个接得住但谁也解不开的 fallback。
 
@@ -240,7 +240,7 @@ mutation 则在 `mutation.js` 里直接放了 0。
 retry: this.options.retry ?? 0,
 ```
 
-mutation 是 0，意思是请求一旦以错误结束，那个操作马上就失败。 难以撤销的操作不重试是个安全的默认值，不过如果那个操作是幂等的，多送一次对用户更好。
+mutation 是 0，意思是请求一旦以错误结束，那个操作马上就失败。难以撤销的操作不重试是个安全的默认值，不过如果那个操作是幂等的，多送一次对用户更好。
 
 两边都把同样的条件写明白更好。
 
@@ -253,9 +253,9 @@ export function retryOnServerError(failureCount: number, error: unknown): boolea
 }
 ```
 
-`failureCount` 从 0 开始，第一次失败时是拿 0 来问的。 所以 `MAX_RETRY` 是 2 的话，总共送三次然后停下。这是重试的次数，不是尝试的次数。
+`failureCount` 从 0 开始，第一次失败时是拿 0 来问的。所以 `MAX_RETRY` 是 2 的话，总共送三次然后停下。这是重试的次数，不是尝试的次数。
 
-这个条件把 4xx 排除在重试之外。 请求本身就是错的，送多少次回来的答案都一样。但排除它的理由不只是浪费，默认的延迟还是指数增长的。
+这个条件把 4xx 排除在重试之外。请求本身就是错的，送多少次回来的答案都一样。但排除它的理由不只是浪费，默认的延迟还是指数增长的。
 
 ```js
 function defaultRetryDelay(failureCount) {
@@ -267,7 +267,7 @@ function defaultRetryDelay(failureCount) {
 
 渲染错误和分块失败没有这段时间。不发请求就没有重试可言，抛出的那一刻 `ErrorBoundary` 就看到了。所以同一个 fallback 在有些失败上 3 秒后才出现，在有些失败上立刻出现。
 
-打开重试之前，先确认那个请求是否幂等。 同一个请求送两次，结果必须一样。服务器不保证这一点的话，重试就是一个制造 bug 的功能。
+打开重试之前，先确认那个请求是否幂等。同一个请求送两次，结果必须一样。服务器不保证这一点的话，重试就是一个制造 bug 的功能。
 
 
 ## 结尾
@@ -281,7 +281,7 @@ function defaultRetryDelay(failureCount) {
 - 重试要把抛出一方的状态解开才起作用。查询是 `reset`，渲染错误抬到 `queryFn` 里，分块是刷新。
 - `ErrorBoundary` 看到失败的时刻由重试条件决定。不把 4xx 滤掉，就会把修不好的失败藏上几秒。
 
-有人会问，一个 `ErrorBoundary` 加一个 toast 不就够了吗。对只有两三屏的产品来说这话说得通，而且事实上层的数量由产品决定。 屏幕只有一张，要让出的也只有一张，范围的差别就看不出来。屏幕里独立的区域越多，那个差别就越大。
+有人会问，一个 `ErrorBoundary` 加一个 toast 不就够了吗。对只有两三屏的产品来说这话说得通，而且事实上层的数量由产品决定。屏幕只有一张，要让出的也只有一张，范围的差别就看不出来。屏幕里独立的区域越多，那个差别就越大。
 
 不过有些东西与数量无关地留了下来。树里放多少个 `ErrorBoundary` 都好，`loader` 抛出的东西不会去那里，而重试不把抛出一方的状态解开就不起作用。**能减少的是层，不是这些事实。**
 
