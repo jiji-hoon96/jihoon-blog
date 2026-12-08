@@ -9,23 +9,23 @@ description: "在使用 React Router 与 TanStack Query 的页面里，用已安
 keywords: "ErrorBoundary 放在哪里, 嵌套路由 ErrorBoundary, ErrorBoundary 设计, fallbackRender, useRouteError, revalidate, useSuspenseQuery 错误处理, TanStack Query retry 条件"
 locale: zh-CN
 translationOf: '251203'
-sourceHash: 16f5ae7317fc183ba39c02ce385d4e9cc9f6b7fe4f9a13c084ebdfcccf712537
+sourceHash: 8772dcf9df46b0ae65d7f40d1b2536ee20bf23b4ef1dd288ab57d0730b70e139
 ---
 
-这篇文章想聊聊 **`ErrorBoundary` 要放几个、放在哪里**。本文写给用 React Router 和 TanStack Query 搭页面、总在纠结失败该由路由的 `ErrorBoundary`、`react-error-boundary` 还是 `useQuery` 的 `isError` 来接的前端开发者。读完之后，你会得到决定 `ErrorBoundary` 放在哪里的标准，以及让每个位置的 fallback 和重试条件对得上的方法。
+这篇文章想聊聊 `ErrorBoundary` 要放几个、放在哪里。本文写给用 React Router 和 TanStack Query 搭页面、总在纠结失败该由路由的 `ErrorBoundary`、`react-error-boundary` 还是 `useQuery` 的 `isError` 来接的前端开发者。读完之后，你会得到决定 `ErrorBoundary` 放在哪里的标准，以及让每个位置的 fallback 和重试条件对得上的方法。
 
-先把结论写在前面：`ErrorBoundary` 的数量不由口味决定，而由两件事决定。**是什么在抛出**，以及**它死掉时屏幕上必须留下什么**。这篇文章从后者开始，前者在需要的地方再讲。
+先把结论写在前面：`ErrorBoundary` 的数量不由口味决定，而由两件事决定。是什么在抛出，以及它死掉时屏幕上必须留下什么。这篇文章从后者开始，前者在需要的地方再讲。
 
 
 ## 可以让出的范围
 
 问 `ErrorBoundary` 该放在哪里，人们通常想的是包住哪个组件。这个问题给不出答案。能包的组件总是有好几个，选哪一个代码都照样跑。
 
-得换个问法。**这个死了的话，屏幕上必须留下什么。**
+得换个问法。这个死了的话，屏幕上必须留下什么。
 
 这个问题在每个位置的答案都不一样。构成屏幕骨架的数据没有了，那块屏幕就立不住。名字和状态都没有，只孤零零放着一个操作按钮，没有意义。反过来，一个次要列表失败就把整屏遮住，用户会把本来能好好看到的其余部分全部丢掉。难以撤销的操作又不同，必须在按下去的那个位置告知失败这件事。
 
-**`ErrorBoundary` 做的事不是捕获失败，而是决定 fallback 被画出来的范围。** fallback 就是失败时替代原来屏幕画出来的东西。包了多少就消失多少。所以 `ErrorBoundary` 的位置不由你想捕获什么决定，而由**可以让出的范围**决定。
+**`ErrorBoundary` 做的事不是捕获失败，而是决定 fallback 被画出来的范围。** fallback 就是失败时替代原来屏幕画出来的东西。包了多少就消失多少。所以 `ErrorBoundary` 的位置由可以让出的范围决定。
 
 这个范围分成四级。
 
@@ -38,7 +38,7 @@ sourceHash: 16f5ae7317fc183ba39c02ce385d4e9cc9f6b7fe4f9a13c084ebdfcccf712537
 
 ![嵌套的矩形：路由 ErrorBoundary 里面有屏幕 ErrorBoundary，屏幕 ErrorBoundary 里面并排放着区域 ErrorBoundary 和组件内部。左侧有箭头进来：loader 抛出的东西进入路由 ErrorBoundary，渲染过程中抛出的东西进入屏幕 ErrorBoundary，那个区域的失败进入区域 ErrorBoundary，不抛出的东西进入组件内部。从组件内部向上的箭头上打着红叉，并标注为不会往上走](1.png?w=720)
 
-名字有四个，种类只有两种。**只有路由 `ErrorBoundary` 属于路由器，其余两个是放在树里的 `ErrorBoundary`。** 屏幕 `ErrorBoundary` 和区域 `ErrorBoundary` 是同一个组件，只是挂的位置不同。最下面的组件内部不是 `ErrorBoundary`，而是组件自己画的分支。
+名字有四个，种类只有两种。只有路由 `ErrorBoundary` 属于路由器，其余两个是放在树里的 `ErrorBoundary`。 屏幕 `ErrorBoundary` 和区域 `ErrorBoundary` 是同一个组件，只是挂的位置不同。最下面的组件内部是组件自己画的分支。
 
 下面几节要看的是，这张表的每一行为什么都删不掉。
 
@@ -49,15 +49,15 @@ sourceHash: 16f5ae7317fc183ba39c02ce385d4e9cc9f6b7fe4f9a13c084ebdfcccf712537
 
 ### 在 ErrorBoundary 之外的 loader
 
-`ErrorBoundary` 是用 `getDerivedStateFromError` 和 `componentDidCatch` 造出来的类，所以只有**在 React 树内被捕获的东西**才会到它这里。loader 是在渲染开始之前、在树外运行的函数。它在那里抛出的东西不经过 React，所以包得再多也看不见。从多个位置抛出同一个错误、确认落点的过程，整理在[错误的传播](/251117)里。
+`ErrorBoundary` 是用 `getDerivedStateFromError` 和 `componentDidCatch` 造出来的类，所以只有在 React 树内被捕获的东西才会到它这里。loader 是在渲染开始之前、在树外运行的函数。它在那里抛出的东西不经过 React，所以包得再多也看不见。从多个位置抛出同一个错误、确认落点的过程，整理在[错误的传播](/251117)里。
 
-所以只要有一条路由用了 loader，**路由 `ErrorBoundary` 就删不掉。** 一删，那个失败就没有地方可去了。
+所以只要有一条路由用了 loader，路由 `ErrorBoundary` 就删不掉。 一删，那个失败就没有地方可去了。
 
 ### revalidate 解不开的缓存
 
 反方向也被堵住了。路由 `ErrorBoundary` 的恢复手段是 `revalidate()`，而它只是重新跑一遍 loader，并不碰查询缓存。
 
-设想一条没有 loader 的路由。屏幕里的 `useSuspenseQuery` 失败了，最后路由 `ErrorBoundary` 也确实会接住。因为路由器把路由树包在了自己的一个类 `RenderErrorBoundary` 里，而那个类同样有 `getDerivedStateFromError`。可是在那个 `ErrorBoundary` 上按重试也没用，**既没有可以重跑的 loader，缓存里扎着的错误也还在。** 接是接住了，却没有撤回的手段。
+设想一条没有 loader 的路由。屏幕里的 `useSuspenseQuery` 失败了，最后路由 `ErrorBoundary` 也确实会接住。因为路由器把路由树包在了自己的一个类 `RenderErrorBoundary` 里，而那个类同样有 `getDerivedStateFromError`。可是在那个 `ErrorBoundary` 上按重试也没用，既没有可以重跑的 loader，缓存里扎着的错误也还在。 接是接住了，却没有撤回的手段。
 
 **接收和撤回是两件不同的事。** 布置 `ErrorBoundary` 时不把这两件事一起看，就会做出一个接得住但谁也解不开的 fallback。
 
@@ -74,22 +74,24 @@ function findNearestBoundary(matches, routeId) {
 }
 ```
 
-它从后往前扫匹配到的路由，挑出第一个带 `ErrorBoundary` 的路由，没有就送到最前面那个。嵌套路由的子路由没有 `ErrorBoundary` 的话，这个位置由**父路由**接手，父路由也没有就由根接手。
+它从后往前扫匹配到的路由，挑出第一个带 `ErrorBoundary` 的路由，没有就送到最前面那个。嵌套路由的子路由没有 `ErrorBoundary` 的话，这个位置由父路由接手，父路由也没有就由根接手。
 
 根接手的话，整块屏幕都会消失。失败的只是里面的一个区域，页头和导航却一起没了。给子路由挂上 `ErrorBoundary`，fallback 就只画在 `<Outlet />` 的位置上。
 
-**所以在下面再放一个 `ErrorBoundary` 不是重复。** 它不是把同一个失败捕获两次，而是**改变擦掉的范围**。看上去像是三个叠在一起的布置，实际上是让不同的东西以不同的范围被接住。
+所以在下面再放一个 `ErrorBoundary`，并不是把同一个失败捕获两次，而是改变擦掉的范围。看上去像是三个叠在一起的布置，实际上是让不同的东西以不同的范围被接住。
 
 
 ## 在区域 ErrorBoundary 和组件内部之间
 
-把层分成四个之后，还剩最后一个岔口。对于一个没有它屏幕也立得住的区域，选择是**把它抬到 `ErrorBoundary` 上，还是就地接住**。
+把层分成四个之后，还剩最后一个岔口。对于一个没有它屏幕也立得住的区域，选择是把它抬到 `ErrorBoundary` 上，还是就地接住。
 
-无论哪一种，丢掉的都只是那个区域，其余的都保得住。分出高下的不是丢掉的范围，而是**在那个位置改画什么**。
+无论哪一种，丢掉的都只是那个区域，其余的都保得住。分出高下的是在那个位置改画什么。
 
 抬到 `ErrorBoundary` 上，代码会变少。在里面调用 `useSuspenseQuery`，那个组件里既没有 `isPending` 也没有 `isError`。等待由外面的 `Suspense` 接，失败由外面的 `ErrorBoundary` 接。组件只画有数据的情况。
 
-下面的 `QueryAsyncBoundary` 是把那个 `Suspense` 和 `ErrorBoundary` 合在一起的组件。它在 `QueryErrorResetBoundary` 里放了 `ErrorBoundary`，把 `onReset` 接到 `reset` 上，再用 `Suspense` 包住里面。名字里加上 `Query` 是有意的。叫 `AsyncBoundary` 的话，读起来像是任何异步都能用，其实不是，因为里面装着 `QueryErrorResetBoundary`。出于同样的理由，我没有给 `pendingFallback` 设默认值。有了默认值，只看调用处那一行就不知道垫在下面的是什么。
+下面的 `QueryAsyncBoundary` 是把那个 `Suspense` 和 `ErrorBoundary` 合在一起的组件。它在 `QueryErrorResetBoundary` 里放了 `ErrorBoundary`，把 `onReset` 接到 `reset` 上，再用 `Suspense` 包住里面。
+
+名字里加上 `Query` 是有意的。叫 `AsyncBoundary` 的话，读起来像是任何异步都能用，其实不是，因为里面装着 `QueryErrorResetBoundary`。出于同样的理由，我没有给 `pendingFallback` 设默认值。有了默认值，只看调用处那一行就不知道垫在下面的是什么。
 
 ```tsx
 <section>
@@ -102,11 +104,11 @@ function findNearestBoundary(matches, routeId) {
 
 代价是那个区域整块变成 fallback。如果是列表这种整块消失也没什么可留的位置，那就没有损失。
 
-就地接住则相反。调用 `useQuery`，自己把四种状态（等待、失败、空结果、结果）画出来。分支变多，换来的是可以放**贴合那个位置的文案和动作**。只想在失败的那一行上加一个小小的重试按钮，就走这条路。抬到 `ErrorBoundary` 上，那一行的样子就由 fallback 组件来定，而那个 fallback 通常是和屏幕 `ErrorBoundary` 共用的，对一行的失败来说太重了。
+就地接住则相反。调用 `useQuery`，自己把四种状态（等待、失败、空结果、结果）画出来。分支变多，换来的是可以放贴合那个位置的文案和动作。只想在失败的那一行上加一个小小的重试按钮，就走这条路。抬到 `ErrorBoundary` 上，那一行的样子就由 fallback 组件来定，而那个 fallback 通常是和屏幕 `ErrorBoundary` 共用的，对一行的失败来说太重了。
 
 标准可以这样整理。**区域整块消失也无所谓，`ErrorBoundary` 更好；需要贴合那个位置的文案或动作，`useQuery` 更好。** `ErrorBoundary` 帮你把分支从组件里拿掉，但同时也把决定画面的自由一起拿走了。
 
-如果决定不抬到 `ErrorBoundary` 上，**四种状态就都得处理。**
+如果决定不抬到 `ErrorBoundary` 上，四种状态就都得处理。
 
 ```tsx
 const { data, isPending, isError, refetch, isRefetching } = useQuery(commentsOptions(postId))
@@ -132,7 +134,7 @@ if (data.length === 0) return <p>아직 댓글이 없어요</p>
 
 ## 每一层不同的 fallback
 
-层已经放好，接下来要定每一层在屏幕上画什么。路由 `ErrorBoundary` 和放在树里的 `ErrorBoundary` 在这里又分了开来，而**选择的标准不是口味，而是那一层怎样拿到错误**。
+层已经放好，接下来要定每一层在屏幕上画什么。路由 `ErrorBoundary` 和放在树里的 `ErrorBoundary` 在这里又分了开来，而选择的标准是那一层怎样拿到错误。
 
 ### 自己去读的路由 ErrorBoundary
 
@@ -147,7 +149,7 @@ export function RootErrorBoundary() {
 }
 ```
 
-所以路由上只要插进组件就行。子路由的 `ErrorBoundary` 也是同样的形状，用同样的 hook。把两者分开的不是代码，而是**挂在哪条路由上**。挂在哪条路由上，就等于 fallback 被画出来的范围。
+所以路由上只要插进组件就行。子路由的 `ErrorBoundary` 也是同样的形状，用同样的 hook。两者只是挂的路由不同，挂在哪条路由上，就等于 fallback 被画出来的范围。
 
 ### 往下传的 ErrorBoundary
 
@@ -182,16 +184,18 @@ function CommentsFallback({ error, resetErrorBoundary }: FallbackProps) {
 >
 ```
 
-笔者选了这个。理由是**可以就地把名字换掉**。上面 `resetErrorBoundary` 变成了 `onRetry`。多亏如此，`ErrorFallback` 成了只认识 `error` 和 `onRetry` 的组件，恢复手段是 `revalidate` 的路由 `ErrorBoundary`，和恢复手段是 `resetErrorBoundary` 的 `ErrorBoundary`，**用的是同一个 fallback。**
+笔者选了这个，因为可以就地把名字换掉。上面 `resetErrorBoundary` 变成了 `onRetry`。多亏如此，`ErrorFallback` 成了只认识 `error` 和 `onRetry` 的组件，恢复手段是 `revalidate` 的路由 `ErrorBoundary`，和恢复手段是 `resetErrorBoundary` 的 `ErrorBoundary`，用的是同一个 fallback。
 
 **两层的画面不会走样，这就是这个选择换来的东西。** 把层分成四个，用户看到的失败画面也有变成四种的风险，而换一次名字就把它们变成了一个。
 
 
 ## 不该挂重试的失败
 
-在 fallback 上挂了重试按钮，也不是所有失败都能解开，因为 `ErrorBoundary` 只撤回自己的状态。查询的错误要把 `QueryErrorResetBoundary` 的 `reset` 接到 `onReset` 上才会重新请求；读服务器用 200 返回的意外值时出的渲染错误，要先在 `queryFn` 里检查、变成查询的错误才能解开；`React.lazy` 的分块加载失败只有刷新才能解开。用源码核对这三种情况的过程，另外整理在前面链接过的「重试按钮为什么不起作用」中。能恢复的失败和不能恢复的失败就这样分开了，所以按钮也得分开。
+在 fallback 上挂了重试按钮，也不是所有失败都能解开，因为 `ErrorBoundary` 只撤回自己的状态。查询的错误要把 `QueryErrorResetBoundary` 的 `reset` 接到 `onReset` 上才会重新请求；读服务器用 200 返回的意外值时出的渲染错误，要先在 `queryFn` 里检查、变成查询的错误才能解开；`React.lazy` 的分块加载失败只有刷新才能解开。
 
-给所有失败都显示同一个按钮，等于**在引导用户去做他做不到的事**。在 404 上按重试，回来的还是同一个 404。因为没有权限而拿到的 403 也一样。分块加载失败则如上所述，压根就不起作用。
+用源码核对这三种情况的过程，另外整理在前面链接过的「重试按钮为什么不起作用」中。能恢复的失败和不能恢复的失败就这样分开了，所以按钮也得分开。
+
+给所有失败都显示同一个按钮，等于在引导用户去做他做不到的事。在 404 上按重试，回来的还是同一个 404。因为没有权限而拿到的 403 也一样。分块加载失败则如上所述，压根就不起作用。
 
 在共用的 fallback 里分一次就够了。
 
@@ -213,14 +217,14 @@ function describe(error: unknown) {
 }
 ```
 
-`isRouteErrorResponse` 会在这里出现是有原因的。路由 `ErrorBoundary` 和放在树里的 `ErrorBoundary` 共用 fallback，所以这个函数**两种错误都要接**。从路由器抛出的 `Response` 里读状态码的方法，和从自己造的 HTTP 错误里读的方法不一样，所以两个都看。
+这里也用到了 `isRouteErrorResponse`。路由 `ErrorBoundary` 和放在树里的 `ErrorBoundary` 共用 fallback，所以这个函数两种错误都要接。路由器抛出的 `Response` 和自己造的 HTTP 错误，读取状态码的方法不同，所以两个都看。
 
 一开始不必做一大堆分支。只要把**再按一次结果会不一样的失败和不会不一样的失败**分开就够了。
 
 
 ## ErrorBoundary 看到失败的时刻
 
-`ErrorBoundary` 都放好了，还剩下一件事。**`ErrorBoundary` 是什么时候看到的。**
+`ErrorBoundary` 都放好了，还剩下一件事。`ErrorBoundary` 是什么时候看到的。
 
 层是自上而下定的，执行的顺序却相反。重试全部耗尽之后，`ErrorBoundary` 才会看到点什么。所以重试的条件是 **`ErrorBoundary` 设计的一部分**。
 
@@ -236,7 +240,7 @@ mutation 则在 `mutation.js` 里直接放了 0。
 retry: this.options.retry ?? 0,
 ```
 
-**mutation 是 0，意思是请求一旦以错误结束，那个操作马上就失败。** 难以撤销的操作不重试是个安全的默认值，不过如果那个操作是幂等的，多送一次对用户更好。
+mutation 是 0，意思是请求一旦以错误结束，那个操作马上就失败。 难以撤销的操作不重试是个安全的默认值，不过如果那个操作是幂等的，多送一次对用户更好。
 
 两边都把同样的条件写明白更好。
 
@@ -249,9 +253,9 @@ export function retryOnServerError(failureCount: number, error: unknown): boolea
 }
 ```
 
-`failureCount` 从 0 开始，**第一次失败时是拿 0 来问的。** 所以 `MAX_RETRY` 是 2 的话，总共送三次然后停下。这是重试的次数，不是尝试的次数。
+`failureCount` 从 0 开始，第一次失败时是拿 0 来问的。 所以 `MAX_RETRY` 是 2 的话，总共送三次然后停下。这是重试的次数，不是尝试的次数。
 
-**把 4xx 排除掉是关键。** 请求本身就是错的，送多少次回来的答案都一样。但排除它的理由不只是浪费，默认的延迟还是指数增长的。
+这个条件把 4xx 排除在重试之外。 请求本身就是错的，送多少次回来的答案都一样。但排除它的理由不只是浪费，默认的延迟还是指数增长的。
 
 ```js
 function defaultRetryDelay(failureCount) {
@@ -259,11 +263,11 @@ function defaultRetryDelay(failureCount) {
 }
 ```
 
-第一次重试是 1 秒，下一次是 2 秒，所以只重试两次就过去了 3 秒。不把 4xx 滤掉，就等于**把一个修不好的失败藏了 3 秒**。
+第一次重试是 1 秒，下一次是 2 秒，所以只重试两次就过去了 3 秒。不把 4xx 滤掉，就等于把一个修不好的失败藏了 3 秒。
 
-渲染错误和分块失败没有这段时间。不发请求就没有重试可言，抛出的那一刻 `ErrorBoundary` 就看到了。**同一个 fallback 在有些失败上 3 秒后才出现、在有些失败上立刻出现，原因就在这里。**
+渲染错误和分块失败没有这段时间。不发请求就没有重试可言，抛出的那一刻 `ErrorBoundary` 就看到了。所以同一个 fallback 在有些失败上 3 秒后才出现，在有些失败上立刻出现。
 
-打开重试之前有一个前提要确认。那个请求是**幂等的吗。** 同一个请求送两次，结果必须一样。服务器不保证这一点的话，重试就是一个制造 bug 的功能。
+打开重试之前，先确认那个请求是否幂等。 同一个请求送两次，结果必须一样。服务器不保证这一点的话，重试就是一个制造 bug 的功能。
 
 
 ## 结尾
@@ -277,7 +281,7 @@ function defaultRetryDelay(failureCount) {
 - 重试要把抛出一方的状态解开才起作用。查询是 `reset`，渲染错误抬到 `queryFn` 里，分块是刷新。
 - `ErrorBoundary` 看到失败的时刻由重试条件决定。不把 4xx 滤掉，就会把修不好的失败藏上几秒。
 
-有人会问，一个 `ErrorBoundary` 加一个 toast 不就够了吗。对只有两三屏的产品来说这话说得通，而且事实上**层的数量由产品决定。** 屏幕只有一张，要让出的也只有一张，范围的差别就看不出来。屏幕里独立的区域越多，那个差别就越大。
+有人会问，一个 `ErrorBoundary` 加一个 toast 不就够了吗。对只有两三屏的产品来说这话说得通，而且事实上层的数量由产品决定。 屏幕只有一张，要让出的也只有一张，范围的差别就看不出来。屏幕里独立的区域越多，那个差别就越大。
 
 不过有些东西与数量无关地留了下来。树里放多少个 `ErrorBoundary` 都好，`loader` 抛出的东西不会去那里，而重试不把抛出一方的状态解开就不起作用。**能减少的是层，不是这些事实。**
 
