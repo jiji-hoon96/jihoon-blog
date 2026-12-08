@@ -8,7 +8,7 @@ description: "O que fazer quando product manager e developer usam a mesma palavr
 keywords: 'ubiquitous language, linguagem compartilhada domínio, comunicação entre áreas, como levantar requisitos, comunicação product manager developer, grounding common ground, Example Mapping, breadboarding, bounded context, segurança psicológica time de desenvolvimento'
 locale: pt-BR
 translationOf: '260723'
-sourceHash: 0ea9dbe212a38bf18aaa7450d951351eeddcd8403c1aa03ccea6cab9241e40e6
+sourceHash: 4d2afc9ea73df2e6e189f775d1ed8889a330996f5652865cd1ab75d0e5931f16
 ---
 
 Neste post, quero falar sobre a comunicação com outras áreas.
@@ -49,9 +49,9 @@ Mas por que isso se repete de forma estrutural? Há duas linhas de explicação.
 
 Uma vem da estrutura organizacional. O artigo [How Do Committees Invent?](https://melconway.com/Home/Committees_Paper.html), que Mel Conway publicou na Datamation em 1968, afirma que, na medida em que uma organização não consegue mudar com flexibilidade sua estrutura de comunicação, essa organização imprime sua própria imagem em todos os artefatos de design que produz. A frase única normalmente citada como lei de Conway é, na verdade, uma formulação que o próprio autor elaborou mais tarde, e essa descrição do texto de 1968 me parece mais direta.
 
-O que li em chave prática nessa frase é a expressão “carimba”. Significa que a divisão dos termos não termina na conversa, mas **permanece nos artefatos**. O “meter” acima é exatamente isso. Se cada um constrói mantendo um entendimento diferente do escopo de “meter”, essa diferença não fica na ata da reunião, e sim nos nomes de tabela, nos campos da resposta da API e nos textos da tela. E a partir daí o custo de corrigir não tem comparação com o custo de ter mais uma conversa.
+O que li em chave prática nessa frase é a expressão “carimba”. Significa que a divisão dos termos não termina na conversa, mas permanece nos artefatos. O “meter” acima é exatamente isso. Se cada um constrói mantendo um entendimento diferente do escopo de “meter”, essa diferença não fica na ata da reunião, e sim nos nomes de tabela, nos campos da resposta da API e nos textos da tela. E a partir daí o custo de corrigir não tem comparação com o custo de ter mais uma conversa.
 
-É aqui que se separa o que quem está na execução pode e não pode fazer. Mudar a estrutura de comunicação da organização foge ao alcance de quem executa. Mas **tornar visíveis as fronteiras dos termos** é possível a partir do lugar em que você está hoje. Consiste em anotar qual é o escopo de uma palavra neste documento e explicitar quando ela difere da palavra usada por outro time. Todas as ferramentas que veremos adiante são dispositivos que facilitam esse trabalho.
+É aqui que se separa o que quem está na execução pode e não pode fazer. Mudar a estrutura de comunicação da organização foge ao alcance de quem executa. Mas tornar visíveis as fronteiras dos termos é possível a partir do lugar em que você está hoje. Consiste em anotar qual é o escopo de uma palavra neste documento e explicitar quando ela difere da palavra usada por outro time. Todas as ferramentas que veremos adiante são dispositivos que facilitam esse trabalho.
 
 A outra explicação é um pouco mais fundamental. Do ponto de vista da ciência cognitiva, a colaboração só se sustenta sobre um pano de fundo compartilhado. [Grounding in Communication](https://web.stanford.edu/~clark/1990s/Clark,%20H.H.%20_%20Brennan,%20S.E.%20_Grounding%20in%20communication_%201991.pdf), escrito por Herbert Clark e Susan Brennan em 1991, começa com o exemplo de um dueto de piano. Os dois instrumentistas não conseguem nem começar a se coordenar sem pressupor uma quantidade enorme de informação compartilhada, ou seja, common ground. Aqui common ground significa conhecimento mútuo, crenças mútuas e pressupostos mútuos. E os autores afirmam com firmeza que toda ação coletiva é construída sobre o common ground e sobre seu acúmulo.
 
@@ -71,9 +71,9 @@ Domain experts object to terms or structures that are awkward or inadequate to c
 :::
 ::::
 
-Os especialistas de domínio contestam termos e estruturas desajeitados ou insuficientes para transmitir o entendimento do domínio, e **os developers vigiam a ambiguidade ou inconsistência que vai derrubar o design**.
+Os especialistas de domínio contestam termos e estruturas desajeitados ou insuficientes para transmitir o entendimento do domínio, e os developers vigiam a ambiguidade ou inconsistência que vai derrubar o design.
 
-Ao ler essa frase, corrigi meu entendimento do próprio papel. Até então eu me via como receptor nas reuniões de requisitos. Achava que meu trabalho era receber exatamente o que o produto decidisse e implementar. Mas a parte que Evans atribui ao developer não era a recepção. **É encontrar a ambiguidade e devolvê-la.** É vigilância ativa, diferente da cooperação passiva.
+Ao ler essa frase, corrigi meu entendimento do próprio papel. Até então eu me via como receptor nas reuniões de requisitos. Achava que meu trabalho era receber exatamente o que o produto decidisse e implementar. Mas a parte que Evans atribui ao developer não era a recepção, e sim **encontrar a ambiguidade e devolvê-la**. É vigilância ativa, diferente da cooperação passiva.
 
 (A propósito, Fowler traduziu essa frase no próprio artigo como “Domain experts **should** object ... developers **should** watch”. O livro original não tem verbo modal. É uma diferença pequena, mas o original se lê de forma mais categórica. Em vez de uma recomendação de que seja bom fazer assim, o tom é o da definição do padrão.)
 
@@ -99,29 +99,29 @@ By the principle of least collaborative effort, people should try to ground with
 
 **O ponto em que o esforço recai muda dramaticamente conforme o meio.** Uma técnica de confirmação disponível em um meio pode ser simplesmente impossível em outro ou, sendo possível, muito mais cara. Os autores apontam em especial que, em meios nos quais o interlocutor não recebe o que foi dito de imediato, o custo de contar que outra pessoa corrija o mal-entendido fica muito alto, então quem fala tende a evitá-lo.
 
-Esse artigo foi escrito em 1991, e os meios comparados pelos autores são a conversa presencial, o telefone, cartas e secretária eletrônica. **Ele não trata de Slack nem de Notion.** O arcabouço de que o custo de grounding varia conforme o meio é dos autores; aplicá-lo aos canais de trabalho assíncronos de hoje é interpretação minha.
+Esse artigo foi escrito em 1991, e os meios comparados pelos autores são a conversa presencial, o telefone, cartas e secretária eletrônica. Ele não trata de Slack nem de Notion. O arcabouço de que o custo de grounding varia conforme o meio é dos autores; aplicá-lo aos canais de trabalho assíncronos de hoje é interpretação minha.
 
 Aplicando assim, fica explicado por que eu não perguntava repetidamente. Num ambiente em que você recebe a especificação como texto e confirma como texto, mandar uma mensagem de confirmação a cada ponto ambíguo é caro. Você não sabe quando virá a resposta e teme que perguntar várias vezes faça você parecer alguém que não entendeu. Então a pessoa naturalmente escorrega para a própria interpretação.
 
-Convém separar duas forças aqui. Uma é que o meio encarece a confirmação, e isso é o que dizem Clark e Brennan. A outra é o receio de parecer incompetente por perguntar várias vezes, e isso está fora do alcance do que o princípio deles prevê e tem a ver com a segurança psicológica que vem adiante. Para ser exato, o que o princípio do mínimo esforço colaborativo prevê é **escolher um jeito mais barato de confirmar**, e não parar de confirmar. Abandonar a confirmação e passar para a suposição, ao contrário do funcionamento do princípio, é uma falha de grounding. E o fato de que aquela interpretação estava errada aparece só depois que a implementação termina.
+Convém separar duas forças aqui. Uma é que o meio encarece a confirmação, e isso é o que dizem Clark e Brennan. A outra é o receio de parecer incompetente por perguntar várias vezes, e isso está fora do alcance do que o princípio deles prevê e tem a ver com a segurança psicológica que vem adiante. Para ser exato, o que o princípio do mínimo esforço colaborativo prevê é "escolher um jeito mais barato de confirmar", e não parar de confirmar. Abandonar a confirmação e passar para a suposição, ao contrário do funcionamento do princípio, é uma falha de grounding. E o fato de que aquela interpretação estava errada aparece só depois que a implementação termina.
 
 ## Chegar a um nível suficiente
 
-Então será que é preciso perguntar sobre cada ambiguidade? Isso não é realista, e nunca vi ninguém fazer isso. O artigo também oferece um critério para essa pergunta: o grounding criterion. Ele designa o estado em que ambas as partes acreditam mutuamente que o ouvinte entendeu o que o falante quis dizer **num nível suficiente para o propósito atual**. Os autores o antecedem com a observação de que a compreensão perfeita é impossível desde o início.
+Então será que é preciso perguntar sobre cada ambiguidade? Isso não é realista, e nunca vi ninguém fazer isso. O artigo também oferece um critério para essa pergunta: o grounding criterion. Ele designa o estado em que ambas as partes acreditam mutuamente que o ouvinte entendeu o que o falante quis dizer num nível suficiente para o propósito atual. Os autores o antecedem com a observação de que a compreensão perfeita é impossível desde o início.
 
 O motivo de esse critério ter me parecido prático é que ele baixa a meta. Não é preciso entender os requisitos perfeitamente. **Basta poder confiar mutuamente que vocês se entendem o suficiente para o que estão prestes a fazer.** E os autores dizem que, se o propósito muda, o critério precisa mudar junto.
 
 Na prática, isso vira o critério para calibrar a intensidade da confirmação. Se numa sessão que ainda explora direção você fica preso em “o que meter significa aqui?”, a conversa não anda. O que se precisa nessa etapa é acordo sobre o que se quer fazer e por quê, e os valores de fronteira ainda não precisam estar definidos. Ao contrário, pouco antes de entrar na implementação essa pergunta tem obrigatoriamente que surgir. Aí é preciso poder confiar que os dois lados estão imaginando o mesmo escopo para “meter”; se não, o código se acumula sobre uma premissa errada.
 
-Por isso, diante da mesma ambiguidade, **eu a trato de forma diferente conforme a etapa em que estou.** Na etapa de exploração eu anoto numa lista e sigo; pouco antes de implementar eu abro essa lista e fecho os itens um a um. Adiar a confirmação e abandonar a confirmação são coisas distintas.
+Por isso, diante da mesma ambiguidade, eu a trato de forma diferente conforme a etapa em que estou. Na etapa de exploração eu anoto numa lista e sigo; pouco antes de implementar eu abro essa lista e fecho os itens um a um. Adiar a confirmação e abandonar a confirmação são coisas distintas.
 
 Há uma ferramenta que combina bem neste ponto. Team Topologies, de Matthew Skelton e Manuel Pais, distingue três modos de interação entre times. Os três modos são: collaboration, quando por um período definido se descobre algo novo em conjunto; X-as-a-Service, quando um lado provê e o outro consome; e facilitation, quando um lado ajuda e mentora o outro.
 
-Na origem é uma discussão sobre design organizacional, mas achei prático reduzi-la à escala de uma reunião. **Se cada um acredita que esta conversa está num modo diferente, a reunião sai dos trilhos.** Se o product manager acha que é uma sessão para comunicar o que já foi decidido e o developer acha que é uma sessão para descobrir algo junto, a reunião sai dos trilhos. Com esse desalinhamento, as perguntas do developer soam como implicância em vez de colaboração. O contrário também acontece. Se o developer veio receber uma especificação fechada e o product manager ainda estava explorando, o developer se frustra porque não há especificação.
+Na origem é uma discussão sobre design organizacional, mas achei prático reduzi-la à escala de uma reunião. Se cada um acredita que esta conversa está num modo diferente, a reunião sai dos trilhos. Se o product manager acha que é uma sessão para comunicar o que já foi decidido e o developer acha que é uma sessão para descobrir algo junto, a reunião sai dos trilhos. Com esse desalinhamento, as perguntas do developer soam como implicância em vez de colaboração. O contrário também acontece. Se o developer veio receber uma especificação fechada e o product manager ainda estava explorando, o developer se frustra porque não há especificação.
 
 Por isso, ultimamente eu confirmo isso logo no começo da reunião: “isto ainda está aberto ou é uma sessão para confirmar o que já foi decidido?”. Essa única pergunta muda o caráter de tudo o que vem depois. É a mesma coisa que ajustar o grounding criterion ao propósito.
 
-## Quando a resolução não bate, a conversa gira em falso
+## Resoluções desalinhadas
 
 Mesmo com o modo alinhado, um problema permanece. Outro desalinhamento que vivi com frequência foi falar em **resoluções** diferentes.
 
@@ -133,7 +133,7 @@ O motivo de eu ter gostado dessa técnica é que ela é um artefato que o develo
 
 Mas essa resolução é mais difícil de sustentar do que parece. Ao desenhar o fluxo, você desce naturalmente para coisas como “não seria melhor colocar este botão embaixo à direita?”. Comigo aconteceu algumas vezes. Uma vez que você desce assim, a pergunta que estava em discussão, ou seja, se este fluxo está certo, deixa de ser discutida. Se você define a posição dos botões enquanto o fluxo ainda não está fechado, toda aquela discussão é jogada fora por inteiro quando o fluxo mudar depois.
 
-Por isso, nesta etapa, tento manter **um desenho deliberadamente ruim**. Se há apenas retângulos, setas e nomes, a outra pessoa nem cogita apontar detalhes e responde só ao fluxo. O baixo acabamento do desenho acaba sendo, nesta ferramenta, uma funcionalidade. (Segurar a vontade de desenhar bonito é mais difícil do que parece)
+Por isso, nesta etapa, tento manter um desenho deliberadamente ruim. Se há apenas retângulos, setas e nomes, a outra pessoa nem cogita apontar detalhes e responde só ao fluxo. O baixo acabamento do desenho acaba sendo, nesta ferramenta, uma funcionalidade. (Segurar a vontade de desenhar bonito é mais difícil do que parece)
 
 Que o próprio nível de abstração possa ser uma ferramenta de colaboração se conecta ao que tratei em [Abstração](/260201). Lá eu falava do nível de abstração do código; na conversa existe a mesma coisa.
 
@@ -147,13 +147,13 @@ O Example Mapping divide a discussão em cartões de quatro cores. O amarelo é 
 
 Entre eles, **acho que o cartão vermelho é o essencial.** Os outros três são técnicas de organização, mas o vermelho é o dispositivo que transforma o “não sei” em um produto oficial da reunião. Dizer que não sabe, em vez de ser um ato que atrasa a reunião, torna-se um resultado que a reunião deve produzir.
 
-Por que isso importa fica claro ao imaginar o caso oposto. Numa reunião sem cartões vermelhos, esbarrar num ponto ambíguo deixa duas opções: insistir agora e esticar a reunião, ou seguir em frente e interpretar sozinho depois. Como vimos na seção anterior, as pessoas em geral escolhem a segunda. Mas com um cartão à mão surge uma terceira opção. **Anotar e seguir, sem deixar que aquilo desapareça.** A reunião continua andando, e a ambiguidade fica numa lista em vez de sumir.
+Por que isso importa fica claro ao imaginar o caso oposto. Numa reunião sem cartões vermelhos, esbarrar num ponto ambíguo deixa duas opções: insistir agora e esticar a reunião, ou seguir em frente e interpretar sozinho depois. Como vimos na seção anterior, as pessoas em geral escolhem a segunda. Mas com um cartão à mão surge uma terceira opção. Anotar e seguir, sem deixar que aquilo desapareça. A reunião continua andando, e a ambiguidade fica numa lista em vez de sumir.
 
 O cartão verde cumpre papel parecido. Quando só a regra é escrita, todo mundo concorda; no momento em que alguém tenta escrever um exemplo concreto que a ilustre, as interpretações se separam. É a ideia de Evans, “usar os termos repetidamente na conversa revela as diferenças”, transposta para o formato de reunião. Se você pede três exemplos por regra, em um deles costuma aparecer um “peraí, e neste caso, como fica?”. (Pela minha experiência, a reunião em que essa pergunta não aparece parece ser uma reunião em que todos entenderam, mas na verdade cada um entendeu de um jeito)
 
 Com uma ideia parecida existe também o Three Amigos, usado há tempos no meio de BDD. As três perspectivas, negócio, desenvolvimento e teste, fazem cada uma uma pergunta diferente. O [glossário da Agile Alliance](https://www.agilealliance.org/glossary/three-amigos/) organiza essas perguntas em três: qual problema se está tentando resolver, como construir uma solução para resolvê-lo e, ao perguntar “e quanto a isto?”, o que pode acontecer. O que acontece com uma reunião em que a terceira pergunta nunca aparece provavelmente não precisa de explicação.
 
-## Crie um processo para verificar o que não se sabe
+## Um processo para verificar o que não se sabe
 
 Mas por que não conseguimos puxar o cartão vermelho com facilidade? Aqui não dá para deixar de falar de segurança psicológica.
 
@@ -171,11 +171,11 @@ For the most part, this belief tends to be tacit—taken for granted and not giv
 :::
 ::::
 
-Essa crença costuma ser **tácita**, e nem os indivíduos nem o time lhe dão atenção direta.
+Essa crença costuma ser tácita, e nem os indivíduos nem o time lhe dão atenção direta.
 
-Daqui em diante é conjectura minha. O que o artigo diz vai até a crença ser tácita; a prescrição de que, portanto, basta criar um formulário não está no artigo. Mas já vi várias vezes que o que é tácito não muda por declaração. Dizer “nosso time é um time em que dá para perguntar o que você não sabe” não muda grande coisa sozinho. Por isso acho que o cartão vermelho da seção anterior importa. **Se você transforma o “não sei” em um campo dentro de um formulário, preencher esse campo passa a ser um procedimento em vez de algo que exige coragem.**
+Daqui em diante é conjectura minha. O que o artigo diz vai até a crença ser tácita; a prescrição de que, portanto, basta criar um formulário não está no artigo. Mas já vi várias vezes que o que é tácito não muda por declaração. Dizer “nosso time é um time em que dá para perguntar o que você não sabe” não muda grande coisa sozinho. Por isso acho que o cartão vermelho da seção anterior importa. Se você transforma o “não sei” em um campo dentro de um formulário, preencher esse campo passa a ser um procedimento em vez de algo que exige coragem.
 
-Cabe uma objeção, claro. Num time que não é seguro, o campo do cartão vermelho vai simplesmente ficar vazio. É uma crítica justa, e não pretendo afirmar que esta ferramenta cria segurança. Se o campo existe, ao menos **o fato de estar vazio se torna visível.** Cria-se um lugar para perguntar se está vazio porque ninguém tem dúvida ou porque é difícil falar.
+Cabe uma objeção, claro. Num time que não é seguro, o campo do cartão vermelho vai simplesmente ficar vazio. É uma crítica justa, e não pretendo afirmar que esta ferramenta cria segurança. Se o campo existe, ao menos o fato de estar vazio se torna visível. Cria-se um lugar para perguntar se está vazio porque ninguém tem dúvida ou porque é difícil falar.
 
 ![O modelo Bounded Context Canvas da comunidade DDD, com campos para propósito, classificação estratégica, linguagem ubíqua, premissas, métricas de verificação e questões em aberto](3.jpg)
 
@@ -183,9 +183,9 @@ A mesma ideia está incorporada em formatos de documento reais. Olhando o [Bound
 
 Há um campo separado para escrever a linguagem compartilhada, outro para os pressupostos e outro para as perguntas em aberto. A descrição do canvas diz que o próprio ato de escrever o propósito força um pensamento nebuloso a ser dito com clareza e coloca o time inteiro na mesma página.
 
-Acho que essa é a abordagem mais realista para problemas de comunicação. Em vez de tentar mudar a atitude das pessoas, **criar um campo para aquilo que é difícil de dizer.** Uma boa estrutura não exige que as pessoas façam bem, ela torna fácil fazer bem.
+Acho que essa é a abordagem mais realista para problemas de comunicação. Em vez de tentar mudar a atitude das pessoas, **ela cria um campo para aquilo que é difícil de dizer.** Uma boa estrutura não exige que as pessoas façam bem, ela torna fácil fazer bem.
 
-## Por que isso não é questão de gosto
+## Comunicação que se move com o desempenho
 
 Chegando aqui, cabe uma reação: bonito, mas no fim das contas é “vamos nos comunicar com empenho”, não? E isso não é traço de personalidade?
 
@@ -203,11 +203,11 @@ organizational culture that is high-trust and emphasizes information flow is pre
 :::
 ::::
 
-Uma cultura organizacional de alta confiança que **enfatiza o fluxo de informação** prediz o desempenho de entrega de software. Comunicar-se bem não significa apenas que o clima do time é bom; é uma variável que se move junto com o desempenho.
+Uma cultura organizacional de alta confiança que enfatiza o fluxo de informação prediz o desempenho de entrega de software. Comunicar-se bem não significa apenas que o clima do time é bom; é uma variável que se move junto com o desempenho.
 
 Mas “predizer” não deve ser lido aqui como causalidade. Os dados da DORA vêm de uma pesquisa em que os mesmos respondentes responderam sobre cultura e sobre desempenho, e é uma correlação em nível organizacional. Permanece a possibilidade de quem está satisfeito com a organização ter avaliado bem os dois lados, e de uma relação em nível organizacional não decorre imediatamente uma prescrição de como um indivíduo deve agir. Então o que se pode dizer com esses dados é o seguinte: o fluxo de informação não está apenas no campo da preferência, mas ocupa um lugar que se move junto com o desempenho.
 
-O mesmo documento também organiza as três propriedades da boa informação segundo Westrum: ela responde à pergunta de que quem recebe precisa, chega no momento adequado e é apresentada de um jeito que quem recebe consegue usar com eficácia. Vale reparar que as três colocam o critério em **quem recebe**. O critério de um bom fluxo de informação é se quem recebe consegue usar o que foi compartilhado, em vez da quantidade compartilhada.
+O mesmo documento também organiza as três propriedades da boa informação segundo Westrum: ela responde à pergunta de que quem recebe precisa, chega no momento adequado e é apresentada de um jeito que quem recebe consegue usar com eficácia. Vale reparar que as três colocam o critério em quem recebe. O critério de um bom fluxo de informação é se quem recebe consegue usar o que foi compartilhado, em vez da quantidade compartilhada.
 
 O Project Aristotle do Google é outra fonte citada com frequência. Segundo [o que foi publicado no reWork](https://rework.withgoogle.com/intl/en/guides/understand-team-effectiveness), foram estudados 180 times, e mais de 35 modelos estatísticos foram aplicados a centenas de variáveis. O Google apresentou cinco fatores que influenciam a efetividade do time: segurança psicológica, confiabilidade, estrutura e clareza, significado e impacto. E a conclusão foi que importou mais como aquele time trabalhou junto do que quem estava nele.
 

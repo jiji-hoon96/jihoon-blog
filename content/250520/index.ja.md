@@ -9,14 +9,14 @@ description: "React Fiberアーキテクチャを、Stack ReconcilerからFiber�
 keywords: "React Fiber, React Fiberアーキテクチャ, Stack Reconciler, Concurrent Mode, React 18 concurrency, useTransition, useDeferredValue, Suspense, Reactレンダリングの仕組み, Reactソースコード解析, Virtual DOM, Reconciliation, Lane優先度, フロントエンド面接"
 locale: ja
 translationOf: '250520'
-sourceHash: 85d40d1c649dd353904731d56b58a7aa98ef44ef02eae868a59d2edcfa4da326
+sourceHash: b4b1f4a0b956e6107f7af0d890498e18f7b05cb104b616cf5126848949f5648d
 ---
 
 今回は、Reactの心臓部ともいえる**Fiberアーキテクチャ**について話したい。
 
 「作業単位に分けて処理する」という一行の定義は知っていても、それがReactの内部でどう実装されているのかを説明するのは難しいフロントエンド開発者に向けた記事である。最後まで読めば、Fiberがなぜ登場し、Fiberノードがどんな形をしていて、ダブルバッファリングとLane、Work Loopがどう噛み合ってConcurrent Featuresを可能にしているのかを、Reactのソースコードを根拠に説明できるようになる。
 
-筆者が初めてReactに触れた頃、**「Fiber」**という言葉は、面接の定番質問くらいにしか認識していなかった。「Reactのレンダリング処理を作業単位に分割して実行する」という一行の定義を覚え、それがすべてだと思っていた。しかし実際にReactのソースコードを読み始めると、Fiberは単なる概念ではなく、Reactレンダリングの**すべて**を司る実行アーキテクチャだと気づいた。
+筆者が初めてReactに触れた頃、「**Fiber**」という言葉は、面接の定番質問くらいにしか認識していなかった。「Reactのレンダリング処理を作業単位に分割して実行する」という一行の定義を覚え、それがすべてだと思っていた。しかし実際にReactのソースコードを読み始めると、Fiberは単なる概念ではなく、Reactレンダリングのすべてを司る実行アーキテクチャだと気づいた。
 
 
 ## なぜFiberは登場したのか？
@@ -74,7 +74,7 @@ function performWork(deadline) {
 }
 ```
 
-上のコードは、Fiber初期の概念モデルを示している。重要なのは、`while` ループ内で一度に一つの作業単位だけを処理し、時間が足りなくなればループを抜けてブラウザーに制御を返す点だ。
+上のコードは、Fiber初期の概念モデルを示している。`while` ループ内で一度に一つの作業単位だけを処理し、時間が足りなくなればループを抜けてブラウザーに制御を返す。
 
 ただし、この例は概念を示すために`requestIdleCallback`を使ったにすぎず、実際のReactはこれを使っていない。このAPIはブラウザーが決めたアイドル期間にしか呼ばれないため、メインスレッドが忙しいページではReactの作業が後回しにされ続けうると筆者は見ている。そこでReactのSchedulerパッケージは、`MessageChannel`で次のマクロタスクを予約して作業を続け、その合間にメインスレッドへ制御を返す。`setTimeout`ではなく`MessageChannel`を選んだ理由は、[ReactがMessageChannelを使う理由](/250515)に別途まとめておいた。
 
@@ -88,10 +88,10 @@ Fiber方式では、レンダリング中でもユーザーイベント（ボタ
 
 これこそ、Andrew Clarkが文書で強調したFiberの主要な目標だ。
 
-- **作業を一時停止し、後から戻ってこられる**
-- **異なる種類の作業に優先度を付けられる**
-- **以前に完了した作業を再利用できる**
-- **不要になった作業を中止できる**
+- 作業を一時停止し、後から戻ってこられる
+- 異なる種類の作業に優先度を付けられる
+- 以前に完了した作業を再利用できる
+- 不要になった作業を中止できる
 
 
 ## Fiberノードの内部構造
@@ -450,7 +450,7 @@ function beginWork(current, workInProgress, renderLanes) {
 }
 ```
 
-重要なのは、最上部の**bailout判定**だ。propsとcontextが以前と同じなら、`bailoutOnAlreadyFinishedWork`でそのサブツリー全体を飛ばす。これはReactのパフォーマンス最適化において最も重要な経路の一つだ。
+最初に見るのは、最上部のbailout判定だ。propsとcontextが以前と同じなら、`bailoutOnAlreadyFinishedWork`でそのサブツリー全体を飛ばす。これはReactのパフォーマンス最適化において最も重要な経路の一つだ。
 
 `beginWork`の返り値は、**最初の子Fiber**である。子があればその子が次の`workInProgress`になり、なければ（`null`）`completeUnitOfWork`へ入る。
 
@@ -584,11 +584,11 @@ function bubbleProperties(completedWork) {
 コミットフェーズは内部で、次のような詳細な順序で動作する。
 
 1. **変更前フェーズ**：`commitBeforeMutationEffects()`
-   - DOMが変更される前に、現在のDOMの状態を読み取る。`getSnapshotBeforeUpdate`のライフサイクルはここで実行される。この時点では`current`ツリーがまだ画面の状態を表しているため、DOMのスクロール位置やサイズなどの情報を安全に取得できる。
+   - DOMが変更される前に、現在のDOMの状態を読み取り、`getSnapshotBeforeUpdate`のライフサイクルはここで実行される。この時点では`current`ツリーがまだ画面の状態を表しているため、DOMのスクロール位置やサイズなどの情報を安全に取得できる。
 2. **変更フェーズ**：`commitMutationEffects()`
-   - **実際のDOM操作**が行われる段階だ。新しいノードの挿入、既存ノードの変更、不要なノードの削除がすべてここで発生する。`componentWillUnmount`もこの時点で実行される。まだ`current`が以前のツリーを指しているため、以前の状態を読めるからだ。
+   - 実際のDOM操作が行われる段階で、新しいノードの挿入、既存ノードの変更、不要なノードの削除がすべてここで発生する。`componentWillUnmount`もこの時点で実行される。まだ`current`が以前のツリーを指しているため、以前の状態を読めるからだ。
 3. **ツリーの切り替え**：`root.current = finishedWork`
-   - ダブルバッファリングの核心だ。workInProgressツリーがcurrentツリーへ昇格する。この切り替えが変更フェーズ後、レイアウトフェーズ前に行われる理由は重要だ。`componentWillUnmount`は**以前のツリー**を読む必要があるため変更フェーズで実行しなければならず、`componentDidMount`/`componentDidUpdate`は**新しいツリー**を読む必要があるためレイアウトフェーズで実行しなければならない。
+   - ダブルバッファリングでworkInProgressツリーがcurrentツリーへ昇格する瞬間だ。この切り替えが変更フェーズ後、レイアウトフェーズ前に行われるのは、`componentWillUnmount`は以前のツリーを読む必要があるため変更フェーズで、`componentDidMount`/`componentDidUpdate`は新しいツリーを読む必要があるためレイアウトフェーズで実行しなければならないからだ。
 4. **レイアウトフェーズ**：`commitLayoutEffects()`
 
    DOMの変更が完了した後、新しいDOMの状態を基にする処理が実行される。
@@ -597,7 +597,7 @@ function bubbleProperties(completedWork) {
    - `useLayoutEffect`のコールバックを実行
    - この時点では`current`がすでに新しいツリーを指しているため、DOMを読むと更新後の値を取得できる
 5. **パッシブエフェクト**（非同期）
-   - `useEffect`のクリーンアップとセットアップは別途スケジュールされ、**非同期的**に実行される。これらはDOM変更に依存しない副作用（データ取得、イベント購読など）を処理するため、同期的に実行する必要がない。非同期で処理することで、ブラウザーが先に画面を描画できるよう制御を譲る。
+   - `useEffect`のクリーンアップとセットアップは別途スケジュールされ、非同期的に実行される。DOM変更に依存しない副作用（データ取得、イベント購読など）を処理するので同期的に実行する必要がなく、非同期で処理するおかげでブラウザーが先に画面を描画できる。
 
 
 ## Concurrent FeaturesとFiber

@@ -13,7 +13,7 @@ keywords: "React Fiber, 리액트 파이버, React Fiber 아키텍처, Stack Rec
 
 "작업 단위를 나눠서 처리한다"는 한 줄 정의는 알지만, 그것이 React 내부에서 어떻게 구현되는지 설명하기는 어려운 프론트엔드 개발자를 위한 글이다. 끝까지 읽으면 Fiber가 왜 등장했고 Fiber 노드가 어떻게 생겼으며, double buffering과 Lane, Work Loop가 어떻게 맞물려 Concurrent Features를 가능하게 하는지 React 소스코드를 근거로 설명할 수 있다.
 
-필자가 React를 처음 접했을 때, **"Fiber"** 라는 단어는 면접 단골 질문 정도로만 인식되었다. "React의 렌더를 위해 작업 단위를 나눠서 처리"라는 한 줄짜리 정의를 외우고, 그게 전부인 줄 알았다. 하지만 실제로 React의 소스코드를 들여다보기 시작하면서, Fiber가 단순한 개념이 아니라 React 렌더링의 **모든 것**을 관장하는 런타임 아키텍처라는 사실을 깨닫게 되었다.
+필자가 React를 처음 접했을 때, **"Fiber"** 라는 단어는 면접 단골 질문 정도로만 인식되었다. "React의 렌더를 위해 작업 단위를 나눠서 처리"라는 한 줄짜리 정의를 외우고, 그게 전부인 줄 알았다. 하지만 실제로 React의 소스코드를 들여다보기 시작하면서, Fiber가 단순한 개념이 아니라 React 렌더링의 모든 것을 관장하는 런타임 아키텍처라는 사실을 깨닫게 되었다.
 
 
 ## 왜 Fiber가 등장했을까?
@@ -71,7 +71,7 @@ function performWork(deadline) {
 }
 ```
 
-위 코드는 Fiber의 초기 개념 모델을 보여준다. 핵심은 `while` 루프 안에서 한 번에 하나의 작업 단위(unit of work)만 처리하고, 시간이 부족하면 루프를 빠져나와 브라우저에게 제어권을 돌려준다는 것이다.
+위 코드는 Fiber의 초기 개념 모델을 보여준다. `while` 루프 안에서 한 번에 하나의 작업 단위(unit of work)만 처리하고, 시간이 부족하면 루프를 빠져나와 브라우저에게 제어권을 돌려준다.
 
 다만 이 예시는 개념을 보여주려고 `requestIdleCallback`을 쓴 것이고, 실제 React는 이를 사용하지 않는다. 이 API는 브라우저가 정한 유휴 기간에만 불리므로, 메인 스레드가 바쁜 페이지에서는 React 작업이 계속 밀릴 수 있다고 필자는 본다. 그래서 React의 Scheduler 패키지는 `MessageChannel`로 다음 매크로태스크를 예약해 작업을 이어 가고, 그 사이사이 메인 스레드에 제어권을 돌려준다. `setTimeout`이 아니라 `MessageChannel`을 고른 이유는 [React가 MessageChannel을 쓰는 이유](/250515)에 따로 정리해 두었다.
 
@@ -85,10 +85,10 @@ Fiber 방식에서는 렌더링 중에도 사용자 이벤트(버튼 클릭, 타
 
 이것이 바로 Andrew Clark이 문서에서 강조한 Fiber의 핵심 목표다.
 
-- **작업을 일시 중지하고 나중에 다시 돌아올 수 있다**
-- **서로 다른 유형의 작업에 우선순위를 부여할 수 있다**
-- **이전에 완료된 작업을 재사용할 수 있다**
-- **더 이상 필요 없는 작업을 중단할 수 있다**
+- 작업을 일시 중지하고 나중에 다시 돌아올 수 있다
+- 서로 다른 유형의 작업에 우선순위를 부여할 수 있다
+- 이전에 완료된 작업을 재사용할 수 있다
+- 더 이상 필요 없는 작업을 중단할 수 있다
 
 
 ## Fiber Node 내부 구조
@@ -447,7 +447,7 @@ function beginWork(current, workInProgress, renderLanes) {
 }
 ```
 
-핵심은 맨 위의 **bailout 체크**다. props와 context가 이전과 동일하다면 `bailoutOnAlreadyFinishedWork`로 해당 서브트리를 통째로 건너뛴다. 이것이 React의 성능 최적화에서 가장 중요한 경로 중 하나다.
+가장 먼저 보는 것은 맨 위의 bailout 체크다. props와 context가 이전과 동일하다면 `bailoutOnAlreadyFinishedWork`로 해당 서브트리를 통째로 건너뛴다. 이것이 React의 성능 최적화에서 가장 중요한 경로 중 하나다.
 
 `beginWork`의 반환값은 **첫 번째 자식 Fiber**이다. 자식이 있으면 그 자식이 다음 `workInProgress`가 되고, 없으면(`null`) `completeUnitOfWork`로 진입한다.
 
@@ -581,11 +581,11 @@ Commit Phase는 Render Phase에서 계산된 변경 사항을 **실제 DOM에 �
 Commit Phase는 내부적으로 다음과 같은 세밀한 순서로 동작한다.
 
 1. **Before Mutation Phase**: `commitBeforeMutationEffects()`
-   - DOM이 변경되기 전에 현재 DOM 상태를 읽는다. `getSnapshotBeforeUpdate` 라이프사이클이 여기서 실행된다. 이 시점에서 `current` 트리는 아직 화면의 상태를 나타내므로, DOM의 스크롤 위치나 크기 같은 정보를 안전하게 캡처할 수 있다.
+   - DOM이 변경되기 전에 현재 DOM 상태를 읽으며, `getSnapshotBeforeUpdate` 라이프사이클이 여기서 실행된다. 이 시점에서 `current` 트리는 아직 화면의 상태를 나타내므로, DOM의 스크롤 위치나 크기 같은 정보를 안전하게 캡처할 수 있다.
 2. **Mutation Phase**: `commitMutationEffects()`
-   - **실제 DOM 조작**이 수행되는 단계다. 새 노드 삽입, 기존 노드 수정, 불필요한 노드 삭제가 모두 여기서 일어난다. `componentWillUnmount`도 이 시점에 실행되는데, 아직 `current`가 이전 트리를 가리키고 있으므로 이전 상태를 읽을 수 있기 때문이다.
+   - 실제 DOM 조작이 수행되는 단계로, 새 노드 삽입, 기존 노드 수정, 불필요한 노드 삭제가 모두 여기서 일어난다. `componentWillUnmount`도 이 시점에 실행되는데, 아직 `current`가 이전 트리를 가리키고 있으므로 이전 상태를 읽을 수 있기 때문이다.
 3. **트리 교체**: `root.current = finishedWork`
-   - double buffering의 핵심이다. workInProgress 트리가 current 트리로 승격된다. 이 교체가 Mutation 후, Layout 전에 실행되는 이유가 중요하다. `componentWillUnmount`는 **이전 트리**를 읽어야 하므로 Mutation 단계에서 실행되어야 하고, `componentDidMount`/`componentDidUpdate`는 **새 트리**를 읽어야 하므로 Layout 단계에서 실행되어야 하기 때문이다.
+   - double buffering에서 workInProgress 트리가 current 트리로 승격되는 순간이다. 이 교체가 Mutation 후, Layout 전에 실행되는 것은 `componentWillUnmount`는 이전 트리를 읽어야 하므로 Mutation 단계에서, `componentDidMount`/`componentDidUpdate`는 새 트리를 읽어야 하므로 Layout 단계에서 실행되어야 하기 때문이다.
 4. **Layout Phase**: `commitLayoutEffects()`
 
    DOM 변경이 완료된 후, 새 DOM 상태를 기반으로 하는 작업들이 실행된다.
@@ -594,7 +594,7 @@ Commit Phase는 내부적으로 다음과 같은 세밀한 순서로 동작한�
    - `useLayoutEffect` 콜백 실행
    - 이 시점에서 `current`는 이미 새 트리를 가리키므로, DOM을 읽으면 업데이트된 값을 얻을 수 있다
 5. **Passive Effects** (비동기)
-   - `useEffect`의 cleanup과 setup은 별도로 스케줄링되어 **비동기적**으로 실행된다. 이들은 DOM 변경에 의존하지 않는 부수 효과(데이터 패칭, 이벤트 구독 등)를 처리하기 위한 것이므로, 동기적으로 실행할 필요가 없다. 이를 비동기로 처리함으로써 브라우저가 먼저 화면을 그릴 수 있도록 양보하는 것이다.
+   - `useEffect`의 cleanup과 setup은 별도로 스케줄링되어 비동기적으로 실행된다. DOM 변경에 의존하지 않는 부수 효과(데이터 패칭, 이벤트 구독 등)를 처리하므로 동기적으로 실행할 필요가 없고, 비동기로 처리한 덕분에 브라우저가 먼저 화면을 그릴 수 있다.
 
 
 ## Concurrent Features와 Fiber

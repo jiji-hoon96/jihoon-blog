@@ -9,14 +9,14 @@ description: "A source-based look at React Fiber: Stack Reconciler, Fiber nodes,
 keywords: "React Fiber, React Fiber architecture, Stack Reconciler, Concurrent Mode, React 18 concurrency, useTransition, useDeferredValue, Suspense, React rendering, React source code analysis, Virtual DOM, Reconciliation, Lane priority, frontend interview"
 locale: en
 translationOf: '250520'
-sourceHash: 85d40d1c649dd353904731d56b58a7aa98ef44ef02eae868a59d2edcfa4da326
+sourceHash: b4b1f4a0b956e6107f7af0d890498e18f7b05cb104b616cf5126848949f5648d
 ---
 
 In this post, I want to talk about the **Fiber architecture**, which could be called the heart of React.
 
 This is for frontend developers who know the one-line definition, "it divides work into units," but find it hard to explain how React actually implements it. By the end, you will be able to explain, with React's source code as evidence, why Fiber appeared, what a Fiber node looks like, and how double buffering, Lanes, and the Work Loop fit together to make Concurrent Features possible.
 
-When I first encountered React, I thought of the word **"Fiber"** as little more than a common interview question. I memorized a one-line definition—"it divides rendering into units of work and processes them"—and assumed that was the whole story. But once I began looking through React's actual source code, I realized that Fiber is not merely a concept. It is the runtime architecture that governs **everything** about React rendering.
+When I first encountered React, I thought of the word **"Fiber"** as little more than a common interview question. I memorized a one-line definition—"it divides rendering into units of work and processes them"—and assumed that was the whole story. But once I began looking through React's actual source code, I realized that Fiber is not merely a concept. It is the runtime architecture that governs everything about React rendering.
 
 
 ## Why Was Fiber Introduced?
@@ -74,7 +74,7 @@ function performWork(deadline) {
 }
 ```
 
-The code above illustrates Fiber's early conceptual model. The key is that the `while` loop processes only one unit of work at a time and, when time runs short, exits the loop and returns control to the browser.
+The code above illustrates Fiber's early conceptual model. The `while` loop processes only one unit of work at a time and, when time runs short, exits the loop and returns control to the browser.
 
 That example, however, uses `requestIdleCallback` only to illustrate the concept; React does not actually use it. This API is called only during idle periods that the browser decides on, so in my view, on a page whose main thread is busy, React's work can keep getting pushed back. React's Scheduler package therefore schedules the next macrotask with `MessageChannel` to continue its work, returning control to the main thread in between. Why it passed over `setTimeout` in favor of `MessageChannel` is covered separately in [Why React Uses MessageChannel](/250515).
 
@@ -88,10 +88,10 @@ If you want to experience the difference firsthand, click **<a href="https://ani
 
 These are precisely the core goals of Fiber that Andrew Clark emphasized in his document.
 
-- **Pause work and return to it later**
-- **Assign priority to different types of work**
-- **Reuse previously completed work**
-- **Abort work that is no longer needed**
+- Pause work and return to it later
+- Assign priority to different types of work
+- Reuse previously completed work
+- Abort work that is no longer needed
 
 
 ## Inside a Fiber Node
@@ -450,7 +450,7 @@ function beginWork(current, workInProgress, renderLanes) {
 }
 ```
 
-The key is the **bailout check** at the top. If props and context are the same as before, `bailoutOnAlreadyFinishedWork` skips the entire subtree. This is one of the most important paths in React's performance optimization.
+The first thing it looks at is the bailout check at the top. If props and context are the same as before, `bailoutOnAlreadyFinishedWork` skips the entire subtree. This is one of the most important paths in React's performance optimization.
 
 The return value of `beginWork` is the **first child Fiber**. If a child exists, it becomes the next `workInProgress`; if not (`null`), execution enters `completeUnitOfWork`.
 
@@ -584,11 +584,11 @@ The Commit Phase is the stage that **applies the changes calculated during the R
 Internally, the Commit Phase proceeds in the following detailed order.
 
 1. **Before Mutation Phase**: `commitBeforeMutationEffects()`
-   - Reads the current DOM state before changing the DOM. The `getSnapshotBeforeUpdate` lifecycle runs here. At this point, the `current` tree still represents the state on screen, so information such as DOM scroll position and dimensions can be captured safely.
+   - Reads the current DOM state before changing the DOM, and the `getSnapshotBeforeUpdate` lifecycle runs here. At this point, the `current` tree still represents the state on screen, so information such as DOM scroll position and dimensions can be captured safely.
 2. **Mutation Phase**: `commitMutationEffects()`
-   - This is where **actual DOM manipulation** happens. New nodes are inserted, existing nodes are modified, and unnecessary nodes are removed. `componentWillUnmount` also runs here because `current` still points to the previous tree, allowing the previous state to be read.
+   - This is the stage where actual DOM manipulation happens, and new nodes are inserted, existing nodes are modified, and unnecessary nodes are removed. `componentWillUnmount` also runs here because `current` still points to the previous tree, allowing the previous state to be read.
 3. **Tree swap**: `root.current = finishedWork`
-   - This is the essence of double buffering. The workInProgress tree is promoted to the current tree. The reason the swap happens after Mutation but before Layout is important. `componentWillUnmount` must read the **previous tree**, so it must run during Mutation, while `componentDidMount`/`componentDidUpdate` must read the **new tree**, so they must run during Layout.
+   - This is the moment in double buffering when the workInProgress tree is promoted to the current tree. The swap happens after Mutation but before Layout because `componentWillUnmount` must read the previous tree, so it runs during Mutation, while `componentDidMount`/`componentDidUpdate` must read the new tree, so they must run during Layout.
 4. **Layout Phase**: `commitLayoutEffects()`
 
    After DOM changes are complete, tasks based on the new DOM state run.
@@ -597,7 +597,7 @@ Internally, the Commit Phase proceeds in the following detailed order.
    - Run `useLayoutEffect` callbacks
    - At this point, `current` already points to the new tree, so reading the DOM returns updated values
 5. **Passive Effects** (asynchronous)
-   - `useEffect` cleanup and setup are scheduled separately and run **asynchronously**. Because they handle side effects that do not depend on DOM changes (such as data fetching and event subscriptions), they do not need to run synchronously. Running them asynchronously yields so the browser can paint the screen first.
+   - `useEffect` cleanup and setup are scheduled separately and run asynchronously. Because they handle side effects that do not depend on DOM changes (such as data fetching and event subscriptions), they do not need to run synchronously, and running them asynchronously lets the browser paint the screen first.
 
 
 ## Concurrent Features and Fiber

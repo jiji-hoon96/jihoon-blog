@@ -9,10 +9,10 @@ description: "结合 React 的 PR 记录与在 Chrome 中实测的 setTimeout 4m
 keywords: "requestIdleCallback, MessageChannel, React Scheduler, setTimeout 4ms, React 调度器原理, shouldYieldToHost, requestAnimationFrame, React Fiber"
 locale: zh-CN
 translationOf: '250515'
-sourceHash: 2b9882e6b7b4a6ad16bcb679ac72102e95b7c50101ea3ffda6bbc08e3c63f7ca
+sourceHash: fc25c7ef3cb6d19d2a5964bc69db4ce3db19ba8d4244d573c5040013c6402ccb
 ---
 
-这篇文章想聊一聊 **React 为什么用 MessageChannel 而不是 requestIdleCallback 来调度工作**。
+这篇文章想聊一聊 React 为什么用 MessageChannel 而不是 requestIdleCallback 来调度工作。
 
 本文写给这样的前端开发者：学习 Fiber 时读到"浏览器空闲时一点一点地干活"的说法，结果在 React 源码里却遇到了 `MessageChannel`，因此感到困惑。先说答案：`requestIdleCallback` 被调用的频率达不到 React 的需要，而 `setTimeout` 一旦嵌套就会附加超过 4ms 的延迟。因此 React 的 Scheduler 包使用 `MessageChannel`，在浏览器中它可以不带任何人为延迟地调度下一个宏任务。这 4ms 实际上有多大，会用在 headless Chrome 中测得的数字来确认。
 
@@ -21,13 +21,15 @@ sourceHash: 2b9882e6b7b4a6ad16bcb679ac72102e95b7c50101ea3ffda6bbc08e3c63f7ca
 
 讲解 Fiber 概念时，常见的代码是用 `requestIdleCallback` 把工作拆开执行。这是一种每当浏览器无事可做时就处理一个工作单元的模型。React 起初确实用过这个 API，经过几个 PR 才演变成现在的样子。
 
-- **2017 年 1 月**：使用原生 `requestIdleCallback`，在没有它的浏览器中则使用以 `requestAnimationFrame` 和 `postMessage` 模拟的 polyfill（[PR #8833](https://github.com/facebook/react/pull/8833)）。像 Safari 这样没有该 API 的浏览器，从一开始就由 polyfill 负责。Safari 正式版[截至 2026 年 10 月仍然没有这个 API](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback#browser_compatibility)。
-- **2018 年 3 月和 4 月**：加入了一个即使存在原生 API 也使用 polyfill 的标志。Andrew Clark 在 PR 描述中写道，这是为了测试 polyfill 能否减少一直以来遇到的 starvation（工作得不到执行机会、被一再推迟的现象）问题，并补充说由于这些问题难以稳定复现，很难下定论（[PR #12385](https://github.com/facebook/react/pull/12385)）。一个月后，团队内部判断它比原生实现更好，于是删除了该标志，确定改用 polyfill（[PR #12648](https://github.com/facebook/react/pull/12648)）。
+- **2017 年 1 月**：使用原生 `requestIdleCallback`，在没有它的浏览器中则使用以 `requestAnimationFrame` 和 `postMessage` 模拟的 polyfill（[PR #8833](https://github.com/facebook/react/pull/8833)）。像 Safari 这样没有该 API 的浏览器，从一开始就由 polyfill 负责，而 Safari 正式版[截至 2026 年 10 月仍然没有这个 API](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback#browser_compatibility)。
+- **2018 年 3 月和 4 月**：加入了一个即使存在原生 API 也使用 polyfill 的标志。Andrew Clark 在 PR 描述中写道，这是为了测试 polyfill 能否减少一直以来遇到的 starvation（工作得不到执行机会、被一再推迟的现象）问题，并补充说由于这些问题难以稳定复现，很难下定论（[PR #12385](https://github.com/facebook/react/pull/12385)）；一个月后，团队内部判断它比原生实现更好，于是删除了该标志，确定改用 polyfill（[PR #12648](https://github.com/facebook/react/pull/12648)）。
 - **2018 年 11 月**：polyfill 原本发往 `window` 的 message 事件改为通过 `MessageChannel` 发送。因为发往 `window` 时，页面上其他的 message 处理函数也会每帧都被调用（[PR #14234](https://github.com/facebook/react/pull/14234)）。
 - **2019 年 7 月**：不再猜测下一次 vsync 并在帧末让出，而是以实验标志的形式加入了一个在 message 事件中工作 5ms 后让出的循环（[PR #16214](https://github.com/facebook/react/pull/16214)）。这个循环完全不使用 `requestAnimationFrame`。
 - **2019 年 8 月和 11 月**：8 月有报告称性能测试显示 message 循环的 CPU 利用率更好（[PR #16271](https://github.com/facebook/react/pull/16271)，未合并），之后在 11 月删除了 rAF 实现（[PR #17252](https://github.com/facebook/react/pull/17252)）。
 
-starvation 为什么会发生，可以从 `requestIdleCallback` 的定义中推测出来。[W3C 规范](https://w3c.github.io/requestidlecallback/)把空闲期（idle period）交由浏览器决定，并把帧与帧之间剩余的时间列为其中一个例子。动画进行时这样的空闲期经常出现，但在 60Hz 的屏幕上通常短于 16ms。主线程被长任务占满时，连这些空闲期也会减少，笔者认为 React 的工作也就相应被推迟。Dan Abramov 也在 2018 年 8 月的一条 issue 评论中写道，React 不再使用这个 API 的原因是"it's not as aggressive as we need"（[facebook/react#11171](https://github.com/facebook/react/issues/11171#issuecomment-417349573)）。
+starvation 为什么会发生，可以从 `requestIdleCallback` 的定义中推测出来。[W3C 规范](https://w3c.github.io/requestidlecallback/)把空闲期（idle period）交由浏览器决定，并把帧与帧之间剩余的时间列为其中一个例子。动画进行时这样的空闲期经常出现，但在 60Hz 的屏幕上通常短于 16ms。主线程被长任务占满时，连这些空闲期也会减少，笔者认为 React 的工作也就相应被推迟。
+
+Dan Abramov 也在 2018 年 8 月的一条 issue 评论中写道，React 不再使用这个 API 的原因是"it's not as aggressive as we need"（[facebook/react#11171](https://github.com/facebook/react/issues/11171#issuecomment-417349573)）。
 
 之后放弃 `requestAnimationFrame` 方式的原因写在 PR #16214 的描述里。这种方式必须猜测下一次 vsync（与显示器刷新周期对应的信号）的时机。它一开始假定 30fps，把帧长设为 33.33ms；如果连续两个帧间隔都比它短，就把帧长缩短为两者中较长的那个。本帧的截止时间是帧开始的时刻加上这个长度（[PR #17252 合并前夕的 SchedulerHostConfig.default.js](https://github.com/facebook/react/blob/6dc2734b41aef944e457eaa23ae218952fce0a54/packages/scheduler/src/forks/SchedulerHostConfig.default.js#L123-L336)）。由于只有缩短帧长的规则，正如 PR 描述所说，页面打开后刷新率上升可以检测到，下降却检测不到。
 
@@ -35,7 +37,7 @@ message 循环无论处在 vsync 周期的哪个位置都每 5ms 让出一次。
 
 ## MessageChannel
 
-去掉 rAF 之后剩下的调度手段就是 **MessageChannel**。下面是 React v19.3.0 中 [Scheduler.js 第 530 至 561 行](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/forks/Scheduler.js#L530-L561)，注释有所删减。
+去掉 rAF 之后剩下的调度手段就是 MessageChannel。下面是 React v19.3.0 中 [Scheduler.js 第 530 至 561 行](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/forks/Scheduler.js#L530-L561)，注释有所删减。
 
 ```js
 let schedulePerformWorkUntilDeadline;

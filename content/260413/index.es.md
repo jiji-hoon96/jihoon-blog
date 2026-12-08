@@ -8,10 +8,10 @@ description: "Diferencias entre dominio, modelo de dominio, objeto de dominio y 
 keywords: "modelo de dominio, objeto de dominio, modelo de objetos de dominio, modelo de dominio vs modelo de datos, Entity Value Object, terminología DDD, DDD en frontend, Eric Evans"
 locale: es
 translationOf: '260413'
-sourceHash: 200a8b74a4f7351393d1f58ad8a0395a05f2832ac9b1227d1e8df78b0b84e5a2
+sourceHash: 4774bbaa3a365a2b6f52f1ee5938954022ece1d00c50b2a71ba012324b4b75bb
 ---
 
-En esta entrada quiero hablar de **en qué se diferencian el dominio, el modelo de dominio, el objeto de dominio y el modelo de objetos de dominio**.
+En esta entrada quiero hablar de en qué se diferencian el dominio, el modelo de dominio, el objeto de dominio y el modelo de objetos de dominio.
 
 Está pensada para desarrolladores frontend que, leyendo sobre DDD, se han preguntado si estas palabras señalan lo mismo. Al terminar, podrás colocar los cuatro términos en una sola línea que baja de lo abstracto a lo concreto y explicar por qué el tipo de una respuesta de la API no es un modelo de dominio.
 
@@ -19,9 +19,9 @@ Me he topado con estas palabras muy a menudo como desarrollador, pero cuando alg
 
 ## Dominio (Domain)
 
-Empecemos por la pregunta más básica. ¿Qué es un **dominio**?
+Empecemos por la pregunta más básica. ¿Qué es un dominio?
 
-Eric Evans lo define así en su libro **Domain-Driven Design: Tackling Complexity in the Heart of Software (2003)**.
+Eric Evans lo define así en su libro Domain-Driven Design: Tackling Complexity in the Heart of Software (2003).
 
 ::::quote
 :::translation
@@ -33,9 +33,9 @@ Una esfera de conocimiento, influencia o actividad.
 :::
 ::::
 
-Dicho de forma sencilla, el dominio es la propia **área problemática que se quiere resolver mediante programación**. Si creamos un servicio para presentar declaraciones de impuestos, el dominio es la «declaración de impuestos»; si creamos una plataforma de reclamaciones de seguros, el dominio es la «reclamación de seguros». El dominio no es código. Es un área problemática del mundo real que existe antes que el software.
+Dicho de forma sencilla, el **dominio** es la propia área problemática que se quiere resolver mediante programación. Si creamos un servicio para presentar declaraciones de impuestos, el dominio es la «declaración de impuestos»; si creamos una plataforma de reclamaciones de seguros, el dominio es la «reclamación de seguros». El dominio no es código. Es un área problemática del mundo real que existe antes que el software.
 
-¿Qué significa esto para quien desarrolla frontend? La UI que construimos es, al fin y al cabo, una **ventana (window)** que permite mostrar este dominio al usuario y manipularlo. Si desarrollamos un servicio de devolución de impuestos como Toss Income o Samjjeomsam, cuyo dominio principal son los impuestos, representamos en la UI conceptos de dominio como los tipos de ingresos, el coeficiente de gastos, las deducciones sobre la renta, los créditos fiscales y el importe de la devolución. Por eso, quien desarrolla frontend también debe comprender a fondo el dominio con el que trabaja. Tan importante como crear buenos componentes de UI es saber **«qué problema resuelve este servicio»**.
+¿Qué significa esto para quien desarrolla frontend? La UI que construimos es, al fin y al cabo, una ventana (window) que permite mostrar este dominio al usuario y manipularlo. Si desarrollamos un servicio de devolución de impuestos como Toss Income o Samjjeomsam, cuyo dominio principal son los impuestos, representamos en la UI conceptos de dominio como los tipos de ingresos, el coeficiente de gastos, las deducciones sobre la renta, los créditos fiscales y el importe de la devolución. Por eso, quien desarrolla frontend también debe comprender a fondo el dominio con el que trabaja. Tan importante como crear buenos componentes de UI es saber «qué problema resuelve este servicio».
 
 Pero incluso dentro de un único dominio como el de los «impuestos» existen numerosos subdominios. Basta con observar el flujo de cálculo del impuesto sobre la renta global que conozco a grandes rasgos.
 
@@ -60,7 +60,7 @@ A system of abstractions that describes selected aspects of a domain and can be 
 :::
 ::::
 
-La clave está en la **«abstracción selectiva»**. Un modelo de dominio no contiene todo lo que existe en el mundo real. Del mismo modo que un director de cine no registra cada escena de la realidad, sino que elige solo las necesarias para contar una historia, el modelo de dominio **selecciona y estructura únicamente los aspectos necesarios para resolver el problema**.
+El modelo de dominio es una **abstracción selectiva**. Un modelo de dominio no contiene todo lo que existe en el mundo real. Del mismo modo que un director de cine no registra cada escena de la realidad, sino que elige solo las necesarias para contar una historia, el modelo de dominio selecciona y estructura únicamente los aspectos necesarios para resolver el problema.
 
 Hay aquí un punto importante: un modelo de dominio no tiene por qué ser código. Puede ser un diagrama dibujado en una pizarra o incluso un modelo mental (Mental Model) compartido por el equipo. En definitiva, el propio término modelo de dominio puede referirse a un concepto independiente del software.
 
@@ -97,9 +97,9 @@ Any object in my object model that also exist as a concept in my domain model I 
 Es decir, si en el modelo de dominio existe el concepto de «renta global» y en el código hay un tipo llamado `Income`, ese `Income` es un objeto de dominio. Pero no todos los objetos del código son objetos de dominio. Elementos como `HttpClient`, `LocalStorageAdapter` o `useDebounce` son herramientas técnicas, no conceptos de dominio.
 
 
-### Entity y Value Object
+## Entity y Value Object
 
-Evans clasifica los objetos de dominio en tres categorías: **Entity**, **Value Object** y **Service**. (Martin Fowler denomina esta clasificación «Evans Classification»). Un Service representa una operación de dominio que no pertenece de forma natural a un objeto concreto. Como el tema central de esta sección es cómo identificar los datos, nos centraremos en Entity y Value Object.
+Evans clasifica los objetos de dominio en tres categorías: **Entity**, **Value Object** y **Service**. (Martin Fowler denomina esta clasificación «Evans Classification»). Un Service es un concepto aparte que representa «una operación de dominio que no pertenece de forma natural a un objeto concreto». Como esta sección trata de cómo identificar los datos, nos centraremos en Entity y Value Object.
 
 Una **Entity** es un objeto con una identidad única que persiste a lo largo del tiempo y de sus distintas representaciones. Una declaración de impuestos (TaxFiling), un contribuyente (Taxpayer) o un registro de ingresos (IncomeRecord) se identifican mediante un ID único; aunque cambien sus atributos, si conservan el mismo ID siguen siendo la misma Entity. Aunque se modifiquen las deducciones de una declaración, mientras no cambie su ID, seguirá siendo la misma declaración.
 
@@ -126,7 +126,7 @@ const isSameMoney = (a: Money, b: Money) =>
   a.amount === b.amount && a.currency === b.currency;
 ```
 
-TaxFiling es una Entity porque toma el id como criterio de identidad. (Tener un campo id no define por sí solo una Entity; lo esencial es que «ese id permite decidir si dos elementos son iguales o distintos»). Money se identifica únicamente por la combinación de amount y currency, sin id, y se considera el mismo valor cuando coinciden todos sus atributos.
+TaxFiling es una Entity porque toma el id como criterio de identidad. (Tener un campo id no convierte algo en Entity. Lo que define una Entity es que «ese id permite decidir si dos elementos son iguales o distintos») Money se identifica únicamente por la combinación de amount y currency, sin id, y se considera el mismo valor cuando coinciden todos sus atributos.
 
 Las Entity se comparan por ID y los Value Object, por atributos. Si esta distinción está clara, la lógica para decidir «si estos datos son iguales o distintos» en la gestión del estado se ordena de forma natural. Al actualizar un elemento de una lista, una Entity se busca por ID y se reemplaza, mientras que un Value Object se sustituye de forma inmutable (immutable replace).
 
@@ -135,20 +135,20 @@ Las Entity se comparan por ID y los Value Object, por atributos. Si esta distinc
 
 Ya sabemos qué son un «modelo de dominio» y un «objeto de dominio», pero ¿qué es un **modelo de objetos de dominio**?
 
-Al investigar el tema, descubrí que, sorprendentemente, no existe una definición consensuada. Buena parte de la bibliografía considera «modelo de dominio», «modelo de objetos de dominio», «modelo conceptual (conceptual model)» y «modelo de objetos de análisis (analysis object model)» como **sinónimos en la práctica**: distintos nombres para el modelo conceptual que se dibuja durante la fase de análisis orientado a objetos.
+Al investigar el tema, descubrí que, sorprendentemente, no existe una definición consensuada. Buena parte de la bibliografía considera «modelo de dominio», «modelo de objetos de dominio», «modelo conceptual (conceptual model)» y «modelo de objetos de análisis (analysis object model)» como sinónimos en la práctica: distintos nombres para el modelo conceptual que se dibuja durante la fase de análisis orientado a objetos.
 
-También hay quien los considera capas algo más separadas. Una explicación representativa de esta visión sostiene que **el modelo de objetos es el punto en el que el modelo de dominio se transforma en código real**.
+También hay quien los considera capas algo más separadas. Una explicación representativa de esta visión sostiene que el modelo de objetos es el punto en el que el modelo de dominio se transforma en código real.
 
-Desde esta segunda perspectiva, el **modelo de objetos** es la estructura de **todos los objetos de código** del sistema. Incluye también herramientas técnicas como `HttpClient` y `useDebounce`. Dentro de él, el **subconjunto de objetos que representan conceptos de dominio y las relaciones entre ellos** constituye el **modelo de objetos de dominio**. Esta idea enlaza con la tradición del modelado orientado a objetos, que ha definido el «Object Model» como la estructura estática de un sistema —clases, atributos, operaciones y relaciones—.
+Desde esta segunda perspectiva, el **modelo de objetos** es la estructura de todos los objetos de código del sistema. Incluye también herramientas técnicas como `HttpClient` y `useDebounce`. Dentro de él, el subconjunto de objetos que representan conceptos de dominio y las relaciones entre ellos constituye el **modelo de objetos de dominio**. Esta idea enlaza con la tradición del modelado orientado a objetos, que ha definido el «Object Model» como la estructura estática de un sistema —clases, atributos, operaciones y relaciones—.
 
 Considero que esta perspectiva resulta más práctica para quien desarrolla frontend, porque en el código que escribimos los objetos de dominio y los objetos técnicos siempre aparecen mezclados.
 
-En definitiva, **dominio → modelo de dominio → modelo de objetos de dominio → objeto de dominio** es una jerarquía que va de lo abstracto a lo concreto. El dominio es el concepto más amplio y el objeto de dominio, el más concreto. Por eso, al escribir código frontend, la cuestión que realmente debemos resolver es **cómo estructurar el modelo de objetos de dominio, es decir, los tipos que representan los conceptos de dominio y las relaciones entre ellos**.
+En definitiva, dominio → modelo de dominio → modelo de objetos de dominio → objeto de dominio es una jerarquía que va de lo abstracto a lo concreto. El dominio es el concepto más amplio y el objeto de dominio, el más concreto. Por eso, al escribir código frontend, la cuestión que realmente debemos resolver es cómo estructurar el modelo de objetos de dominio, es decir, los tipos que representan los conceptos de dominio y las relaciones entre ellos.
 
 
 ## Conclusión
 
-En resumen, el **dominio** es el área problemática que queremos resolver; el **modelo de dominio** es el sistema conceptual que abstrae de forma selectiva ese problema; el **modelo de objetos de dominio** es, desde el enfoque que adopté aquí, la implementación en código de ese sistema conceptual; y el **objeto de dominio** es cada objeto individual de esa implementación.
+En resumen, el dominio es el área problemática que queremos resolver; el modelo de dominio es el sistema conceptual que abstrae de forma selectiva ese problema; el modelo de objetos de dominio es, desde el enfoque que adopté aquí, la implementación en código de ese sistema conceptual; y el objeto de dominio es cada objeto individual de esa implementación.
 
 Cómo se traduce esta distinción en el código, es decir, dónde debe vivir fuera de los componentes la lógica de dominio como el cálculo de impuestos y hasta dónde separarla, lo trato en [Modelo de dominio](/260418).
 

@@ -9,14 +9,14 @@ description: "基于 React 源码，深入分析 React Fiber 架构，从 Stack 
 keywords: "React Fiber, React Fiber 架构, Stack Reconciler, Concurrent Mode, React 18 并发, useTransition, useDeferredValue, Suspense, React 渲染原理, React 源码分析, Virtual DOM, Reconciliation, Lane 优先级, 前端面试"
 locale: zh-CN
 translationOf: '250520'
-sourceHash: 85d40d1c649dd353904731d56b58a7aa98ef44ef02eae868a59d2edcfa4da326
+sourceHash: b4b1f4a0b956e6107f7af0d890498e18f7b05cb104b616cf5126848949f5648d
 ---
 
 这篇文章想聊聊堪称 React 心脏的 **Fiber 架构**。
 
 本文写给这样的前端开发者：知道“把工作拆成单元来处理”这一句定义，却很难说明 React 内部究竟如何实现它。读完之后，你可以以 React 源码为依据，说明 Fiber 为什么出现、Fiber 节点长什么样，以及双缓冲、Lane 和 Work Loop 如何配合，让 Concurrent Features 成为可能。
 
-笔者刚接触 React 时，只把 **“Fiber”** 当作面试中的高频问题。背下“把 React 的渲染工作拆分成工作单元来处理”这一句话，就以为那是全部。但真正开始阅读 React 源码后，我才意识到 Fiber 并非一个简单概念，而是一套掌管 React 渲染**一切环节**的运行时架构。
+笔者刚接触 React 时，只把 **“Fiber”** 当作面试中的高频问题。背下“把 React 的渲染工作拆分成工作单元来处理”这一句话，就以为那是全部。但真正开始阅读 React 源码后，我才意识到 Fiber 并非一个简单概念，而是一套掌管 React 渲染一切环节的运行时架构。
 
 
 ## Fiber 为什么会出现？
@@ -74,7 +74,7 @@ function performWork(deadline) {
 }
 ```
 
-上面的代码展示了 Fiber 早期的概念模型。关键在于，`while` 循环每次只处理一个工作单元（unit of work）；时间不足时就退出循环，把控制权交还给浏览器。
+上面的代码展示了 Fiber 早期的概念模型。`while` 循环每次只处理一个工作单元（unit of work）；时间不足时就退出循环，把控制权交还给浏览器。
 
 不过，这个示例只是为了说明概念才使用了 `requestIdleCallback`，实际的 React 并不使用它。这个 API 只在浏览器自行决定的空闲期内才会被调用，笔者认为，在主线程繁忙的页面上 React 的工作可能会被一再推迟。因此 React 的 Scheduler 包用 `MessageChannel` 调度下一个 macrotask 来继续工作，并在间隙把控制权交还给主线程。为什么不用 `setTimeout` 而选择 `MessageChannel`，另外整理在[React 为什么使用 MessageChannel](/250515)中。
 
@@ -88,10 +88,10 @@ function performWork(deadline) {
 
 这正是 Andrew Clark 在文档中强调的 Fiber 核心目标。
 
-- **可以暂停工作，并在之后回到该工作继续执行**
-- **可以为不同类型的工作设置优先级**
-- **可以复用之前已完成的工作**
-- **可以中止已经不再需要的工作**
+- 可以暂停工作，并在之后回到该工作继续执行
+- 可以为不同类型的工作设置优先级
+- 可以复用之前已完成的工作
+- 可以中止已经不再需要的工作
 
 
 ## Fiber Node 的内部结构
@@ -450,7 +450,7 @@ function beginWork(current, workInProgress, renderLanes) {
 }
 ```
 
-关键在于最上方的 **bailout 检查**。如果 props 与 context 和上一次相同，就会通过 `bailoutOnAlreadyFinishedWork` 跳过整个子树。这是 React 性能优化中最重要的路径之一。
+首先看的是最上方的 bailout 检查。如果 props 与 context 和上一次相同，就会通过 `bailoutOnAlreadyFinishedWork` 跳过整个子树。这是 React 性能优化中最重要的路径之一。
 
 `beginWork` 的返回值是**第一个子 Fiber**。如果存在子节点，它就会成为下一个 `workInProgress`；如果不存在（`null`），则进入 `completeUnitOfWork`。
 
@@ -584,11 +584,11 @@ Commit Phase 负责把 Render Phase 计算出的变更**应用到实际 DOM**。
 Commit Phase 在内部按以下细致顺序运行。
 
 1. **Before Mutation Phase**：`commitBeforeMutationEffects()`
-   - 在 DOM 变更前读取当前 DOM 状态。`getSnapshotBeforeUpdate` 生命周期会在这里执行。此时 `current` 树仍然代表屏幕上的状态，因此可以安全捕获 DOM 的滚动位置、尺寸等信息。
+   - 在 DOM 变更前读取当前 DOM 状态，`getSnapshotBeforeUpdate` 生命周期会在这里执行。此时 `current` 树仍然代表屏幕上的状态，因此可以安全捕获 DOM 的滚动位置、尺寸等信息。
 2. **Mutation Phase**：`commitMutationEffects()`
-   - 这一阶段执行**实际 DOM 操作**。插入新节点、修改现有节点、删除无用节点都在这里发生。`componentWillUnmount` 也在此时执行，因为 `current` 仍指向旧树，所以可以读取旧状态。
+   - 这一阶段执行实际 DOM 操作，插入新节点、修改现有节点、删除无用节点都在这里发生。`componentWillUnmount` 也在此时执行，因为 `current` 仍指向旧树，所以可以读取旧状态。
 3. **树切换**：`root.current = finishedWork`
-   - 这是双缓冲的核心。workInProgress 树会被提升为 current 树。为何必须在 Mutation 之后、Layout 之前切换？原因很重要：`componentWillUnmount` 需要读取**旧树**，所以必须在 Mutation 阶段执行；而 `componentDidMount`/`componentDidUpdate` 需要读取**新树**，所以必须在 Layout 阶段执行。
+   - 这是双缓冲中 workInProgress 树被提升为 current 树的时刻。这次切换在 Mutation 之后、Layout 之前执行，是因为 `componentWillUnmount` 需要读取旧树，必须在 Mutation 阶段执行；而 `componentDidMount`/`componentDidUpdate` 需要读取新树，必须在 Layout 阶段执行。
 4. **Layout Phase**：`commitLayoutEffects()`
 
    DOM 变更完成后，执行基于新 DOM 状态的工作。
@@ -597,7 +597,7 @@ Commit Phase 在内部按以下细致顺序运行。
    - 执行 `useLayoutEffect` 回调
    - 此时 `current` 已经指向新树，因此读取 DOM 时会得到更新后的值
 5. **Passive Effects**（异步）
-   - `useEffect` 的 cleanup 与 setup 会被单独调度并**异步**执行。它们用于处理不依赖 DOM 变更的副作用（数据获取、事件订阅等），因此无需同步执行。采用异步方式，可以把控制权让给浏览器，使其先绘制画面。
+   - `useEffect` 的 cleanup 与 setup 会被单独调度并异步执行。它们处理的是不依赖 DOM 变更的副作用（数据获取、事件订阅等），因此无需同步执行；正因为异步处理，浏览器才能先绘制画面。
 
 
 ## Concurrent Features 与 Fiber

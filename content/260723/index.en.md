@@ -8,7 +8,7 @@ description: "What to do when a product manager and a developer use the same wor
 keywords: 'ubiquitous language, shared domain language, cross-functional communication, gathering requirements, product manager developer communication, grounding common ground, Example Mapping, breadboarding, bounded context, psychological safety engineering team'
 locale: en
 translationOf: '260723'
-sourceHash: 0ea9dbe212a38bf18aaa7450d951351eeddcd8403c1aa03ccea6cab9241e40e6
+sourceHash: 4d2afc9ea73df2e6e189f775d1ed8889a330996f5652865cd1ab75d0e5931f16
 ---
 
 In this post, I want to talk about communicating across functions.
@@ -49,9 +49,9 @@ But why does this repeat structurally? There are two lines of explanation.
 
 One comes from organizational structure. In [How Do Committees Invent?](https://melconway.com/Home/Committees_Paper.html), the paper Mel Conway published in Datamation in 1968, he says that to the degree an organization is unable to flexibly change its communication structure, the organization stamps its own image onto every design it produces. The single sentence usually quoted as Conway's Law is in fact a formulation the author himself produced later, and I find this 1968 passage more direct.
 
-What I took from that sentence in practical terms is the word “stamps.” It means that diverging terminology does not end with the conversation but **remains in the artifacts**. The “meter” above is exactly that. If people build separately while holding different understandings of the scope of “meter,” that difference persists not in the meeting notes but in table names, API response fields, and the wording on screens. And from that point on, the cost of fixing it is nowhere near the cost of having one more conversation.
+What I took from that sentence in practical terms is the word “stamps.” It means that diverging terminology does not end with the conversation but remains in the artifacts. The “meter” above is exactly that. If people build separately while holding different understandings of the scope of “meter,” that difference persists not in the meeting notes but in table names, API response fields, and the wording on screens. And from that point on, the cost of fixing it is nowhere near the cost of having one more conversation.
 
-This is where what an individual contributor can and cannot do separates. Changing an organization's communication structure is beyond an individual contributor's reach. But **making the boundaries of terminology visible** is something you can do from where you sit right now. It means writing down the scope a word has in this document, and noting explicitly when it differs from the word another team uses. Every tool we look at later is a device that makes that job easier.
+This is where what an individual contributor can and cannot do separates. Changing an organization's communication structure is beyond an individual contributor's reach. But making the boundaries of terminology visible is something you can do from where you sit right now. It means writing down the scope a word has in this document, and noting explicitly when it differs from the word another team uses. Every tool we look at later is a device that makes that job easier.
 
 The other explanation is a bit more fundamental. Seen from cognitive science, collaboration only holds together on top of a shared background in the first place. [Grounding in Communication](https://web.stanford.edu/~clark/1990s/Clark,%20H.H.%20_%20Brennan,%20S.E.%20_Grounding%20in%20communication_%201991.pdf), written by Herbert Clark and Susan Brennan in 1991, opens with the example of a piano duet. The two performers cannot even begin to coordinate without presupposing a vast amount of shared information, that is, common ground. Common ground here means mutual knowledge, mutual beliefs, and mutual assumptions. And the authors state firmly that all collective action is built on common ground and on its accumulation.
 
@@ -71,9 +71,9 @@ Domain experts object to terms or structures that are awkward or inadequate to c
 :::
 ::::
 
-Domain experts object to terms and structures that are awkward or inadequate for conveying domain understanding, and **developers watch for the ambiguity or inconsistency that will trip up the design**.
+Domain experts object to terms and structures that are awkward or inadequate for conveying domain understanding, and developers watch for the ambiguity or inconsistency that will trip up the design.
 
-Reading that sentence, I corrected my understanding of my own role. Until then I had regarded myself as a receiver in requirements meetings. I thought my job was to accurately take what the product side decided and implement it. But the developer's share as Evans defines it was not reception. **It is finding ambiguity and handing it back.** Unlike passive cooperation, it is active watching.
+Reading that sentence, I corrected my understanding of my own role. Until then I had regarded myself as a receiver in requirements meetings. I thought my job was to accurately take what the product side decided and implement it. But the developer's share as Evans defines it was not reception but **finding ambiguity and handing it back**. Unlike passive cooperation, it is active watching.
 
 (For reference, Fowler rendered this sentence in his own article as “Domain experts **should** object ... developers **should** watch.” The original book has no modal verb. It is a small difference, but the original reads as more definitive. Rather than a recommendation that it is good to do so, the tone is that this is the definition of the pattern.)
 
@@ -99,29 +99,29 @@ By the principle of least collaborative effort, people should try to ground with
 
 **What takes effort changes dramatically depending on the medium.** A confirmation technique available in one medium may be outright impossible in another, or possible only at a much higher cost. The authors point out in particular that in media where the other party does not receive your words immediately, the cost of relying on someone else to correct a misunderstanding becomes very high, so speakers try to avoid it.
 
-This paper was written in 1991, and the media the authors compared were things like face-to-face conversation, telephone, letters, and answering machines. **It does not deal with Slack or Notion.** The framework that grounding cost varies by medium is theirs; applying it to today's asynchronous work channels is my interpretation.
+This paper was written in 1991, and the media the authors compared were things like face-to-face conversation, telephone, letters, and answering machines. It does not deal with Slack or Notion. The framework that grounding cost varies by medium is theirs; applying it to today's asynchronous work channels is my interpretation.
 
 Applying it that way explains why I did not ask repeatedly. In an environment where you receive a spec as text and confirm it as text, sending a confirmation message at every ambiguous point is expensive. You do not know when the answer will come, and you worry that asking several times will make you look like you did not understand. So people naturally slide into their own interpretation.
 
-It is worth separating two forces here. One is that the medium raises the cost of confirmation, and that is Clark and Brennan's point. The other is the worry that asking several times will make you look incompetent, and that is outside what their principle predicts and belongs to the psychological safety discussed later. To be precise, the principle of least collaborative effort predicts **choosing a cheaper way to confirm**, not stopping confirmation. Giving up on confirmation and moving to guessing is, unlike the operation of the principle, a failure of grounding. And the fact that the interpretation was wrong surfaces only after implementation is done.
+It is worth separating two forces here. One is that the medium raises the cost of confirmation, and that is Clark and Brennan's point. The other is the worry that asking several times will make you look incompetent, and that is outside what their principle predicts and belongs to the psychological safety discussed later. To be precise, the principle of least collaborative effort predicts “choosing a cheaper way to confirm,” not stopping confirmation. Giving up on confirmation and moving to guessing is, unlike the operation of the principle, a failure of grounding. And the fact that the interpretation was wrong surfaces only after implementation is done.
 
 ## Reaching a sufficient level
 
-Then do we have to ask about every ambiguity? That is not realistic, and I have never seen anyone do it. The paper offers a standard for this question too: the grounding criterion. It refers to the state in which both parties believe the listener has understood what the speaker meant **to a level sufficient for current purposes**. The authors preface it with the observation that perfect understanding is impossible to begin with.
+Then do we have to ask about every ambiguity? That is not realistic, and I have never seen anyone do it. The paper offers a standard for this question too: the grounding criterion. It refers to the state in which both parties believe the listener has understood what the speaker meant to a level sufficient for current purposes. The authors preface it with the observation that perfect understanding is impossible to begin with.
 
 The reason this criterion felt practical to me is that it lowers the target. You do not need to understand requirements perfectly. **It is enough to be able to mutually trust that you understand them well enough for what you are about to do.** And the authors say that when the purpose changes, the criterion has to change with it.
 
 In practice, this becomes the standard for calibrating how hard to press for confirmation. If you dig into “What does meter mean here?” in a session that is still exploring direction, the conversation stops moving. What is needed at that stage is agreement on what you are trying to do and why, and boundary values do not need to be settled yet. Conversely, right before implementation begins, that question absolutely has to come up. At that point you need to be able to trust that both sides are picturing the same scope for “meter,” and if you cannot, code will pile up on a false premise.
 
-So when I meet the same ambiguity, **I handle it differently depending on which stage I am in.** During exploration I write it down on a list and move on; right before implementation I open that list and close the items one by one. Deferring confirmation and abandoning confirmation are different things.
+So when I meet the same ambiguity, I handle it differently depending on which stage I am in. During exploration I write it down on a list and move on; right before implementation I open that list and close the items one by one. Deferring confirmation and abandoning confirmation are different things.
 
 There is one tool that pairs well at this point. Team Topologies, by Matthew Skelton and Manuel Pais, distinguishes three modes of interaction between teams: collaboration, X-as-a-Service, and facilitation. In collaboration, teams discover something new together for a defined period; in X-as-a-Service, one side provides and the other consumes; and in facilitation, one side helps and mentors the other.
 
-It is originally a story about organizational design, but I found it practical to shrink it down to the scale of a single meeting. **If the participants hold different beliefs about which mode this conversation is in, the meeting goes off the rails.** If the product manager thinks this is a session for conveying what has already been decided while the developer thinks it is a session for discovering together, this mismatch makes the developer's questions sound like objections instead of collaboration. The reverse happens too. If the developer came to receive a finalized spec while the product manager was still exploring, the developer gets frustrated that there is no spec.
+It is originally a story about organizational design, but I found it practical to shrink it down to the scale of a single meeting. If the participants hold different beliefs about which mode this conversation is in, the meeting goes off the rails. If the product manager thinks this is a session for conveying what has already been decided while the developer thinks it is a session for discovering together, this mismatch makes the developer's questions sound like objections instead of collaboration. The reverse happens too. If the developer came to receive a finalized spec while the product manager was still exploring, the developer gets frustrated that there is no spec.
 
 So these days I check this at the start of a meeting: “Is this still open, or is this a session to confirm what has already been decided?” That single question changes the character of everything that follows. It is the same thing as adjusting the grounding criterion to fit the purpose.
 
-## When the resolution does not match, the conversation spins in place
+## Mismatched resolution
 
 Even with the mode aligned, a problem remains. Another misalignment I have run into often is talking at different **resolutions**.
 
@@ -133,7 +133,7 @@ The reason I liked this technique is that it is an artifact a developer can prod
 
 But this resolution is harder to hold than it sounds. As you draw the flow, you naturally slide down into things like “wouldn't this button be better in the bottom right?” I have done it several times myself. Once you slide down like that, the question that was being discussed, namely whether this flow is right, is no longer discussed. If you are deciding button positions while the flow is not settled yet, all that discussion gets thrown away wholesale when the flow changes later.
 
-So at this stage I try to keep the drawing **deliberately bad**. If it is nothing but boxes, arrows, and names, the other person does not think to point at details and responds only to the flow. Low fidelity is, in effect, a feature of this tool. (Suppressing the urge to make it pretty is harder than it sounds.)
+So at this stage I try to keep the drawing deliberately bad. If it is nothing but boxes, arrows, and names, the other person does not think to point at details and responds only to the flow. Low fidelity is, in effect, a feature of this tool. (Suppressing the urge to make it pretty is harder than it sounds.)
 
 The idea that the level of abstraction can itself be a tool for collaboration connects to what I wrote in [Abstraction](/260201). That post was about levels of abstraction in code; conversations have the same thing.
 
@@ -147,13 +147,13 @@ Example Mapping splits the discussion across four colors of cards. Yellow is the
 
 Of these, **I think the red card is the core.** The other three are organizing techniques, but the red card is a device that turns “I don't know” into an official output of the meeting. Saying that you do not know, rather than being an act that delays the meeting, becomes a result the meeting is supposed to produce.
 
-Why that matters becomes clear if you imagine the opposite. In a meeting without red cards, running into an ambiguity leaves two options: dig in now and stretch the meeting out, or move on and interpret it alone later. As we saw in the previous section, people generally choose the latter. But with one card available, a third option appears. **You write it down and move on, without letting it disappear.** The meeting keeps moving, and the ambiguity remains on the list.
+Why that matters becomes clear if you imagine the opposite. In a meeting without red cards, running into an ambiguity leaves two options: dig in now and stretch the meeting out, or move on and interpret it alone later. As we saw in the previous section, people generally choose the latter. But with one card available, a third option appears. You write it down and move on, without letting it disappear. The meeting keeps moving, and the ambiguity remains on the list.
 
 Green cards play a similar role. When only the rule is written, everyone agrees; the moment someone tries to write a concrete example illustrating that rule, interpretations diverge. It is a way of translating Evans's “using the terms repeatedly in conversation exposes differences” into a meeting format. If you ask people to attach three examples to a single rule, one of them will usually produce a “wait, what happens in this case?” (In my experience, a meeting where that question does not come up may look like everyone understood, but in reality everyone understood differently.)
 
 A similar idea long used in BDD circles is the Three Amigos. The three perspectives of business, development, and testing each ask a different question. The [Agile Alliance glossary](https://www.agilealliance.org/glossary/three-amigos/) organizes those questions into three: what problem are we trying to solve, how might we build a solution to solve it, and asking what about this, what could happen. What becomes of a meeting where the third question never gets asked probably does not need spelling out.
 
-## Create a process for checking what you do not know
+## A process for checking what you do not know
 
 But why is it hard for us to play the red card? Here, we cannot avoid talking about psychological safety.
 
@@ -171,11 +171,11 @@ For the most part, this belief tends to be tacit—taken for granted and not giv
 :::
 ::::
 
-This belief is usually **tacit**, and neither individuals nor the team give it direct attention.
+This belief is usually tacit, and neither individuals nor the team give it direct attention.
 
-From here on this is my own conjecture. What the paper says stops at the belief being tacit; the prescription that you should therefore create a form is not in the paper. However, I have seen several times that something tacit does not become explicit through declaration. Saying “our team is a team where it is fine to ask about what you do not know” does not change much on its own. That is why I think the red card from the previous section matters. **If you turn “I don't know” into a field inside a form, filling in that field becomes a procedure rather than courage.**
+From here on this is my own conjecture. What the paper says stops at the belief being tacit; the prescription that you should therefore create a form is not in the paper. However, I have seen several times that something tacit does not become explicit through declaration. Saying “our team is a team where it is fine to ask about what you do not know” does not change much on its own. That is why I think the red card from the previous section matters. If you turn “I don't know” into a field inside a form, filling in that field becomes a procedure rather than courage.
 
-There is an obvious counterargument, of course. On an unsafe team, the red card field will simply stay empty. That is a fair point, and I have no intention of claiming this tool creates safety. If the field exists, at least **the fact that it is empty becomes visible.** It creates an opening to ask whether it is empty because nobody has an open question, or empty because it is hard to speak up.
+There is an obvious counterargument, of course. On an unsafe team, the red card field will simply stay empty. That is a fair point, and I have no intention of claiming this tool creates safety. If the field exists, at least the fact that it is empty becomes visible. It creates an opening to ask whether it is empty because nobody has an open question, or empty because it is hard to speak up.
 
 ![The DDD community's Bounded Context Canvas template, with sections for purpose, strategic classification, ubiquitous language, assumptions, verification metrics, and open questions](3.jpg)
 
@@ -185,7 +185,7 @@ There is a separate field for writing the shared language, one for writing assum
 
 I think this is the most realistic approach to communication problems. Instead of trying to change people's attitudes, **you make a field for the things that are hard to say.** A good structure does not demand that people perform well; it makes performing well easy.
 
-## Why this is not a matter of taste
+## Communication that moves with performance
 
 Reading this far, one reaction is available: nice ideas, but isn't this ultimately just “communicate diligently”? And isn't that a personality trait?
 
@@ -203,11 +203,11 @@ organizational culture that is high-trust and emphasizes information flow is pre
 :::
 ::::
 
-An organizational culture that is high-trust and **emphasizes information flow** is predictive of software delivery performance. The point is that communicating well does not stop at meaning the team atmosphere is good, but is a variable that moves together with performance.
+An organizational culture that is high-trust and emphasizes information flow is predictive of software delivery performance. The point is that communicating well does not stop at meaning the team atmosphere is good, but is a variable that moves together with performance.
 
 However, “predictive” must not be read as causal here. DORA's data comes from a survey in which the same respondents answered about both culture and performance, and it is a correlation at the organizational level. It remains possible that people satisfied with their organization rated both generously, and a prescription for how an individual should behave does not follow directly from a relationship at the organizational level. So this is as far as the material takes us: information flow is not only in the realm of preference, but also sits in a place that moves together with performance.
 
-The same document also lays out Westrum's three properties of good information: it answers the question the receiver needs answered, it is timely, and it is presented in a way the receiver can use effectively. It is worth noticing that all three set the standard at the **receiver**. The standard for good information flow is whether the receiver can use the information, rather than how much is shared.
+The same document also lays out Westrum's three properties of good information: it answers the question the receiver needs answered, it is timely, and it is presented in a way the receiver can use effectively. It is worth noticing that all three set the standard at the receiver. The standard for good information flow is whether the receiver can use the information, rather than how much is shared.
 
 Google's Project Aristotle is another frequently cited source. According to [what was published on reWork](https://rework.withgoogle.com/intl/en/guides/understand-team-effectiveness), they studied 180 teams and ran more than 35 statistical models over hundreds of variables. Google put forward five factors affecting team effectiveness: psychological safety, dependability, structure and clarity, meaning, and impact. And the conclusion was that how the team worked together mattered more than who was on it.
 

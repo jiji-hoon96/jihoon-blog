@@ -7,7 +7,7 @@ updatedAt: "2026-10-08"
 categories: frontend React
 locale: es
 translationOf: '250520'
-sourceHash: 85d40d1c649dd353904731d56b58a7aa98ef44ef02eae868a59d2edcfa4da326
+sourceHash: b4b1f4a0b956e6107f7af0d890498e18f7b05cb104b616cf5126848949f5648d
 description: "Análisis de React Fiber desde el código fuente: Stack Reconciler, nodos Fiber, doble búfer, Lanes, Work Loop, render y commit, y Concurrent Features."
 keywords: "React Fiber, arquitectura de React Fiber, Stack Reconciler, Concurrent Mode, concurrencia en React 18, useTransition, useDeferredValue, Suspense, renderizado de React, análisis del código fuente de React, Virtual DOM, Reconciliation, prioridad por Lanes, entrevista de frontend"
 ---
@@ -16,7 +16,7 @@ En este artículo quiero hablar de la **arquitectura Fiber**, que podría consid
 
 Está pensada para desarrolladores frontend que conocen la definición de una línea, «divide el trabajo en unidades», pero a quienes les cuesta explicar cómo lo implementa React por dentro. Al terminar, podrás explicar, con el código fuente de React como base, por qué apareció Fiber, cómo es un nodo Fiber y cómo el doble búfer, los Lanes y el Work Loop encajan para hacer posibles las Concurrent Features.
 
-Cuando conocí React, la palabra **"Fiber"** me sonaba poco más que a una pregunta habitual de entrevista. Memorizar una definición de una línea —«dividir el renderizado en unidades de trabajo y procesarlas por separado»— me parecía suficiente. Sin embargo, al empezar a examinar el código fuente de React, comprendí que Fiber no era un simple concepto, sino una arquitectura de runtime que gobierna **todo** el renderizado de React.
+Cuando conocí React, la palabra **"Fiber"** me sonaba poco más que a una pregunta habitual de entrevista. Memorizar una definición de una línea —«dividir el renderizado en unidades de trabajo y procesarlas por separado»— me parecía suficiente. Sin embargo, al empezar a examinar el código fuente de React, comprendí que Fiber no era un simple concepto, sino una arquitectura de runtime que gobierna todo el renderizado de React.
 
 
 ## ¿Por qué apareció Fiber?
@@ -74,7 +74,7 @@ function performWork(deadline) {
 }
 ```
 
-Este código muestra el modelo conceptual inicial de Fiber. La clave consiste en procesar una sola unidad de trabajo (unit of work) cada vez dentro del bucle `while` y, si queda poco tiempo, salir del bucle para devolver el control al navegador.
+Este código muestra el modelo conceptual inicial de Fiber. Dentro del bucle `while` procesa una sola unidad de trabajo (unit of work) cada vez y, si queda poco tiempo, sale del bucle y devuelve el control al navegador.
 
 Ese ejemplo, sin embargo, usa `requestIdleCallback` solo para ilustrar el concepto; React no lo usa en la práctica. Esta API solo se llama en los periodos de inactividad que decide el navegador, así que, a mi juicio, en una página cuyo hilo principal está ocupado el trabajo de React puede seguir posponiéndose. Por eso el paquete Scheduler de React programa la siguiente macrotask con `MessageChannel` para continuar el trabajo y, entre una y otra, devuelve el control al hilo principal. Por qué descartó `setTimeout` en favor de `MessageChannel` lo explico aparte en [Por qué React usa MessageChannel](/250515).
 
@@ -88,10 +88,10 @@ Si quieres experimentar directamente la diferencia entre ambos enfoques, haz cli
 
 Estos son precisamente los objetivos fundamentales de Fiber que Andrew Clark destacó en su documento.
 
-- **Poder pausar el trabajo y retomarlo más tarde**
-- **Asignar prioridades a distintos tipos de trabajo**
-- **Reutilizar trabajo completado anteriormente**
-- **Abortar trabajo que ya no sea necesario**
+- Poder pausar el trabajo y retomarlo más tarde
+- Asignar prioridades a distintos tipos de trabajo
+- Reutilizar trabajo completado anteriormente
+- Abortar trabajo que ya no sea necesario
 
 
 ## Estructura interna de un nodo Fiber
@@ -450,7 +450,7 @@ function beginWork(current, workInProgress, renderLanes) {
 }
 ```
 
-La clave está en la **comprobación de bailout** al principio. Si las props y el context son iguales que antes, `bailoutOnAlreadyFinishedWork` omite el subárbol completo. Este es uno de los caminos más importantes para optimizar el rendimiento de React.
+Lo primero que mira es la comprobación de bailout del principio. Si las props y el context son iguales que antes, `bailoutOnAlreadyFinishedWork` omite el subárbol completo. Este es uno de los caminos más importantes para optimizar el rendimiento de React.
 
 El valor devuelto por `beginWork` es el **primer Fiber hijo**. Si existe, pasa a ser el siguiente `workInProgress`; si no existe (`null`), se entra en `completeUnitOfWork`.
 
@@ -584,11 +584,11 @@ La Commit Phase es la etapa que **aplica al DOM real** los cambios calculados du
 Internamente, la Commit Phase sigue esta secuencia detallada.
 
 1. **Before Mutation Phase**: `commitBeforeMutationEffects()`
-   - Lee el estado actual del DOM antes de modificarlo. Aquí se ejecuta el lifecycle `getSnapshotBeforeUpdate`. En ese momento el árbol `current` todavía representa el estado visible, por lo que se pueden capturar con seguridad datos como la posición del scroll o el tamaño del DOM.
+   - Lee el estado actual del DOM antes de modificarlo, y aquí se ejecuta el lifecycle `getSnapshotBeforeUpdate`. En ese momento el árbol `current` todavía representa el estado visible, por lo que se pueden capturar con seguridad datos como la posición del scroll o el tamaño del DOM.
 2. **Mutation Phase**: `commitMutationEffects()`
-   - Es la etapa en la que se realizan las **operaciones reales sobre el DOM**: insertar nodos nuevos, modificar los existentes y eliminar los innecesarios. `componentWillUnmount` también se ejecuta aquí, porque `current` todavía apunta al árbol anterior y permite leer su estado.
+   - Es la etapa en la que se realizan las operaciones reales sobre el DOM: insertar nodos nuevos, modificar los existentes y eliminar los innecesarios. `componentWillUnmount` también se ejecuta aquí, porque `current` todavía apunta al árbol anterior y permite leer su estado.
 3. **Intercambio de árboles**: `root.current = finishedWork`
-   - Es la esencia del doble búfer. El árbol workInProgress asciende a árbol current. Es importante que el intercambio ocurra después de Mutation y antes de Layout: `componentWillUnmount` debe leer el **árbol anterior**, por lo que se ejecuta durante Mutation, mientras que `componentDidMount`/`componentDidUpdate` deben leer el **árbol nuevo**, por lo que se ejecutan durante Layout.
+   - Es el momento del doble búfer en que el árbol workInProgress asciende a árbol current. El intercambio ocurre después de Mutation y antes de Layout porque `componentWillUnmount` debe leer el árbol anterior y por eso se ejecuta durante Mutation, mientras que `componentDidMount`/`componentDidUpdate` deben leer el árbol nuevo y por eso se ejecutan durante Layout.
 4. **Layout Phase**: `commitLayoutEffects()`
 
    Una vez modificado el DOM, se ejecutan los trabajos basados en su nuevo estado.
@@ -597,7 +597,7 @@ Internamente, la Commit Phase sigue esta secuencia detallada.
    - Ejecución de los callbacks de `useLayoutEffect`
    - En este punto `current` ya apunta al árbol nuevo, por lo que al leer el DOM se obtienen los valores actualizados
 5. **Passive Effects** (asíncronos)
-   - El cleanup y el setup de `useEffect` se planifican por separado y se ejecutan de forma **asíncrona**. Como procesan efectos secundarios que no dependen de cambios en el DOM —obtención de datos, suscripciones a eventos, etc.—, no es necesario ejecutarlos síncronamente. Al procesarlos de forma asíncrona, React cede el control para que el navegador pueda pintar antes la pantalla.
+   - El cleanup y el setup de `useEffect` se planifican por separado y se ejecutan de forma asíncrona. Como procesan efectos secundarios que no dependen de cambios en el DOM —obtención de datos, suscripciones a eventos, etc.—, no es necesario ejecutarlos síncronamente, y gracias a procesarlos de forma asíncrona el navegador puede pintar antes la pantalla.
 
 
 ## Concurrent Features y Fiber
