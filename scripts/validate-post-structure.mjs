@@ -101,7 +101,7 @@ export function findBrokenEmphasis(markdown) {
 }
 
 // docs/post-structure.md 의 "형식 규칙" 중 기계로 셀 수 있는 것. 판단이 섞여 있어서 실패가 아니라 경고로 낸다.
-// --strict 를 주면 실패로 바꾼다. 남은 글을 다 맞춘 뒤에 빌드에 넣을 수 있게 둔 스위치다.
+// --strict 를 주면 실패로 바꾼다. 2026-12-08 에 공개 글 37편을 다 맞춘 뒤 build 가 이 스위치로 돈다.
 const LONG_POST_CHARS = 6000
 const SENTENCE_END = /(?:다|요|까)[.?!](?=\s|$)|[.?!](?=\s|$)/gu
 
