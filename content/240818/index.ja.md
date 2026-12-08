@@ -8,7 +8,7 @@ description: "ZustandがProviderなしで状態管理を実現する仕組みを
 keywords: "Zustandの仕組み, ZustandにProviderがない理由, React状態管理ライブラリ, Zustandソースコード分析, useSyncExternalStore, React Context API"
 locale: ja
 translationOf: '240818'
-sourceHash: c3657fb09c208ed497d98d17c0661aec314cc1322dcf149306123e5fea6f7cd3
+sourceHash: eabad9fb6f84b626d4b23f7bde1b452a73ff1d799ada4245fa75af1085a5fee5
 ---
 
 今回の記事では、ZustandがどのようにProviderなしで状態管理を実現しているのかを取り上げる。
@@ -29,7 +29,7 @@ Reactエコシステムの大半のライブラリでは、Providerでアプリ�
 
 問題は、離れたコンポーネント間で状態を共有しなければならないときに起きる。このときReactが提供する公式の解決策がContext APIだが、これは必ずProviderコンポーネントで配下のツリーをラップしなければならない。
 
-### なぜContext APIにはProviderが必要なのか？
+## Context APIにProviderが必要な理由
 
 この問いに答えるには、Reactの内部動作を少し見る必要がある。
 
@@ -62,19 +62,17 @@ const useStore = create((set) => ({
 
 このコードで`create`が呼び出されるのは、モジュールがロードされる時点だ。つまり、Reactがレンダリングを始める前に、ストアはすでにメモリ上に存在している。これが**モジュールレベルシングルトン（Module-level Singleton）パターン**だ。
 
-### モジュールレベルシングルトンとは？
+## モジュールレベルシングルトン
 
-JavaScriptのESモジュールシステムは、**モジュールを最初の一度だけ評価（evaluate）し、その結果をキャッシュ**する。その後、どこから同じモジュールを`import`しても、モジュールを再実行せず、キャッシュされた同一のオブジェクトを返す。つまり、コンポーネントAで`import { useStore } from './store'`を行っても、コンポーネントBで行っても、両方が**まったく同じストアインスタンス**を参照する。
+JavaScriptのESモジュールシステムは、モジュールを最初の一度だけ評価（evaluate）し、その結果をキャッシュする。その後、どこから同じモジュールを`import`しても、モジュールを再実行せず、キャッシュされた同一のオブジェクトを返す。つまり、コンポーネントAで`import { useStore } from './store'`を行っても、コンポーネントBで行っても、両方がまったく同じストアインスタンスを参照する。
 
 別途シングルトンクラスを実装したり、グローバル変数（`window.store`）に紐付けたりする必要はない。モジュールシステム自体が、「一度だけ生成され、どこからでも同じインスタンスにアクセスする」というシングルトンの条件を自然に満たしてくれる。Zustandはこの言語レベルの保証をそのまま活用し、別途Providerを用意しなくても、すべてのコンポーネントが1つのストアを共有できるよう設計した。
 
 それでは、Zustandの内部は具体的にどうなっているのだろうか？
 
-## Zustandの内部構造
-
 [ZustandのGitHubリポジトリ](https://github.com/pmndrs/zustand/tree/main/src)を見ると、コアロジックは驚くほど簡潔だ。大きく2つのファイルが中核を担っており、`vanilla.ts`がストア本体を、`react.ts`がReactとの橋渡しを担当する。
 
-### vanilla.ts
+## vanilla.ts
 
 [vanilla.ts](https://github.com/pmndrs/zustand/blob/main/src/vanilla.ts)はZustandの心臓部だ。ストアがどのように生成され、状態がどのように管理されるかが、この1ファイルにすべて収められている。より簡単に言えば、クロージャに閉じ込められた状態と、その状態を操作する関数がこのファイルに定義されている。
 
@@ -118,79 +116,81 @@ const createStoreImpl: CreateStoreImpl = (createState) => {
 
 このコードを1行ずつ読み解くと、Zustandの中核メカニズムが見えてくる。
 
-#### クロージャによる状態のカプセル化
+### クロージャによる状態のカプセル化
 
-- `let state: TState`という変数が、`createStoreImpl`関数のローカル変数として宣言されている。この変数は関数の実行終了後も`setState`、`getState`などの内部関数から参照され続けるため、ガベージコレクションされない。これがクロージャの本質だ。
+`let state: TState`という変数が、`createStoreImpl`関数のローカル変数として宣言されている。この変数は関数の実行終了後も`setState`、`getState`などの内部関数から参照され続けるため、ガベージコレクションされない。これがクロージャの本質だ。
 
-- 外部から`state`変数へ直接アクセスする方法はない。`getState()`で読み、`setState()`で書くことしかできない。（オブジェクト指向でいうprivateフィールドをクロージャで実装したようなものだ。）
+外部から`state`変数へ直接アクセスする方法はない。`getState()`で読み、`setState()`で書くことしかできない。（オブジェクト指向でいうprivateフィールドをクロージャで実装したようなものだ。）
 
-#### `Object.is`を利用した変更検出
+### `Object.is`を利用した変更検出
 
-- `setState`は新しい状態を計算した後、`Object.is(nextState, state)`で既存の状態と比較する。参照が同一なら何も起こらない。これが不要な再レンダリングを防ぐ最初の防衛線だ。
+`setState`は新しい状態を計算した後、`Object.is(nextState, state)`で既存の状態と比較する。参照が同一なら何も起こらない。これが不要な再レンダリングを防ぐ最初の防衛線だ。
 
-- ただし、この`Object.is`による比較は**厳密な参照同一性（strict reference equality**）の検査なので、利用側が注意すべき点がある。プリミティブ値（数値や文字列など）を1つだけ取り出して使う場合は問題ない。
+ただし、この`Object.is`による比較は**厳密な参照同一性（strict reference equality**）の検査なので、利用側が注意すべき点がある。プリミティブ値（数値や文字列など）を1つだけ取り出して使う場合は問題ない。
 
-  ```typescript
-  const count = useStore((state) => state.count);
-  ```
+```typescript
+const count = useStore((state) => state.count);
+```
 
-  しかし、selectorが**新しいオブジェクトを返す**場合は話が変わる。
+しかし、selectorが新しいオブジェクトを返す場合は話が変わる。
 
-  ```typescript
-  const { count, name } = useStore((state) => ({
-    count: state.count,
-    name: state.name,
-  }));
-  ```
+```typescript
+const { count, name } = useStore((state) => ({
+  count: state.count,
+  name: state.name,
+}));
+```
 
-  `{ count, name }`オブジェクトは、値が同じでも呼び出すたびに新しい参照が作られる。`Object.is`は内部のプロパティを比較せず参照だけを比較するため、Zustandから見ると「状態が変わった」と判断され、毎回再レンダリングがトリガーされる。
+`{ count, name }`オブジェクトは、値が同じでも呼び出すたびに新しい参照が作られる。`Object.is`は内部のプロパティを比較せず参照だけを比較するため、Zustandから見ると「状態が変わった」と判断され、毎回再レンダリングがトリガーされる。
 
-  この問題を解決するために、Zustandは`useShallow`フックを提供している。
+この問題を解決するために、Zustandは`useShallow`フックを提供している。
 
-  ```typescript
-  import { useShallow } from 'zustand/react/shallow';
+```typescript
+import { useShallow } from 'zustand/react/shallow';
 
-  const { count, name } = useStore(
-    useShallow((state) => ({ count: state.count, name: state.name }))
-  );
-  ```
+const { count, name } = useStore(
+  useShallow((state) => ({ count: state.count, name: state.name }))
+);
+```
 
-  `useShallow`は、返されたオブジェクトの**トップレベルのプロパティを1つずつ比較**し、実際に値が変わった場合にだけ再レンダリングを発生させる。Reduxの`useSelector`がデフォルトでは参照比較を使いながら、`shallowEqual`を第2引数として渡せるのと似た考え方だ。（ただし、`useShallow`は名前どおり「浅い」比較なので、ネストしたオブジェクトの内部までは追跡しないことを覚えておこう。）
+`useShallow`は、返されたオブジェクトのトップレベルのプロパティを1つずつ比較し、実際に値が変わった場合にだけ再レンダリングを発生させる。Reduxの`useSelector`がデフォルトでは参照比較を使いながら、`shallowEqual`を第2引数として渡せるのと似た考え方だ。（ただし、`useShallow`は名前どおり「浅い」比較なので、ネストしたオブジェクトの内部までは追跡しないことを覚えておこう。）
 
-#### Pub/Subパターンのリスナーシステム
+### Pub/Subパターンのリスナーシステム
 
-- `const listeners: Set<Listener> = new Set()`という1行が、Zustandの購読システムのすべてだ。状態が変わると、`listeners.forEach`ですべての購読者に通知する。 
-- `subscribe`を呼び出すとリスナーが`Set`に追加され、返された関数を呼び出すと`Set`から削除される。
-- このパターンが重要なのは、**ReactのFiberツリーから完全に独立した通知システム**だからだ。ReactがFiberツリーを走査してContextの購読者を探す代わりに、ストアが購読者の一覧を直接持っている。
+`const listeners: Set<Listener> = new Set()`という1行が、Zustandの購読システムのすべてだ。状態が変わると、`listeners.forEach`ですべての購読者に通知する。
 
-#### 初期状態の生成
+`subscribe`を呼び出すとリスナーが`Set`に追加され、返された関数を呼び出すと`Set`から削除される。
 
-- 初期状態を扱う最後の行を見てみよう。
+このパターンが重要なのは、ReactのFiberツリーから完全に独立した通知システムだからだ。ReactがFiberツリーを走査してContextの購読者を探す代わりに、ストアが購読者の一覧を直接持っている。
 
-  ```typescript
-  const initialState = (state = createState(setState, getState, api))
-  ```
-  
-  1行に多くの処理が凝縮されている。JavaScriptでは、代入演算子（`=`）は**代入された値そのものを返す**式（expression）だ。つまり、括弧内の`state = createState(...)`が先に実行されて`state`へ初期状態が代入され、その戻り値が再び`const initialState`に代入される。結果として、`state`と`initialState`は**同じオブジェクトを参照**する。
+### 初期状態の生成
 
-  では、なぜ同じ値をわざわざ2つの変数に分けて保持するのだろうか？ 2つの変数は役割が異なる。
+初期状態を扱う最後の行を見てみよう。
 
-  - **`state`** は`let`で宣言された変数だ。`setState`が呼び出されるたびに新しい値へ置き換わる。つまり、**現時点で生きている状態**を表す。
-  - **`initialState`** は`const`で宣言された変数だ。ストアが生成された時点の状態が永続的に保持される。その後どのような`setState`が呼び出されても、この値は変わらない。**ストアの最初のスナップショット**というわけだ。
+```typescript
+const initialState = (state = createState(setState, getState, api))
+```
 
-  この`initialState`は`getInitialState()`メソッドを通じて外部へ公開され、`react.ts`で`useSyncExternalStore`の**第3引数（サーバースナップショット**）として渡される。
+1行に多くの処理が凝縮されている。JavaScriptでは、代入演算子（`=`）は代入された値そのものを返す式（expression）だ。つまり、括弧内の`state = createState(...)`が先に実行されて`state`へ初期状態が代入され、その戻り値が再び`const initialState`に代入される。結果として、`state`と`initialState`は同じオブジェクトを参照する。
 
-  ```typescript
-  const slice = React.useSyncExternalStore(
-    api.subscribe,
-    () => selector(api.getState()),       
-    () => selector(api.getInitialState()), 
-  )
-  ```
+では、なぜ同じ値をわざわざ2つの変数に分けて保持するのだろうか？ 2つの変数は役割が異なる。
 
-  サーバーサイドレンダリング（SSR）環境にはブラウザAPIがなく、ユーザーインタラクションもないため、`setState`が呼び出されることはない。そのため、サーバーでは常に`initialState`（= 初期状態）がスナップショットとして使われる。クライアントでhydrationが始まるとき、ReactはサーバーでレンダリングされたHTMLとクライアントの初回レンダリング結果を比較するが、両方が同じ`initialState`を基準にレンダリングしているため、**hydrationの不一致を防ぐ**ことができる。
+- **`state`**: `let`で宣言された変数なので、`setState`が呼び出されるたびに新しい値へ置き換わる。つまり、現時点で生きている状態を表す。
+- **`initialState`**: `const`で宣言された変数なので、ストアが生成された時点の状態が永続的に保持される。その後どのような`setState`が呼び出されても変わらない、ストアの最初のスナップショットだ。
 
-### react.ts
+この`initialState`は`getInitialState()`メソッドを通じて外部へ公開され、`react.ts`で`useSyncExternalStore`の第3引数（サーバースナップショット）として渡される。
+
+```typescript
+const slice = React.useSyncExternalStore(
+  api.subscribe,
+  () => selector(api.getState()),       
+  () => selector(api.getInitialState()), 
+)
+```
+
+サーバーサイドレンダリング（SSR）環境にはブラウザAPIがなく、ユーザーインタラクションもないため、`setState`が呼び出されることはない。そのため、サーバーでは常に`initialState`（= 初期状態）がスナップショットとして使われる。クライアントでhydrationが始まるとき、ReactはサーバーでレンダリングされたHTMLとクライアントの初回レンダリング結果を比較するが、両方が同じ`initialState`を基準にレンダリングしているため、hydrationの不一致を防ぐことができる。
+
+## react.ts
 
 [react.ts](https://github.com/pmndrs/zustand/blob/main/src/react.ts)は、先ほど作成した純粋なJavaScriptストアをReactのレンダリングシステムへ接続する役割を担う。
 
@@ -209,7 +209,7 @@ export function useStore<TState, StateSlice>(
 }
 ```
 
-`useStore`フックは`useSyncExternalStore`を使って外部ストア（Zustandストア）と同期する。このフックはReact 18で導入されたもので、**Reactの外部に存在する状態ストアをReactのレンダリングサイクルへ安全に統合**するために設計されている。
+`useStore`フックは`useSyncExternalStore`を使って外部ストア（Zustandストア）と同期する。このフックはReact 18で導入されたもので、Reactの外部に存在する状態ストアをReactのレンダリングサイクルへ安全に統合するために設計されている。
 
 `useSyncExternalStore`が受け取る3つの引数を見ると、構造が明確になる。（先ほどvanilla.tsで扱った内容とほぼ同じだ。）
 
@@ -217,13 +217,13 @@ export function useStore<TState, StateSlice>(
 - **`() => selector(api.getState())`**：現在の状態のスナップショットを返す。Reactはレンダリングのたびにこの関数を呼び出し、最新の状態を取得する。
 - **`() => selector(api.getInitialState())`**：サーバーサイドレンダリングで使う初期スナップショットだ。hydrationの過程でサーバーとクライアントの状態の不一致を防ぐ。
 
-特に`useSyncExternalStore`は、Reactの並行モード（Concurrent Mode）で起こり得る**tearing問題**を解決する。Tearingとは、同じレンダーパス内で異なるコンポーネントが、**同じデータソースの異なるスナップショット**を表示してしまう現象だ。
+特に`useSyncExternalStore`は、Reactの並行モード（Concurrent Mode）で起こり得る**tearing問題**を解決する。Tearingとは、同じレンダーパス内で異なるコンポーネントが、同じデータソースの異なるスナップショットを表示してしまう現象だ。
 
-具体的なシナリオを見ると理解しやすい。コンポーネントAが`store.value`（= 10）を読み、レンダリングを開始する。このときReactが並行モードでレンダリングを**一時停止（yield）**し、ブラウザへ制御を渡す。その間にWebSocketメッセージが届き、`store.value`が11に変わる。Reactがレンダリングを再開すると、コンポーネントBは`store.value`（= 11）を読む。結果として、同じフレームでAは10、Bは11を表示する**引き裂かれた（teared）UI**が生まれる。
+具体的なシナリオを見ると理解しやすい。コンポーネントAが`store.value`（= 10）を読み、レンダリングを開始する。このときReactが並行モードでレンダリングを一時停止（yield）し、ブラウザへ制御を渡す。その間にWebSocketメッセージが届き、`store.value`が11に変わる。Reactがレンダリングを再開すると、コンポーネントBは`store.value`（= 11）を読む。結果として、同じフレームでAは10、Bは11を表示する引き裂かれた（teared）UIが生まれる。
 
 React 18より前はレンダリングが常に同期的だったため、この問題は発生しなかった。
 
-`useSyncExternalStore`はレンダリング開始時点のスナップショット（`getSnapshot`）を記録し、レンダリング中に外部ストアが変更されてスナップショットが異なると、それを検出して**レンダリングを最初からやり直す**。そのため、すべてのコンポーネントが同じスナップショットでレンダリングされる。
+`useSyncExternalStore`はレンダリング開始時点のスナップショット（`getSnapshot`）を記録し、レンダリング中に外部ストアが変更されてスナップショットが異なると、それを検出してレンダリングを最初からやり直す。そのため、すべてのコンポーネントが同じスナップショットでレンダリングされる。
 
 そして、`createImpl`関数がこれらすべてを1つにまとめる。
 
@@ -236,7 +236,7 @@ const createImpl = <T>(createState: StateCreator<T, [], []>) => {
 }
 ```
 
-`createStore`でvanillaストアを生成し、`useBoundStore`というカスタムフックでラップした後、`Object.assign`でストアAPIのメソッド（`setState`、`getState`、`subscribe`など）をフック関数そのものに取り付ける。その結果、返される`useBoundStore`は**Reactフックであると同時にストアAPIでもある**という二重の性格を持つ。（関数なのにメソッドもある、いかにもJavaScriptらしいパターンだ。）
+`createStore`でvanillaストアを生成し、`useBoundStore`というカスタムフックでラップした後、`Object.assign`でストアAPIのメソッド（`setState`、`getState`、`subscribe`など）をフック関数そのものに取り付ける。その結果、返される`useBoundStore`はReactフックであると同時にストアAPIでもあるという二重の性格を持つ。（関数なのにメソッドもある、いかにもJavaScriptらしいパターンだ。）
 
 ## ほかの状態管理ライブラリはどうだろうか？
 
@@ -248,27 +248,27 @@ Jotai、Recoil、MobX、Xstate、Reduxなど、さまざまな状態管理ライ
 
 Reduxも内部ではモジュールレベルのストアを使っている。それでは、なぜProviderが必要なのだろうか？
 
-Reduxの`<Provider store={store}>`は、React Contextを通じてストアインスタンスをコンポーネントツリーへ**注入**（inject）する。`useSelector`や`useDispatch`は、内部で`useContext`を呼び出してProviderが提供するストアへアクセスする構造だ。
+Reduxの`<Provider store={store}>`は、React Contextを通じてストアインスタンスをコンポーネントツリーへ注入（inject）する。`useSelector`や`useDispatch`は、内部で`useContext`を呼び出してProviderが提供するストアへアクセスする構造だ。
 
-ReduxはContextを**状態の伝播チャネルではなく、依存性注入（Dependency Injection）の手段**として使う。Contextには状態値の代わりに、状態を管理する**ストアオブジェクトへの参照**が載る。実際の状態の購読と更新は、ストア内部のPub/Subで処理される。
+ReduxはContextを**状態の伝播チャネルではなく、依存性注入（Dependency Injection）の手段**として使う。Contextには状態値の代わりに、状態を管理するストアオブジェクトへの参照が載る。実際の状態の購読と更新は、ストア内部のPub/Subで処理される。
 
 テスト時に別のストアインスタンスをProviderでラップすれば完全に分離でき、1つのアプリ内で`context` propを使って複数の独立したストアツリーを構成することもできる。Mark Erikson（Reduxメンテナー）が強調するように、「Contextは転送メカニズム（transport mechanism）であり、状態管理ツールではない」。
 
 ### Jotai
 
-JotaiはReduxやZustandとは根本的に異なる**アトミック（atomic）状態モデル**を採用している。1つの大きなストアオブジェクトに状態を集めず、**各状態の断片を独立したatomに分割**する。（Jotaiの公式ドキュメントでも、「ZustandがReduxに似ているなら、JotaiはRecoilに似ている」と説明されている。）
+JotaiはReduxやZustandとは根本的に異なる**アトミック（atomic）状態モデル**を採用している。1つの大きなストアオブジェクトに状態を集めず、各状態の断片を独立したatomに分割する。（Jotaiの公式ドキュメントでも、「ZustandがReduxに似ているなら、JotaiはRecoilに似ている」と説明されている。）
 
-2つのライブラリは**レンダリングの最適化方法**が異なる。Zustandは、1つのストアからselectorを通じて必要な部分だけを抽出する**トップダウン（top-down**）のアプローチだ。開発者が`useStore((state) => state.count)`のようにselectorを直接記述する必要があり、参照同一性（referential equality）を維持するため、場合によってはメモ化が必要になる。
+2つのライブラリはレンダリングの最適化方法が異なる。Zustandは、1つのストアからselectorを通じて必要な部分だけを抽出する**トップダウン（top-down**）のアプローチだ。開発者が`useStore((state) => state.count)`のようにselectorを直接記述する必要があり、参照同一性（referential equality）を維持するため、場合によってはメモ化が必要になる。
 
-一方Jotaiは、atom間の**依存関係グラフ（dependency graph**）を自動的に構築し、特定のatomが変わると、そのatomに依存するコンポーネントだけを正確に再レンダリングする**ボトムアップ（bottom-up**）の伝播を行う。スプレッドシートやキャンバスエディターのように、数十の状態が互いに絡み合う場合、この自動依存関係追跡が大きな力を発揮する。
+一方Jotaiは、atom間の依存関係グラフ（dependency graph）を自動的に構築し、特定のatomが変わると、そのatomに依存するコンポーネントだけを正確に再レンダリングする**ボトムアップ（bottom-up**）の伝播を行う。スプレッドシートやキャンバスエディターのように、数十の状態が互いに絡み合う場合、この自動依存関係追跡が大きな力を発揮する。
 
-Providerの観点では、Jotaiは興味深い中間地点に位置する。デフォルトではグローバルストアを使ってProviderなしで動作するが、必要なら`<Provider>`でラップして分離されたストアスコープを作成できる。Jotaiの公式ドキュメントの表現を借りれば、Jotaiは「**context first, module second**」で、Zustandは「**module first, context second**」なのだ。
+Providerの観点では、Jotaiは興味深い中間地点に位置する。デフォルトではグローバルストアを使ってProviderなしで動作するが、必要なら`<Provider>`でラップして分離されたストアスコープを作成できる。Jotaiの公式ドキュメントの表現を借りれば、Jotaiは「context first, module second」で、Zustandは「module first, context second」なのだ。
 
 ### Zustandの選択
 
-Zustandは最も急進的な選択をした。デフォルトではモジュールレベルのシングルトンであり、Providerがまったく存在しない。そのため、APIが**きわめてシンプル**だ。`create`でストアを作り、コンポーネントでフックを呼び出せば終わりだ。
+Zustandは最も急進的な選択をした。デフォルトではモジュールレベルのシングルトンであり、Providerがまったく存在しない。そのため、APIがきわめてシンプルだ。`create`でストアを作り、コンポーネントでフックを呼び出せば終わりだ。
 
-ただし、「Providerがまったく存在しない」という表現は、正確には**デフォルト設計**についての話だ。v4以降は、`createStore`（vanillaストア）とReactの`createContext`を組み合わせて、**スコープ付きストア（Scoped Store）パターン**を実装できる。
+ただし、「Providerがまったく存在しない」という表現は、正確にはデフォルト設計についての話だ。v4以降は、`createStore`（vanillaストア）とReactの`createContext`を組み合わせて、**スコープ付きストア（Scoped Store）パターン**を実装できる。
 
 [TkDodo（React Queryメンテナー）のブログ](https://tkdodo.eu/blog/zustand-and-react-context)では、このパターンが詳しく扱われており、彼はグローバルシングルトンストアに3つの制約があると見ている。
 
@@ -276,7 +276,7 @@ Zustandは最も急進的な選択をした。デフォルトではモジュー�
 - **テストの分離が難しい**：テストごとにストアを手動でリセットしなければならない。
 - **再利用できない**：同じ構造のストアを必要とするコンポーネントをページに2つレンダリングすると、両者が状態を共有してしまう。
 
-スコープ付きストアパターンは、この3つをすべて解決する。Contextで状態値の代わりに**ストアインスタンスへの参照を渡す**。（ReduxのProviderが行っていることと同じ構造である。）
+スコープ付きストアパターンは、この3つをすべて解決する。Contextで状態値の代わりにストアインスタンスへの参照を渡す。（ReduxのProviderが行っていることと同じ構造である。）
 
 具体的な実装は次のようになる。
 
@@ -338,11 +338,11 @@ const useSelectionStore = <T,>(selector: (state: SelectionState) => T) => {
 </SelectionProvider>
 ```
 
-Contextに載るのは**状態値ではなくストアオブジェクト**だ。状態値が変わってもContextの`value`（= ストアへの参照）は変わらないため、**Contextの値の変更による不要な再レンダリングは発生しない。** 実際の再レンダリングは、`useStore`内部の`useSyncExternalStore`がselectorに基づいて処理する。Contextはストアを渡すことだけを担い、購読はZustandが受け持つ。
+Contextに載るのは状態値ではなくストアオブジェクトだ。状態値が変わってもContextの`value`（= ストアへの参照）は変わらないため、**Contextの値の変更による不要な再レンダリングは発生しない。** 実際の再レンダリングは、`useStore`内部の`useSyncExternalStore`がselectorに基づいて処理する。Contextはストアを渡すことだけを担い、購読はZustandが受け持つ。
 
 TkDodoは、デザインシステムのマルチセレクトコンポーネントで、このパターンを実際に適用した事例を紹介している。従来の`useState` + Contextで内部状態を管理する構造は、50個を超える項目でパフォーマンス低下を見せたが、Zustandのselectorベースの購読へ移行することで解決したという。
 
-このパターンは、v3で`zustand/context`として提供されていた`createContext`ヘルパーがv4で削除されて以降、**Reactネイティブの`createContext` + Zustandの`createStore`/`useStore`を直接組み合わせる方法**として定着した。v5でもこのAPIはそのまま維持されており、[Zustand公式ドキュメント](https://github.com/pmndrs/zustand/blob/main/docs/previous-versions/zustand-v3-create-context.md)でもv4+の移行ガイドとしてこのパターンが案内されている。
+このパターンは、v3で`zustand/context`として提供されていた`createContext`ヘルパーがv4で削除されて以降、Reactネイティブの`createContext` + Zustandの`createStore`/`useStore`を直接組み合わせる方法として定着した。v5でもこのAPIはそのまま維持されており、[Zustand公式ドキュメント](https://github.com/pmndrs/zustand/blob/main/docs/previous-versions/zustand-v3-create-context.md)でもv4+の移行ガイドとしてこのパターンが案内されている。
 
 ## ProviderLessの影
 
@@ -350,7 +350,7 @@ TkDodoは、デザインシステムのマルチセレクトコンポーネン�
 
 ### SSRでの状態共有問題
 
-モジュールレベルシングルトンは、サーバー環境では危険になり得る。Node.jsサーバーは複数のリクエストを1つのプロセスで処理するが、モジュールはプロセス内で一度しかロードされない。これは、異なるユーザーのリクエストが**同じストアインスタンスを共有**する可能性があるということだ。
+モジュールレベルシングルトンは、サーバー環境では危険になり得る。Node.jsサーバーは複数のリクエストを1つのプロセスで処理するが、モジュールはプロセス内で一度しかロードされない。これは、異なるユーザーのリクエストが同じストアインスタンスを共有する可能性があるということだ。
 
 Zustandが`getInitialState`を提供し、`useSyncExternalStore`の第3引数にサーバースナップショットを渡す理由はここにある。ただし、これだけではリクエスト間の状態分離が完全ではない場合があるため、SSR環境では先に述べたスコープ付きストアパターン（`createStore` + React Context）を使い、リクエストごとに新しいストアを生成することが推奨される。
 
@@ -390,17 +390,17 @@ Zustandは状態をReactの外に置き、状態を必要とするコンポー�
 
 ![「ちょっと待って!!」と言う手描きのキャラクター](7.jpeg)
 
-### それから、新しい知らせ
+## Zustand v5
 
 上記の内容を調べている中で知ったことだが、**Zustand v5.0.0が2024年10月に正式リリース**された。
 
-興味深いのは、v5には新機能がほとんどないことだ。v4.xですでに新機能を追加しながら既存APIをdeprecatedにしてきており、v5は**整理（cleanup）リリース**としての性格が強い。主な変更点は次のとおりだ。（詳細は[リリースページ](https://github.com/pmndrs/zustand/releases)と[移行ガイド](https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5)を参照してほしい。）
+興味深いのは、v5には新機能がほとんどないことだ。v4.xですでに新機能を追加しながら既存APIをdeprecatedにしてきており、v5は整理（cleanup）リリースとしての性格が強い。主な変更点は次のとおりだ。（詳細は[リリースページ](https://github.com/pmndrs/zustand/releases)と[移行ガイド](https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5)を参照してほしい。）
 
-- 最小要件が**React 18、TypeScript 4.5以上**へ引き上げられた。
-- **`getServerState`が削除**された。（`useSyncExternalStore`の第3引数で代替）
-- **ES5のサポートが終了**した。
-- `create`関数での**カスタムequality関数の指定が削除**された。
-- iterableオブジェクトをサポートするように、**`shallow`関数が改善**された。
+- 最小要件がReact 18、TypeScript 4.5以上へ引き上げられた。
+- `getServerState`が削除された。（`useSyncExternalStore`の第3引数で代替）
+- ES5のサポートが終了した。
+- `create`関数でのカスタムequality関数の指定が削除された。
+- iterableオブジェクトをサポートするように、`shallow`関数が改善された。
 
 v4からv5へ移行するときは、まずv4の最新バージョンへ更新することが推奨される。v4の最新バージョンではdeprecation警告が表示されるため、それらを先に解消してからv5へ上げれば、無理なく移行できる。
 

@@ -8,7 +8,7 @@ description: 'Toss Bankのトップページは42 MBを受信する。Networkパ
 keywords: 'Chrome DevTools Networkパネル, DevTools Networkタブの使い方, Initiator 非同期スタック, Disable cache 初回訪問, loading lazy 画像, Resource Timing transferSize, canvas getImageData CORS, 画像転送量の最適化'
 locale: ja
 translationOf: '261120'
-sourceHash: a575fa7a541ec65200ebdc49334d1e12320b0dab4ce7e2bde5e7ab161ea75e74
+sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
 ---
 今回はChrome DevToolsのNetworkパネルを使って、ページの転送量を最後まで追ってみる。
 
@@ -81,7 +81,7 @@ Initiator列は、誰がこのリクエストを作ったかを示す。リフ�
 
 この違いはDevToolsのInitiatorでしか確認できない。ページ内のResource Timingでは区別できない。`new Image()`で受信したサムネイルも、`initiatorType`は`"img"`と記録された。仕様ではimg要素の`src`を処理して生じたリクエストを`img`に分類し、`new Image()`もimg要素だからだ。
 
-### 元画像サイズのcanvasとCORS
+## 元画像サイズのcanvasとCORS
 
 `T`はcanvasの`width`と`height`を画像の元サイズに設定する。[HTML仕様](https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element)ではcanvasのビットマップのサイズはこの2つの属性で決まるため、3200x2160の画像なら691万ピクセルのビットマップができる。1ピクセルあたりRGBA 4バイトで計算すると約27.6 MBだ。`drawImage`を実行するには元のPNGも展開する必要があるので、同じサイズのデコード済みビットマップがもう1つでき、この処理をサムネイルごとに繰り返す。canvasは関数内のローカル変数なので、GCが片付けるまで一時的に存在する。
 

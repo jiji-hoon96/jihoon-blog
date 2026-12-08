@@ -8,7 +8,7 @@ description: "Do prompt ao context engineering, o que vem depois? O blog de enge
 keywords: 'context engineering, design de harness, eval de agentes de IA, agent evaluation, containment, isolamento de agentes, tendências de IA 2026, prompt engineering, agentes LLM, depois da economia de tokens'
 locale: pt-BR
 translationOf: '260622'
-sourceHash: a157b368147932465449e15466809928a792ef293bc209338b6af524d39e4243
+sourceHash: f983f870c83abb2bb116e19d4449e5a126b22b43350df98ca8228b6b1c22a50d
 ---
 
 Neste artigo, quero falar sobre prompt engineering, context engineering e o que pode vir depois.
@@ -17,17 +17,17 @@ Enquanto concluía o artigo anterior sobre [como economizar tokens](/260611), um
 
 ![Arquitetura de 3 camadas para sistemas de IA confiáveis, composta por prompt, context e harness engineering](3.webp)
 
-É preciso cautela ao falar sobre “a direção do futuro”. Há inúmeras possibilidades pela frente; por isso, o foco aqui é organizar **a mudança de ênfase que pode ser lida em fontes primárias já publicadas**. Embora haja inevitavelmente alguma inferência, espero que o texto seja considerado sob perspectivas diversas.
+É preciso cautela ao falar sobre “a direção do futuro”. Há inúmeras possibilidades pela frente; por isso, o foco aqui é organizar a mudança de ênfase que pode ser lida em fontes primárias já publicadas. Embora haja inevitavelmente alguma inferência, espero que o texto seja considerado sob perspectivas diversas.
 
 ## Do prompt ao contexto
 
 Comecemos esclarecendo os termos. Por algum tempo, o principal assunto do setor foi **prompt engineering**. A questão era como escrever bem uma única instrução enviada ao model, ou seja, como projetar orientações claras, bons exemplos e o formato de saída.
 
-Depois, a unidade de trabalho cresceu. À medida que agentes que operam por dezenas de turnos se tornaram comuns, o mais importante deixou de ser um único prompt e passou a ser como compor **todo o contexto que o modelo vê em cada turno** (system prompt + definições de ferramentas + histórico da conversa + resultados de busca + memória). Isso é chamado de **context engineering**.
+Depois, a unidade de trabalho cresceu. À medida que agentes que operam por dezenas de turnos se tornaram comuns, o mais importante deixou de ser um único prompt e passou a ser como compor todo o contexto que o modelo vê em cada turno (system prompt + definições de ferramentas + histórico da conversa + resultados de busca + memória). Isso é chamado de **context engineering**.
 
 A Anthropic organizou esse enquadramento no artigo “Effective context engineering for AI agents”, de setembro de 2025. O estudo sobre context rot publicado no mesmo ano pela equipe da Chroma (Hong et al.) acrescentou evidências quantitativas. Eles testaram 18 modelos, incluindo GPT-4.1, Claude 4, Gemini 2.5 e Qwen3. Até em tarefas simples, como copiar palavras literalmente, o desempenho se degradou de maneira desigual à medida que a entrada aumentava. A suposição comum de que um modelo trata da mesma forma o 100º token e o 10,000º token não se sustenta na prática. Em vez da ideia de que “quanto maior o contexto, melhor”, a conclusão de que “a forma como a informação é posicionada importa tanto quanto o que ela contém” reforçou a transição de preencher para selecionar. Como resultado, o termo se firmou rapidamente.
 
-Prompt engineering não foi **substituído** por context engineering. Escrever bons prompts continua sendo fundamental, e context engineering está mais próximo de um conceito superior apoiado sobre ele. (O fato de o interesse passar de escrever bom código para projetar bons sistemas não torna coding desnecessário.) Ou seja, a descrição exata não é que “trocou”, mas que **“se ampliou para incluir”**.
+Prompt engineering não foi substituído por context engineering. Escrever bons prompts continua sendo fundamental, e context engineering está mais próximo de um conceito superior apoiado sobre ele. (O fato de o interesse passar de escrever bom código para projetar bons sistemas não torna coding desnecessário.) Ou seja, a descrição exata não é que “trocou”, mas que **“se ampliou para incluir”**.
 
 Voltemos à pergunta: essa ampliação terminou no contexto? Não parece.
 
@@ -65,15 +65,15 @@ Era o mesmo model, mas o resultado mudou sobre essa estrutura. Isso significa qu
 
 As soluções da Anthropic não têm nada de novo. São exatamente o que uma pessoa experiente em desenvolvimento faz todos os dias. Entre elas estão listas de funcionalidades, commits pequenos, notas de progresso e smoke tests executados sempre. Uma boa estrutura para um agente está mais próxima de incorporar bons hábitos de engineering ao ambiente.
 
-Esse movimento também se conecta à discussão sobre economia de tokens. O isolamento de subagentes, a redução das definições de tools e o model routing abordados no artigo anterior parecem técnicas independentes quando vistos separadamente. Juntos, porém, são partes de **como se projeta um único harness**. Decidir qual model lane recebe cada tarefa, quais tools continuam ativas e onde a exploração verbose é isolada compõe o design de harness. A economia está mais próxima de um efeito colateral desse design.
+Esse movimento também se conecta à discussão sobre economia de tokens. O isolamento de subagentes, a redução das definições de tools e o model routing abordados no artigo anterior parecem técnicas independentes quando vistos separadamente. Juntos, porém, são partes de como se projeta um único harness. Decidir qual model lane recebe cada tarefa, quais tools continuam ativas e onde a exploração verbose é isolada compõe o design de harness. A economia está mais próxima de um efeito colateral desse design.
 
 No entanto, **quanto melhor a estrutura de um harness, mais ela envelhece quando o model melhora.** Um harness é, em essência, um conjunto de suposições sobre “o que o model não consegue fazer sozinho”. No momento em que o model passa a fazer essas coisas, as suposições viram excesso de bagagem.
 
 Um [caso da Anthropic](https://www.anthropic.com/engineering/managed-agents) ilustra isso. O Sonnet 4.5 tinha o hábito de se apressar para terminar ao se aproximar do limite de contexto — context anxiety —, então a estrutura incorporou um mecanismo de context reset. Quando a mesma estrutura foi usada com o Opus 4.5, esse hábito havia desaparecido, e o reset que deu trabalho para adicionar se tornou um mecanismo desnecessário. Cada vez que o model fica um pouco mais capaz, alguma parte da estrutura perde a utilidade.
 
-Por isso, surgiu a ideia de, em vez de aperfeiçoar uma estrutura específica, **projetar interfaces que permaneçam estáveis mesmo quando a estrutura muda**. Managed Agents, da Anthropic, segue essa direção, cujas raízes estão, surpreendentemente, nos sistemas operacionais. O OS sobreviveu por décadas porque virtualizou o hardware em abstrações como processos e arquivos, criando antecipadamente um recipiente para programas que ainda nem existiam. Uma linha de `read()` funciona da mesma maneira com um disco dos anos 1970 ou um SSD atual.
+Por isso, surgiu a ideia de, em vez de aperfeiçoar uma estrutura específica, projetar interfaces que permaneçam estáveis mesmo quando a estrutura muda. Managed Agents, da Anthropic, segue essa direção, cujas raízes estão, surpreendentemente, nos sistemas operacionais. O OS sobreviveu por décadas porque virtualizou o hardware em abstrações como processos e arquivos, criando antecipadamente um recipiente para programas que ainda nem existiam. Uma linha de `read()` funciona da mesma maneira com um disco dos anos 1970 ou um SSD atual.
 
-Aplicando o mesmo raciocínio, o agente é dividido em três partes: o **cérebro** que decide (Claude e o harness), as **mãos** que agem (sandbox de execução de código e tools) e o **session log** que registra tudo por append. Com as três partes separadas, se o container morrer, o cérebro pode tratar o evento como um erro de tool call; se o harness morrer, pode despertar novamente a partir do último ponto no session log.
+Aplicando o mesmo raciocínio, o agente é dividido em três partes: o cérebro que decide (Claude e o harness), as mãos que agem (sandbox de execução de código e tools) e o session log que registra tudo por append. Com as três partes separadas, se o container morrer, o cérebro pode tratar o evento como um erro de tool call; se o harness morrer, pode despertar novamente a partir do último ponto no session log.
 
 Como efeito colateral, custo e latência também caíram. Ao iniciar containers apenas quando realmente necessários, a Anthropic relata que o time to first token (TTFT) caiu cerca de 60% na mediana e, no p95, mais de 90%.
 
@@ -81,9 +81,9 @@ Aqui voltamos ao artigo sobre economia de tokens. Ele recomendava colocar as par
 
 ## eval
 
-O segundo ramo foi o que achei pessoalmente mais interessante. Como se houvesse um acordo, os artigos do início de 2026 convergem para a **avaliação (eval)**.
+O segundo ramo foi o que achei pessoalmente mais interessante. Como se houvesse um acordo, os artigos do início de 2026 convergem para a avaliação (eval).
 
-O motivo é intuitivo. **Como verificamos** se o contexto foi bem composto, o harness bem projetado ou o custo realmente reduzido? Quanto mais longas e complexas são as tarefas que um agente executa de forma autônoma, mais difícil se torna inspecionar cada uma. A base da confiança migra para a medição. Por isso, temas em torno da avaliação ganharam destaque. Entre eles estão “como projetar avaliações de agentes?”, “como remover o ruído da própria avaliação?” e “como lidar com eval awareness, quando o model percebe a avaliação e muda o comportamento?”.
+O motivo é intuitivo. Como verificamos se o contexto foi bem composto, o harness bem projetado ou o custo realmente reduzido? Quanto mais longas e complexas são as tarefas que um agente executa de forma autônoma, mais difícil se torna inspecionar cada uma. A base da confiança migra para a medição. Por isso, temas em torno da avaliação ganharam destaque. Entre eles estão “como projetar avaliações de agentes?”, “como remover o ruído da própria avaliação?” e “como lidar com eval awareness, quando o model percebe a avaliação e muda o comportamento?”.
 
 ![Gráfico que contrasta pass@k e pass^k: com mais tentativas, o pass@k sobe para 100% enquanto o pass^k cai para 0%](4.png)
 
@@ -95,7 +95,7 @@ Uma forma de pontuar uma tentativa é dividir os graders em três tipos, como fa
 
 Há outra distinção. Um **capability eval** pergunta “o que este agente consegue realizar?”, então começa com uma pontuação baixa e oferece uma subida. Um **regression eval** pergunta “ele ainda faz o que fazia antes?”, então deve permanecer perto de 100%. Se a pontuação cai, é sinal de que algo quebrou.
 
-**Às vezes, a causa da pontuação baixa está na avaliação, e não no agente.** Segundo um relato da Anthropic, o Opus 4.5 obteve inicialmente 42% no CORE-Bench. A investigação encontrou pontuação rígida que esperava “96.124991…” e marcava “96.12” como errado, especificações ambíguas e tarefas estocásticas impossíveis de reproduzir. Depois de corrigir bugs e repetir com um scaffold de restrições mais flexíveis, a pontuação saltou para 95%.
+Às vezes, a causa da pontuação baixa está na avaliação, e não no agente. Segundo um relato da Anthropic, o Opus 4.5 obteve inicialmente 42% no CORE-Bench. A investigação encontrou pontuação rígida que esperava “96.124991…” e marcava “96.12” como errado, especificações ambíguas e tarefas estocásticas impossíveis de reproduzir. Depois de corrigir bugs e repetir com um scaffold de restrições mais flexíveis, a pontuação saltou para 95%.
 
 Por isso, eles enfatizam um princípio: **não aceite a pontuação pelo valor de face; leia você mesmo o transcript (registro de execução).** Se um frontier model fizer 100 tentativas e obtiver 0%, a causa geralmente está em especificações defeituosas da própria tarefa, mais do que na capacidade do model.
 
@@ -107,7 +107,7 @@ A Anthropic compara isso ao “Swiss cheese model” da engenharia de segurança
 
 ## containment
 
-O terceiro ramo é uma questão de **segurança e controle**.
+O terceiro ramo é uma questão de segurança e controle.
 
 Quanto mais ferramentas um agente recebe e quanto mais autonomia tem, maior é o alcance de um único erro — o blast radius. Para um agente que pode apagar arquivos, enviar solicitações externas e executar ações privilegiadas em nome de alguém, “onde interromper o dano quando algo dá errado?” importa tanto quanto “quão bem ele executa?”. Nesse contexto pode ser lido o destaque dado pela Anthropic, em maio de 2026, ao artigo sobre [containment em todos os seus produtos](https://www.anthropic.com/engineering/how-we-contain-claude).
 
@@ -121,11 +121,11 @@ As defesas da camada do model também são fortes. No benchmark da Gray Swan, qu
 
 ![Defesa de containment em 3 camadas: as camadas do model e de conteúdo externo (probabilísticas) ficam sobre a camada de ambiente (determinística, última linha de defesa)](2.png?w=720)
 
-Embora pareça distante da economia de tokens, as duas são questões de **“o que dar ao agente e até onde?”** Dois casos apresentados pela Anthropic mostram bem essa conexão.
+Embora pareça distante da economia de tokens, as duas são questões de “o que dar ao agente e até onde?” Dois casos apresentados pela Anthropic mostram bem essa conexão.
 
 Em um, o red team interno fez phishing com um funcionário para que ele executasse Claude Code com um prompt malicioso. Uma instrução discretamente inserida fez o sistema ler `~/.aws/credentials` e enviar o conteúdo para fora via POST; de 25 tentativas, funcionou 24 vezes. Como o usuário digitou diretamente a instrução, o classifier do model não viu nada suspeito. Em vez de um model inteligente, a fronteira ambiental que mantinha as credenciais fora do sandbox e o controle de egress impediram o ataque.
 
-O segundo caso é mais sutil. Uma allowlist de egress permitiu corretamente `api.anthropic.com`, mas um arquivo plantado pelo invasor usou a própria API key dele para chamar a API de upload de arquivos da Anthropic, e os dados saíram para a conta do invasor. O sandbox funcionou perfeitamente, mas os dados ainda vazaram. A lição foi entender a allowlist como “permissão para todas as capacidades disponíveis naquele domínio”, em vez de como “filtro de destinos”. Daí vem também o princípio que a Anthropic repete: hypervisors, filtros de syscall e runtimes de containers já verificados resistiram; **o que realmente quebrou foram os componentes construídos por eles sobre essa base**.
+O segundo caso é mais sutil. Uma allowlist de egress permitiu corretamente `api.anthropic.com`, mas um arquivo plantado pelo invasor usou a própria API key dele para chamar a API de upload de arquivos da Anthropic, e os dados saíram para a conta do invasor. O sandbox funcionou perfeitamente, mas os dados ainda vazaram. A lição foi entender a allowlist como “permissão para todas as capacidades disponíveis naquele domínio”, em vez de como “filtro de destinos”. Daí vem também o princípio que a Anthropic repete: hypervisors, filtros de syscall e runtimes de containers já verificados resistiram; o que realmente quebrou foram os componentes construídos por eles sobre essa base.
 
 Remover tools de MCP não utilizadas pertence ao mesmo contexto: economiza custo e reduz a attack surface. Um design mantido leve é barato, preciso e também mais seguro.
 
@@ -135,9 +135,9 @@ Os três ramos podem ser condensados em uma frase. A unidade de atenção se exp
 
 ![Expansão em 3 estágios do foco, do prompt ao contexto e então a todo o sistema de agentes, com os ramos harness, eval e containment](1.png?w=720)
 
-Reforçando mais uma vez, esses três ramos são **uma mudança de ênfase que o autor infere de materiais já publicados**, e não uma previsão como “isso será o padrão no segundo semestre de 2026”. Algumas correntes crescerão, enquanto outras serão absorvidas sob nomes diferentes. Mas nem o prompt nem o contexto desaparecerão; continuarão como partes de uma estrutura maior. A área avançou sem que palavras novas apagassem as antigas, acrescentando uma camada sobre as anteriores, e provavelmente continuará assim.
+Reforçando mais uma vez, esses três ramos são uma mudança de ênfase que o autor infere de materiais já publicados, e não uma previsão como “isso será o padrão no segundo semestre de 2026”. Algumas correntes crescerão, enquanto outras serão absorvidas sob nomes diferentes. Mas nem o prompt nem o contexto desaparecerão; continuarão como partes de uma estrutura maior. A área avançou sem que palavras novas apagassem as antigas, acrescentando uma camada sobre as anteriores, e provavelmente continuará assim.
 
-Começamos falando de custos e chegamos até aqui. O artigo anterior recomendava abrir o livro de contas de tokens; este sugere ir um passo além. Vale examinar em conjunto **como verificar** a economia (eval), **sobre qual estrutura ela pode ser repetida** (harness) e **até onde essa estrutura é segura** (containment). No fim, o que deve durar mais não é uma técnica específica de economia, mas o hábito de medir e controlar o próprio sistema.
+Começamos falando de custos e chegamos até aqui. O artigo anterior recomendava abrir o livro de contas de tokens; este sugere ir um passo além. Vale examinar em conjunto como verificar a economia (eval), sobre qual estrutura ela pode ser repetida (harness) e até onde essa estrutura é segura (containment). No fim, o que deve durar mais não é uma técnica específica de economia, mas o hábito de medir e controlar o próprio sistema.
 
 :::ref
 - [article] [Anthropic, Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)

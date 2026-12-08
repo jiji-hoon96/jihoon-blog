@@ -8,12 +8,12 @@ description: "Cómo crecer como ingeniero frontend cuando la IA escribe el códi
 keywords: 'frontend en la era de la IA, desarrolladores en la era de la IA, vibe coding, agentic engineering, herramientas de programación con IA, Product Engineer, hoja de ruta profesional para frontend'
 locale: es
 translationOf: '260302'
-sourceHash: 13343b4a51bb27f19162c5060fbd72436eb1618bc0d86792911b5c7f29b229a1
+sourceHash: 7135554697621ed75556a69220ba85649cd3c3aa479b2ba7fe6f4fd2887e936f
 ---
 
-En esta publicación quiero hablar, desde una perspectiva personal, de **cómo pueden crecer y sobrevivir los ingenieros en la era de la IA**.
+En esta publicación quiero hablar, desde una perspectiva personal, de cómo pueden crecer y sobrevivir los ingenieros en la era de la IA.
 
-Uno de los textos que más me impresionó cuando era junior fue [«Hoja de ruta profesional para ingenieros frontend: tres vías de especialización para perfiles junior», de Hwidong Bae](https://kr.linkedin.com/posts/hwidongbae_%ED%94%84%EB%A1%A0%ED%8A%B8%EC%97%94%EB%93%9C-%EC%97%94%EC%A7%80%EB%8B%88%EC%96%B4-%EC%BB%A4%EB%A6%AC%EC%96%B4-%EB%A1%9C%EB%93%9C%EB%A7%B5-%EC%A3%BC%EB%8B%88%EC%96%B4%EB%A5%BC-%EC%9C%84%ED%95%9C-3%EA%B0%80%EC%A7%80-%EC%A0%84%EB%AC%B8%EC%84%B1-%ED%8A%B8%EB%9E%99-activity-7013888624140189696-XiIz). El artículo organizaba la carrera de un ingeniero frontend en tres vías: **especialización web (Software Engineer) / especialización en producto (Product Engineer) / especialización en operaciones (Full-Stack Engineer)**. También abordaba las «cinco competencias básicas de un ingeniero excelente» y los «tres puntos clave para convertirse en senior».
+Uno de los textos que más me impresionó cuando era junior fue [«Hoja de ruta profesional para ingenieros frontend: tres vías de especialización para perfiles junior», de Hwidong Bae](https://kr.linkedin.com/posts/hwidongbae_%ED%94%84%EB%A1%A0%ED%8A%B8%EC%97%94%EB%93%9C-%EC%97%94%EC%A7%80%EB%8B%88%EC%96%B4-%EC%BB%A4%EB%A6%AC%EC%96%B4-%EB%A1%9C%EB%93%9C%EB%A7%B5-%EC%A3%BC%EB%8B%88%EC%96%B4%EB%A5%BC-%EC%9C%84%ED%95%9C-3%EA%B0%80%EC%A7%80-%EC%A0%84%EB%AC%B8%EC%84%B1-%ED%8A%B8%EB%9E%99-activity-7013888624140189696-XiIz). El artículo organizaba la carrera de un ingeniero frontend en tres vías: especialización web (Software Engineer) / especialización en producto (Product Engineer) / especialización en operaciones (Full-Stack Engineer). También abordaba las «cinco competencias básicas de un ingeniero excelente» y los «tres puntos clave para convertirse en senior».
 
 En aquel entonces, la gran cuestión era decidir qué competencias desarrollar en cada vía. Sin embargo, ni siquiera habían pasado dos años desde que leí aquel texto cuando la propia cuestión cambió por completo.
 
@@ -71,16 +71,16 @@ En Corea la tendencia no es distinta. [Toss](https://toss.tech/article/toss-fron
 
 Si nos quedáramos solo con lo anterior, sería fácil concluir que «ahora basta con pedírselo y todo se resuelve». Pero los datos reales cuentan una historia algo distinta.
 
-Veamos primero las cifras de la [**2025 Stack Overflow Developer Survey**](https://survey.stackoverflow.co/2025/ai), que analiza de forma integral el estado del desarrollo de software.
+Veamos primero las cifras de la [2025 Stack Overflow Developer Survey](https://survey.stackoverflow.co/2025/ai), que analiza de forma integral el estado del desarrollo de software.
 
 - El 84% de los desarrolladores afirmó utilizar herramientas de IA o tener previsto hacerlo. (Un aumento respecto al 76% de 2024).
 - El 51% de los desarrolladores profesionales usa herramientas de IA a diario.
-- Sin embargo, **la opinión favorable hacia las herramientas de IA (positive sentiment) disminuyó**. Tras superar el 70% en 2023 y 2024, cayó hasta el 60% en 2025.
+- Sin embargo, la opinión favorable hacia las herramientas de IA (positive sentiment) disminuyó. Tras superar el 70% en 2023 y 2024, cayó hasta el 60% en 2025.
 - Los desarrolladores senior con más de diez años de experiencia son quienes menos confían en los resultados de la IA.
 
-En resumen: **«Todo el mundo las usa, pero cada vez se fía menos»**.
+En resumen: «Todo el mundo las usa, pero cada vez se fía menos».
 
-Un experimento realizado en 2025 por el instituto de investigación sin ánimo de lucro [**METR**](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/) muestra de forma aún más llamativa la brecha entre esta percepción y la realidad. Fue un experimento controlado en el que se asignó aleatoriamente el uso o no de IA a 16 desarrolladores expertos de código abierto, con una media de cinco años de experiencia y 1.500 commits, para que completaran 246 tareas. Los resultados fueron los siguientes.
+Un experimento realizado en 2025 por el instituto de investigación sin ánimo de lucro [METR](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/) muestra de forma aún más llamativa la brecha entre esta percepción y la realidad. Fue un experimento controlado en el que se asignó aleatoriamente el uso o no de IA a 16 desarrolladores expertos de código abierto, con una media de cinco años de experiencia y 1.500 commits, para que completaran 246 tareas. Los resultados fueron los siguientes.
 
 - Antes de empezar, los desarrolladores predijeron que «con IA serían un 24% más rápidos».
 - Justo después de terminar las tareas, seguían valorando que «parecía que habían sido alrededor de un 20% más rápidos».
@@ -88,20 +88,20 @@ Un experimento realizado en 2025 por el instituto de investigación sin ánimo d
 
 Las causas señaladas por los investigadores son las siguientes. La tasa de aceptación del código generado por la IA fue inferior al 44%; incluso el código rechazado exigió tiempo de revisión y pruebas, y hasta el código aceptado requirió bastante tiempo de revisión y corrección. Esa ilusión de haber ido más rápido pese a haber tardado más es una de las razones por las que los desarrolladores senior se muestran cada vez más escépticos ante la IA.
 
-Además, la propia «calidad del código escrito por IA» tampoco es impecable. Veamos el experimento de [**Veracode**](https://www.veracode.com/blog/genai-code-security-report/), que pidió a más de cien modelos de IA que escribieran código.
+Además, la propia «calidad del código escrito por IA» tampoco es impecable. Veamos el experimento de [Veracode](https://www.veracode.com/blog/genai-code-security-report/), que pidió a más de cien modelos de IA que escribieran código.
 
-- El **45% del código generado por IA contenía vulnerabilidades de seguridad del OWASP Top 10**.
-- La **tasa de fallos en la protección contra XSS (cross-site scripting) fue del 86%**.
+- El 45% del código generado por IA contenía vulnerabilidades de seguridad del OWASP Top 10.
+- La tasa de fallos en la protección contra XSS (cross-site scripting) fue del 86%.
 - La tasa de fallos en la protección contra Log Injection fue del 88%.
-- Otro estudio informó de que la densidad de vulnerabilidades del código de IA era **2,7 veces mayor** que la del código humano.
+- Otro estudio informó de que la densidad de vulnerabilidades del código de IA era 2,7 veces mayor que la del código humano.
 
 El 86% de fallos en XSS, algo directamente relacionado con el frontend, merece especial atención. La cifra muestra muy bien qué implica hacer merge sin más de un form input creado por la IA. (A quienes tengan experiencia con auditorías de seguridad frontend ya les resulta incómodo y preocupante escribir personalmente `dangerouslySetInnerHTML`; parece aún más aterrador cuando la IA lo introduce a escondidas).
 
-Las señales sobre la calidad son parecidas. [**GitClear**](https://www.gitclear.com/ai_assistant_code_quality_2025_research) analizó 211 millones de líneas de cambios de código entre 2020 y 2024 y obtuvo estos resultados.
+Las señales sobre la calidad son parecidas. [GitClear](https://www.gitclear.com/ai_assistant_code_quality_2025_research) analizó 211 millones de líneas de cambios de código entre 2020 y 2024 y obtuvo estos resultados.
 
-- Porcentaje de código revertido en las dos semanas posteriores a su escritura (Code Churn): 5,5% en 2020 → **7,9%** en 2024.
-- Porcentaje correspondiente a refactorización: 25% en 2021 → **menos del 10%** en 2024.
-- Porcentaje de copia y pega (clones): 8,3% en 2021 → **12,3%** en 2024 (en 2025 llegó a multiplicarse por cuatro).
+- Porcentaje de código revertido en las dos semanas posteriores a su escritura (Code Churn): 5,5% en 2020 → 7,9% en 2024.
+- Porcentaje correspondiente a refactorización: 25% en 2021 → menos del 10% en 2024.
+- Porcentaje de copia y pega (clones): 8,3% en 2021 → 12,3% en 2024 (en 2025 llegó a multiplicarse por cuatro).
 
 La interpretación no es muy difícil. Ha aumentado la capacidad de producir código rápidamente, pero ha disminuido la de escribir código que merezca la pena revisar y mejorar. Los [datos de Apiiro](https://www.softwareseni.com/ai-generated-code-security-risks-why-vulnerabilities-increase-2-74x-and-how-to-prevent-them/), basados en el análisis de empresas Fortune 50, son aún más contundentes. Los desarrolladores asistidos por IA producen entre tres y cuatro veces más commits que sus compañeros, pero generan diez veces más security findings. Las rutas de escalada de privilegios (privilege escalation) aumentaron un 322% y los defectos de diseño arquitectónico, un 153%.
 
@@ -110,17 +110,17 @@ La interpretación no es muy difícil. Ha aumentado la capacidad de producir có
 
 Las herramientas avanzan sin freno, pero las cifras presentan matices. Entonces, ¿qué ha sustituido exactamente la IA y qué todavía no ha podido sustituir? Solo si distinguimos claramente ambas cosas podremos saber dónde debemos invertir nuestro tiempo.
 
-Lo que la IA ha sustituido es la proporción de tecleo directo de los desarrolladores. Hay menos situaciones en las que debamos escribir boilerplate y código repetitivo, y con solo un diseño se puede obtener en pocos minutos una pantalla que respete las convenciones. Tanto el tiempo de búsqueda sobre sintaxis y API como la curva de aprendizaje se han reducido drásticamente. En suma, la IA ha **igualado la «velocidad de producción»**.
+Lo que la IA ha sustituido es la proporción de tecleo directo de los desarrolladores. Hay menos situaciones en las que debamos escribir boilerplate y código repetitivo, y con solo un diseño se puede obtener en pocos minutos una pantalla que respete las convenciones. Tanto el tiempo de búsqueda sobre sintaxis y API como la curva de aprendizaje se han reducido drásticamente. En suma, la IA ha igualado la «velocidad de producción».
 
 Pero todavía no ha sustituido el ámbito del «criterio». (Para ser exactos, se acerca más a «todavía no ha satisfecho las expectativas». Aunque existen diferencias entre personas en la capacidad de aprovechar la IA, aquí desarrollaré el argumento a partir de una experiencia de uso promedio).
 
-El primer escollo es **traducir los requisitos en especificaciones**. Convertir necesidades de negocio ambiguas en casos límite precisos y máquinas de estados sigue requiriendo una intervención humana más profunda.
+El primer escollo es traducir los requisitos en especificaciones. Convertir necesidades de negocio ambiguas en casos límite precisos y máquinas de estados sigue requiriendo una intervención humana más profunda.
 
-Lo mismo ocurre con **comprender el impacto en todo el sistema**: aunque la IA ofrezca respuestas plausibles a preguntas como qué efecto tiene este componente sobre el bundle, si una dependencia permite tree shaking o cómo afecta un patrón de data fetching a la puntuación de [Core Web Vitals](https://web.dev/articles/vitals) denominada [INP (Interaction to Next Paint)](https://web.dev/articles/inp), una persona debe volver a revisarlas para quedarse tranquila.
+Lo mismo ocurre con comprender el impacto en todo el sistema: aunque la IA ofrezca respuestas plausibles a preguntas como qué efecto tiene este componente sobre el bundle, si una dependencia permite tree shaking o cómo afecta un patrón de data fetching a la puntuación de [Core Web Vitals](https://web.dev/articles/vitals) denominada [INP (Interaction to Next Paint)](https://web.dev/articles/inp), una persona debe volver a revisarlas para quedarse tranquila.
 
-**La seguridad y la evaluación de riesgos** tampoco pueden dejarse de lado, como demuestra el problema ya mencionado del 45% de vulnerabilidades OWASP. Lo mismo ocurre con ámbitos como **mantener el sistema de diseño y la coherencia**, comprobando que un componente nuevo se ajuste a los tokens, las reglas de accesibilidad y los patrones de interacción existentes; o **entender el contexto del cliente y del mercado**, preguntándose por qué hace falta una función y en qué flujo de usuario debe integrarse.
+La seguridad y la evaluación de riesgos tampoco pueden dejarse de lado, como demuestra el problema ya mencionado del 45% de vulnerabilidades OWASP. Lo mismo ocurre con ámbitos como mantener el sistema de diseño y la coherencia, comprobando que un componente nuevo se ajuste a los tokens, las reglas de accesibilidad y los patrones de interacción existentes; o entender el contexto del cliente y del mercado, preguntándose por qué hace falta una función y en qué flujo de usuario debe integrarse.
 
-Por último, tomando prestada una expresión del artículo de [yceffort](https://yceffort.kr/2026/02/frontend-engineering-in-ai-era), se llama deuda cognitiva (Cognitive Debt) a «la brecha entre la complejidad del sistema y el grado en que el equipo lo comprende». **Gestionar la deuda cognitiva** es un ámbito en el que esa brecha se amplía aún más rápidamente desde la adopción de la IA, así que cerrar la brecha sigue siendo tarea de las personas.
+Por último, tomando prestada una expresión del artículo de [yceffort](https://yceffort.kr/2026/02/frontend-engineering-in-ai-era), se llama deuda cognitiva (Cognitive Debt) a «la brecha entre la complejidad del sistema y el grado en que el equipo lo comprende». Gestionar la deuda cognitiva es un ámbito en el que esa brecha se amplía aún más rápidamente desde la adopción de la IA, así que cerrar la brecha sigue siendo tarea de las personas.
 
 > Lo que desaparece no es el desarrollador, sino la forma que tenía su trabajo. El cuello de botella ha pasado de la «velocidad para construir» a la «velocidad para decidir».
 
@@ -130,7 +130,7 @@ Este problema va más allá del plan de contratación de una sola empresa: afect
 
 La «primera versión que funciona» creada por la IA representa el 70%. El 30% necesario para llegar a una «versión que pueda ofrecerse a usuarios reales» pertenece a las personas. Y la capacidad de completar ese 30% no aparece de la noche a la mañana. Esa es la esencia del problema de la escalera de aprendizaje. Si desaparece el tiempo de «ensuciarse las manos» escribiendo boilerplate y componentes sencillos, también desaparecen quienes podrían completar ese 30%.
 
-El artículo original de Hwidong Bae enumeraba como «cinco competencias básicas de un ingeniero excelente» **escribir buen código, maximizar el valor presente (equilibrar un lanzamiento rápido y la mantenibilidad a largo plazo), tomar decisiones basadas en datos, ayudar eficazmente a los compañeros a decidir y aprender de forma constante**. Las cinco siguen siendo válidas en la era de la IA, pero la última ocupa la posición más vulnerable.
+El artículo original de Hwidong Bae enumeraba como «cinco competencias básicas de un ingeniero excelente» escribir buen código, maximizar el valor presente (equilibrar un lanzamiento rápido y la mantenibilidad a largo plazo), tomar decisiones basadas en datos, ayudar eficazmente a los compañeros a decidir y aprender de forma constante. Las cinco siguen siendo válidas en la era de la IA, pero la última ocupa la posición más vulnerable.
 
 El aprendizaje en sí no ha desaparecido, sino que su objeto ha cambiado. Antes aprendíamos «cómo se usa esta herramienta»; ahora debemos dedicar tiempo a aprender «cómo funciona todo este sistema».
 
@@ -143,7 +143,7 @@ Pienso distinto. Las vías siguen siendo válidas. Sin embargo, es más acertado
 
 ## De productor a «verificador»
 
-En el artículo original de Hwidong Bae, la vía de especialización web se agrupaba bajo el nombre de **Software Engineer**. Sus pilares eran «la comprensión profunda y el uso de Internet, los navegadores web y HTML/CSS/JS», el conocimiento de las ventajas e inconvenientes de las herramientas del ecosistema web, la experiencia resolviendo problemas y una actitud receptiva a las nuevas tecnologías. Los caminos hacia un puesto senior que se proponían eran **ingeniero en una empresa que desarrolla herramientas para el ecosistema web / formador de frontend / tech lead en una organización con productos complejos**. En pocas palabras, eran «personas que profundizan en el funcionamiento del navegador y de HTML/CSS/JS», y hasta hace uno o dos años su mayor arma era «poder escribir código con más precisión que nadie».
+En el artículo original de Hwidong Bae, la vía de especialización web se agrupaba bajo el nombre de Software Engineer. Sus pilares eran «la comprensión profunda y el uso de Internet, los navegadores web y HTML/CSS/JS», el conocimiento de las ventajas e inconvenientes de las herramientas del ecosistema web, la experiencia resolviendo problemas y una actitud receptiva a las nuevas tecnologías. Los caminos hacia un puesto senior que se proponían eran ingeniero en una empresa que desarrolla herramientas para el ecosistema web / formador de frontend / tech lead en una organización con productos complejos. En pocas palabras, eran «personas que profundizan en el funcionamiento del navegador y de HTML/CSS/JS», y hasta hace uno o dos años su mayor arma era «poder escribir código con más precisión que nadie».
 
 En la era de la IA, ¿cómo ha cambiado su valor? Si atendemos únicamente a la velocidad para escribir código, la IA ya los ha alcanzado. Sin embargo, **«la capacidad de evaluar con precisión el código escrito por la IA»** se ha convertido prácticamente en patrimonio exclusivo de estos perfiles.
 
@@ -152,12 +152,12 @@ En la era de la IA, ¿cómo ha cambiado su valor? Si atendemos únicamente a la 
 
 En el estudio de Veracode ya mencionado aparecían tasas de fallo del 86% en XSS y del 88% en Log Injection. Quienes pueden detectar y corregir esos problemas somos precisamente los especialistas como nosotros. Estos perfiles evolucionan de manera natural hacia funciones senior de control de calidad (QA) de lo producido por la IA.
 
-Además, al ámbito de los especialistas se ha añadido un tema completamente nuevo: la **UI generativa (Generative UI)** y el **diseño de interfaces de IA**. Algunos ejemplos son las interfaces de chat que renderizan por streaming las respuestas de un LLM, los controles de abort para detenerlas a mitad de camino, el renderizado progresivo de Markdown y bloques de código, la UX que muestra inline los resultados de las llamadas a herramientas y la integración de asistentes mediante [Vercel AI SDK](https://sdk.vercel.ai/) o [MCP (Model Context Protocol)](https://modelcontextprotocol.io/). En este campo, se está disparando la demanda de «personas que conozcan con precisión cómo funciona la web y, al mismo tiempo, comprendan las características operativas de los LLM y sepan aplicarlas y aprovecharlas».
+Además, al ámbito de los especialistas se ha añadido un tema completamente nuevo: la UI generativa (Generative UI) y el diseño de interfaces de IA. Algunos ejemplos son las interfaces de chat que renderizan por streaming las respuestas de un LLM, los controles de abort para detenerlas a mitad de camino, el renderizado progresivo de Markdown y bloques de código, la UX que muestra inline los resultados de las llamadas a herramientas y la integración de asistentes mediante [Vercel AI SDK](https://sdk.vercel.ai/) o [MCP (Model Context Protocol)](https://modelcontextprotocol.io/). En este campo, se está disparando la demanda de «personas que conozcan con precisión cómo funciona la web y, al mismo tiempo, comprendan las características operativas de los LLM y sepan aplicarlas y aprovecharlas».
 
 
 ## La evolución natural hacia Product Engineer
 
-La vía de especialización en producto es la que más se ha beneficiado. Quienes comprenden bien el mercado y a los clientes y se comunican a menudo con las partes interesadas externas han obtenido, al incorporar la IA, un arma mucho más potente. Otra característica de esta vía era que, entre los caminos hacia puestos senior, también se proponía la expansión hacia otras profesiones, como **ingeniero de growth o consultor / transición a PM, PO o CPO**.
+La vía de especialización en producto es la que más se ha beneficiado. Quienes comprenden bien el mercado y a los clientes y se comunican a menudo con las partes interesadas externas han obtenido, al incorporar la IA, un arma mucho más potente. Otra característica de esta vía era que, entre los caminos hacia puestos senior, también se proponía la expansión hacia otras profesiones, como ingeniero de growth o consultor / transición a PM, PO o CPO.
 
 El nombre de esta vía también ha empezado a convertirse en un estándar global. El artículo original ya la llamaba «Product Engineer», pero cuando lo leí la expresión me resultaba algo desconocida. Un año después, se ha asentado hasta el punto de que [Vercel cambió en bloque «Fullstack Engineer» por «Product Engineer» en las descripciones de sus puestos](https://leerob.com/product-engineers).
 
@@ -175,7 +175,7 @@ En esta corriente, la profesión de **Design Engineer** ha empezado a ascender a
 
 ## Orquestador de IA
 
-La vía de especialización en operaciones es la que más ha cambiado. En el artículo original de Hwidong Bae se clasificaba como **Full-Stack Engineer**. La definía como «una persona muy interesada en la estructura, la integración, las pruebas y el despliegue del proyecto, que maneja directamente API e infraestructura sencillas, cubre los vacíos de la organización y mejora los procesos». En el último año o dos, se le ha añadido **la función de operar los propios agentes de IA**, por lo que el alcance de esta vía está ampliándose rápidamente.
+La vía de especialización en operaciones es la que más ha cambiado. En el artículo original de Hwidong Bae se clasificaba como Full-Stack Engineer. La definía como «una persona muy interesada en la estructura, la integración, las pruebas y el despliegue del proyecto, que maneja directamente API e infraestructura sencillas, cubre los vacíos de la organización y mejora los procesos». En el último año o dos, se le ha añadido **la función de operar los propios agentes de IA**, por lo que el alcance de esta vía está ampliándose rápidamente.
 
 Al resumir las [tendencias de 2026](https://beyond.addy.ie/2026-trends/), se destacó como concepto central la **«orquestación de agentes de programación (Orchestrating Coding Agents)»**. Significa ir más allá de encargarle algo a una sola IA para diseñar y operar un sistema en el que varios agentes de IA colaboran simultáneamente. En la misma línea, también se propuso un framework llamado [«agent-skills»](https://github.com/addyosmani/agent-skills), y surgió la idea de codificar directamente los flujos de trabajo profesionales, las puertas de calidad y las mejores prácticas del sector en la lógica operativa de los agentes.
 
@@ -186,28 +186,38 @@ Tras reunir los materiales relacionados, estas son, a mi juicio, las nuevas pala
 - **Evaluación de agentes (Evaluation)**: pipeline que puntúa automáticamente los resultados producidos por un agente.
 - **Puerta de IA**: verificación automática de seguridad y calidad antes de hacer merge de una PR, y etiquetado del código de IA.
 
-El artículo original proponía como caminos senior de la vía de operaciones puestos como **ingeniero de equipo de plataforma en una organización a gran escala / tech lead / coach agile / technical program manager (TPM) / CTO**. Esos caminos siguen siendo válidos, pero ahora se les han sumado puestos como **«responsable de infraestructura de desarrollo con IA»** e **«ingeniero de productividad del desarrollador (DevProd)»**.
+El artículo original proponía como caminos senior de la vía de operaciones puestos como ingeniero de equipo de plataforma en una organización a gran escala / tech lead / coach agile / technical program manager (TPM) / CTO. Esos caminos siguen siendo válidos, pero ahora se les han sumado puestos como «responsable de infraestructura de desarrollo con IA» e «ingeniero de productividad del desarrollador (DevProd)».
 
 Mientras cada una de las tres vías evoluciona por su cuenta, hay competencias que se han vuelto más importantes en todas ellas. En un principio quería pensar a cinco años vista, pero, con la velocidad actual del progreso, incluso un año parece una unidad demasiado grande. Por eso reduciré de momento el horizonte a «el año que viene» y señalaré las competencias que, en mi opinión, cobrarán más importancia.
 
 
 ## Cinco competencias
 
-**La primera es la capacidad de redactar especificaciones (Specification).** En la era de la IA, el «punto de partida de la programación» es la **especificación** en lugar del teclado. La capacidad de describir con precisión qué se le debe pedir a la IA se ha vuelto más importante que el propio código.
+### Capacidad de redactar especificaciones (Specification)
 
-Aquí, una especificación no tiene por qué ser un grandilocuente documento RFC. Puede tratarse de **pruebas** que expresan en código el comportamiento esperado de la lógica de negocio, de **stories de Storybook** que recogen los escenarios y el contrato visual de un componente de UI, o de **definiciones de tipos** que especifican el contrato del flujo de datos. Es el trabajo de establecer de antemano criterios que permitan verificar automáticamente lo producido por la IA. Si se programa con IA sin ellos, los problemas se acumulan.
+En la era de la IA, el «punto de partida de la programación» es la especificación en lugar del teclado. La capacidad de describir con precisión qué se le debe pedir a la IA se ha vuelto más importante que el propio código.
 
-**La segunda es la capacidad de verificación y el criterio.** La IA produce con seguridad código plausible pero incorrecto. Por eso considero esencial «la capacidad de revisar el código de IA con rapidez y precisión». Se trata de comprobar si faltan headers de seguridad, sanitization de inputs o tokens CSRF, si siguen funcionando la accesibilidad (ARIA, navegación con teclado y focus traps) y si existen problemas de rendimiento relacionados con el coste de renderizado, la memoria o el tamaño del bundle.
+Aquí, una especificación no tiene por qué ser un grandilocuente documento RFC. Puede tratarse de pruebas que expresan en código el comportamiento esperado de la lógica de negocio, de stories de Storybook que recogen los escenarios y el contrato visual de un componente de UI, o de definiciones de tipos que especifican el contrato del flujo de datos. Es el trabajo de establecer de antemano criterios que permitan verificar automáticamente lo producido por la IA. Si se programa con IA sin ellos, los problemas se acumulan.
+
+### Capacidad de verificación y criterio
+
+La IA produce con seguridad código plausible pero incorrecto. Por eso considero esencial «la capacidad de revisar el código de IA con rapidez y precisión». Se trata de comprobar si faltan headers de seguridad, sanitization de inputs o tokens CSRF, si siguen funcionando la accesibilidad (ARIA, navegación con teclado y focus traps) y si existen problemas de rendimiento relacionados con el coste de renderizado, la memoria o el tamaño del bundle.
 
 Lanzar AI slop a una PR sin revisarlo es una dejación de funciones como ingeniero. Quien pulsa el botón de merge sigue siendo una persona y no puede trasladar esa responsabilidad a la IA. Es muy probable que, en la encuesta de Stack Overflow, la confianza de los senior en la IA sea la más baja precisamente porque tienen el ojo necesario para detectar estos detalles.
 
-**La tercera es la comprensión de sistemas y el pensamiento arquitectónico.** La IA maneja bien un archivo cada vez y posee una gran capacidad para reconocer flujos y relaciones. La IA corrige rápidamente los síntomas, pero un buen desarrollador encuentra la causa raíz. Esta competencia se cultiva con actividades deliberadas como una Architecture Retrospective. Como la velocidad de cambio del código ha aumentado, si no se eleva también conscientemente la comprensión del sistema por parte del equipo, la deuda cognitiva se acumula con rapidez.
+### Comprensión de sistemas y pensamiento arquitectónico
 
-**La cuarta es la capacidad de orquestar IA.** El manejo de la propia IA también se está separando como un conjunto específico de competencias. Más allá de escribir buenos prompts, se ha convertido en un ámbito que exige abordar en conjunto la capacidad de dividir el trabajo en tickets pequeños, la capacidad de elegir qué modelo utilizar para cada tarea, la capacidad de diseñar pipelines de evaluación y verificación de agentes, y estrategias de recuperación (rollback) cuando un agente falla. [Steve Yegge](https://sourcegraph.com/blog/revenge-of-the-junior-developer) organiza esta evolución en **seis waves (traditional → completions → chat → coding agents → agent clusters → agent fleets)**.
+La IA maneja bien un archivo cada vez y posee una gran capacidad para reconocer flujos y relaciones. La IA corrige rápidamente los síntomas, pero un buen desarrollador encuentra la causa raíz. Esta competencia se cultiva con actividades deliberadas como una Architecture Retrospective. Como la velocidad de cambio del código ha aumentado, si no se eleva también conscientemente la comprensión del sistema por parte del equipo, la deuda cognitiva se acumula con rapidez.
 
-**La quinta es Context Engineering.** Es un concepto que [Karpathy y Tobi Lütke, CEO de Shopify, empezaron a impulsar juntos a mediados de 2025](https://www.faros.ai/blog/context-engineering-for-developers). En pocas palabras, consiste en «la capacidad de diseñar qué contexto mostrarle a la IA, en qué formato y en qué cantidad». En concreto, incluye el trabajo con **archivos CLAUDE.md / rules**, donde se documentan las convenciones del proyecto, los principios arquitectónicos y las prohibiciones al alcance de la IA, y la **reducción deliberada del contexto**, que selecciona únicamente los módulos relevantes en lugar de incorporar todos los archivos.
+### Capacidad de orquestar IA
 
-También se manifiesta en la **separación explícita de etapas**, que divide planificación → implementación → verificación en sesiones distintas para evitar la contaminación del contexto, y en el **contexto externo mediante MCP**, que conecta a través de interfaces estándar fuentes externas como sistemas de diseño, esquemas de API y datos de monitorización.
+El manejo de la propia IA también se está separando como un conjunto específico de competencias. Más allá de escribir buenos prompts, se ha convertido en un ámbito que exige abordar en conjunto la capacidad de dividir el trabajo en tickets pequeños, la capacidad de elegir qué modelo utilizar para cada tarea, la capacidad de diseñar pipelines de evaluación y verificación de agentes, y estrategias de recuperación (rollback) cuando un agente falla. [Steve Yegge](https://sourcegraph.com/blog/revenge-of-the-junior-developer) organiza esta evolución en seis waves (traditional → completions → chat → coding agents → agent clusters → agent fleets).
+
+### Context Engineering
+
+Es un concepto que [Karpathy y Tobi Lütke, CEO de Shopify, empezaron a impulsar juntos a mediados de 2025](https://www.faros.ai/blog/context-engineering-for-developers). En pocas palabras, consiste en «la capacidad de diseñar qué contexto mostrarle a la IA, en qué formato y en qué cantidad». En concreto, incluye el trabajo con archivos CLAUDE.md / rules, donde se documentan las convenciones del proyecto, los principios arquitectónicos y las prohibiciones al alcance de la IA, y la reducción deliberada del contexto, que selecciona únicamente los módulos relevantes en lugar de incorporar todos los archivos.
+
+También se manifiesta en la separación explícita de etapas, que divide planificación → implementación → verificación en sesiones distintas para evitar la contaminación del contexto, y en el contexto externo mediante MCP, que conecta a través de interfaces estándar fuentes externas como sistemas de diseño, esquemas de API y datos de monitorización.
 
 [La documentación oficial de Anthropic](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) lo denomina «the new prompt engineering». Afirma categóricamente que un único prompt jamás puede contener el conocimiento arquitectónico, los patrones y la tribal wisdom de un sistema. Dicho de otro modo, «diseñar un buen prompt de una vez» importa mucho menos que «diseñar un entorno en el que la IA reciba siempre un buen contexto».
 
@@ -222,7 +232,7 @@ Hay áreas a las que antes dedicábamos mucho tiempo y que ahora podemos reducir
 
 El código producido por la IA tiende a crecer mucho. Genera cientos de líneas por minuto. Por eso, si no se gestionan conscientemente el tamaño de las PR y el ciclo de merge, la propia revisión de código se viene abajo.
 
-Tras la adopción interna de la IA, el tamaño medio de las PR aumentó un 18%, los incidentes por PR un 24% y la tasa de fallos de cambios un 30%. Si relacionamos estas cifras con los datos anteriores, hacer cambios grandes y fusionarlos de una sola vez **dificulta comprender el flujo y reflejar la intención, por lo que es importante dividir el trabajo en unidades más pequeñas.**
+Tras la adopción interna de la IA, el tamaño medio de las PR aumentó un 18%, los incidentes por PR un 24% y la tasa de fallos de cambios un 30%. Si relacionamos estas cifras con los datos anteriores, hacer cambios grandes y fusionarlos de una sola vez dificulta comprender el flujo y reflejar la intención, por lo que es importante dividir el trabajo en unidades más pequeñas.
 
 Hay una cuestión directamente relacionada con el problema de la reducción de la carga cognitiva señalado en el artículo de Evan Moon. Conviene reservar una o dos horas al día para escribir código sin IA. Por ejemplo, dibujar la arquitectura a mano o leer personalmente, línea por línea, código de un ámbito poco familiar. (Yo también intento programar sin IA todos los días durante ese sopor que sigue al almuerzo. Es un tiempo que reservo para no alejarme de aquella familiaridad).
 
@@ -233,13 +243,13 @@ Esto no es simplemente «para no olvidar las formas antiguas». Es porque nuestr
 
 Aunque me he extendido mucho, lo cierto es que el perfil del ingeniero frontend que sobrevive en la era de la IA no difiere tanto de la conclusión del artículo original. Estos eran los tres puntos que allí se atribuían a un buen ingeniero senior.
 
-- Se esfuerza por **mantener unos fundamentos sólidos**. (Mantiene y refuerza continuamente las cinco competencias básicas).
+- Se esfuerza por mantener unos fundamentos sólidos. (Mantiene y refuerza continuamente las cinco competencias básicas).
 - Aunque no sea un líder explícito, ejerce una influencia natural mediante una conducta ejemplar.
 - No se conforma con terminar bien el trabajo asignado, sino que examina el contexto anterior y posterior y genera un gran impacto.
 
 Aplicado a la era de la IA, quedaría así.
 
-- Mantiene sólidos los **fundamentos** —web, sistemas y dominio— que hay más allá del código producido por la IA.
+- Mantiene sólidos los fundamentos —web, sistemas y dominio— que hay más allá del código producido por la IA.
 - Decide personalmente la dirección en vez de dejarla en manos de la IA. Incluso cuando no es la persona responsable explícita, decide «hacia dónde hay que ir».
 - No utiliza la IA solo como herramienta de productividad personal, sino para eliminar los cuellos de botella del equipo y del sistema.
 
@@ -249,5 +259,5 @@ El mensaje final del artículo original también era que se convierte en senior 
 
 Hay quien hace merge de una pantalla creada por la IA en una hora con un «funciona, así que vale», y hay quien dedica treinta minutos más a comprobar hasta qué punto esa pantalla es razonable en términos de accesibilidad, seguridad, rendimiento y coherencia con el sistema. Dentro de un año, se reconocerá como senior al segundo. Sobre la frontera entre el 70% —funcionamiento— y el 30% —aplicación y aprovechamiento—, sobrevivirá quien se sitúe del lado del 30%.
 
-Espero que los ingenieros frontend que lean este artículo también se lleven su propia respuesta a la pregunta «¿qué debo estudiar ahora?». Nadie conoce la respuesta correcta, pero estoy bastante convencido de que, cuanto más programe la IA, más sobrevivirán quienes sepan ver «lo que hay más allá del código». Concluyo con la esperanza de poder volver a escribir dentro de un año sobre cuánto habrá cambiado una vez más este panorama. **(Si dentro de un año este artículo parece demasiado obvio o anticuado, quizá signifique que hemos sabido responder bien).**
+Espero que los ingenieros frontend que lean este artículo también se lleven su propia respuesta a la pregunta «¿qué debo estudiar ahora?». Nadie conoce la respuesta correcta, pero estoy bastante convencido de que, cuanto más programe la IA, más sobrevivirán quienes sepan ver «lo que hay más allá del código». Concluyo con la esperanza de poder volver a escribir dentro de un año sobre cuánto habrá cambiado una vez más este panorama. (Si dentro de un año este artículo parece demasiado obvio o anticuado, quizá signifique que hemos sabido responder bien).
 

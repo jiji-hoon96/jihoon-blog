@@ -8,7 +8,7 @@ description: 'Toss Bank’s homepage downloads 42 MB. Use Network’s Size and I
 keywords: 'Chrome DevTools Network panel, Network tab tutorial, Initiator async stack, Disable cache first visit, loading lazy images, Resource Timing transferSize, canvas getImageData CORS, image transfer size optimization'
 locale: en
 translationOf: '261120'
-sourceHash: a575fa7a541ec65200ebdc49334d1e12320b0dab4ce7e2bde5e7ab161ea75e74
+sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
 ---
 In this post, I trace the transferred data for a page all the way through Chrome DevTools’ Network panel.
 
@@ -81,7 +81,7 @@ Here’s the process in one diagram. The same original file is requested through
 
 Only DevTools’ Initiator shows this distinction. Resource Timing on the page doesn’t distinguish between the two. The thumbnail loaded with `new Image()` also had `initiatorType` set to `"img"`. The specification classifies requests triggered when an img element’s `src` is processed as `img`, and `new Image()` is an img element too.
 
-### A canvas the size of the original and CORS
+## A canvas the size of the original and CORS
 
 `T` sets the canvas `width` and `height` to the image’s original dimensions. The [HTML specification](https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element) says these two attributes determine the size of the canvas bitmap, so a 3200x2160 image creates a bitmap with 6.91 million pixels. At 4 bytes per pixel for RGBA, that’s about 27.6 MB. `drawImage` also has to decode the original PNG, so there’s another decoded bitmap of the same size, and this is repeated for every thumbnail. The canvas is a local variable inside the function, so it stays around briefly until the garbage collector removes it.
 

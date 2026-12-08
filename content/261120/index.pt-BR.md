@@ -8,7 +8,7 @@ description: 'A página inicial do Toss Bank baixa 42 MB. Com Size e Initiator, 
 keywords: 'Chrome DevTools painel Network, como usar a aba Network, Initiator stack assíncrona, Disable cache primeira visita, imagem loading lazy, Resource Timing transferSize, canvas getImageData CORS, otimização de transferência de imagens'
 locale: pt-BR
 translationOf: '261120'
-sourceHash: a575fa7a541ec65200ebdc49334d1e12320b0dab4ce7e2bde5e7ab161ea75e74
+sourceHash: d19d9d56dd36ebc838491a3de3b45a0ecf6cacbd521458f409d724c2b83cef33
 ---
 Neste artigo, vou rastrear até o fim a quantidade de dados transferida por uma página usando o painel Network do Chrome DevTools.
 
@@ -81,7 +81,7 @@ O processo fica assim em uma figura. Há dois caminhos que solicitam o mesmo ori
 
 Essa distinção só pode ser vista no Initiator do DevTools. Ela não aparece no Resource Timing da página. A miniatura baixada com `new Image()` também aparece com `initiatorType` igual a `"img"`. A especificação classifica as requisições geradas ao processar o `src` de um elemento img como `img`, e `new Image()` também cria um elemento img.
 
-### Canvas do tamanho original e CORS
+## Canvas do tamanho original e CORS
 
 `T` define `width` e `height` do canvas com as dimensões originais da imagem. De acordo com a [especificação HTML](https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element), esses dois atributos determinam o tamanho do bitmap do canvas. Portanto, uma imagem de 3200x2160 cria um bitmap com 6.91 milhões de pixels. Com 4 bytes RGBA por pixel, são cerca de 27.6 MB. Como `drawImage` também precisa descompactar o PNG original, há outro bitmap decodificado do mesmo tamanho, e esse trabalho se repete para cada miniatura. O canvas é uma variável local dentro da função e existe por pouco tempo, até o GC liberá-lo.
 
