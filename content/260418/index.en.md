@@ -9,10 +9,10 @@ description: "Where frontend domain logic should live, with an income tax exampl
 keywords: "frontend domain model, domain-driven design, frontend DDD, Frontend DDD, domain logic separation, Anemic Domain Model, Clean Architecture frontend, Martin Fowler, React design patterns, frontend architecture, ViewModel separation, Bounded Context"
 locale: en
 translationOf: '260418'
-sourceHash: 000e6a66d1f0d04efadc85f811baced7fd8a4c85197034a3063499e601dd7468
+sourceHash: 870b6e79392fe5df1ad8c1b7b974e8076bf5e63402f6503c4a76b78149e7ad3b
 ---
 
-In this post, I want to talk about **where domain logic should live on the frontend**.
+In this post, I want to talk about where domain logic should live on the frontend.
 
 This is for frontend developers whose business rules, such as tax calculations or filing status checks, are scattered across components, hooks, and utils, so that every rule change means hunting down several files. By the end, you will know how to move those rules into pure functions that do not depend on React, and how to judge where that separation should stop.
 
@@ -24,7 +24,7 @@ Before answering, let us agree on one term. In this post, a **domain model** hol
 
 [Khalil Stemmler](https://khalilstemmler.com/about/), who has a deep interest in software design, initially argued that "business logic does not belong on the frontend." He later revised his position, saying, "Almost everything we do architecturally on the backend can and should also be done on the frontend."
 
-I agree with this position. Of course, the frontend must not become the **Single Source of Truth** for business logic. That is the backend's role. But the frontend clearly has **domain logic of its own**.
+I agree with this position. Of course, the frontend must not become the Single Source of Truth for business logic. That is the backend's role. But the frontend clearly has domain logic of its own.
 
 Consider a case where "the estimated refund must update in real time based on the information the user enters." If this calculation logic exists only on the backend, an API call must be made every time the user changes a single digit in their income. The UI pauses for a network round trip, and a fast typist can trigger a flood of unnecessary requests. Even with debounce, a delay of a few hundred milliseconds is enough to undermine the experience of a "real-time preview." **Ultimately, calculations that require immediate feedback have to be performed directly on the frontend, which means some logic can only be performed there.**
 
@@ -64,14 +64,14 @@ function TaxPreviewPage() {
 }
 ```
 
-Can you see the problem? **Business rules established by tax law**—"KRW 1.5 million in personal deductions per person," "eight progressive tax brackets," and "3.3% withholding"—are embedded directly in a React component. Tax law changes every year. When such rules are scattered across components, each revision sends us hunting for every place that needs to change. And if the QA team maintains E2E scenarios, the testing cost will be substantial as well.
+Can you see the problem? Business rules established by tax law—"KRW 1.5 million in personal deductions per person," "eight progressive tax brackets," and "3.3% withholding"—are embedded directly in a React component. Tax law changes every year. When such rules are scattered across components, each revision sends us hunting for every place that needs to change. And if the QA team maintains E2E scenarios, the testing cost will be substantial as well.
 
 Eventually it becomes difficult to distinguish view logic from business logic, and the code turns into a tangle of conditionals and custom hooks.
 
 
-### Let Us Separate the Domain Logic
+### Separating the Domain Logic
 
-Let us borrow the central principle from Alex Bespoyasov's Clean Architecture approach: separate domain logic into **pure functions that do not depend on a framework**.
+Let us borrow the central principle from Alex Bespoyasov's Clean Architecture approach: separate domain logic into pure functions that do not depend on a framework.
 
 ::::quote
 :::translation
@@ -141,21 +141,21 @@ function TaxPreviewPage() {
 
 What has changed?
 
-- The **table of eight progressive tax brackets** (`TAX_BRACKETS`) is gathered in one place, so when tax law changes, only `domain/tax.ts` needs to be updated.
-- The **calculation pipeline** is cohesive within a single `computeFullTax` function, making the entire flow visible at a glance. (It is grouped into one function to keep the example simple, but in a real project it would be appropriate to divide it further by purpose, such as income calculation, deduction calculation, and tax calculation.)
-- The **component focuses only on "how to present it."** A change in tax rates does not require modifying the component.
-- Even if we migrate from React to another framework, `domain/tax.ts` **does not change**.
+- The table of eight progressive tax brackets (`TAX_BRACKETS`) is gathered in one place, so when tax law changes, only `domain/tax.ts` needs to be updated
+- The calculation pipeline is cohesive within a single `computeFullTax` function, making the entire flow visible at a glance. (It is grouped into one function to keep the example simple, but in a real project it would be appropriate to divide it further by purpose, such as income calculation, deduction calculation, and tax calculation.)
+- The component focuses only on "how to present it." A change in tax rates does not require modifying the component
+- Even if we migrate from React to another framework, `domain/tax.ts` does not change
 
-Once domain logic is separated, testing becomes surprisingly simple. This is especially important in the tax domain, where **calculation accuracy directly affects the user's money**.
+Once domain logic is separated, testing becomes surprisingly simple. This is especially important in the tax domain, where calculation accuracy directly affects the user's money.
 
 Pure functions containing tax calculation logic need neither React Testing Library nor `render` nor `screen.getByText`. Supply an input and check the output—that is all. Cases such as "a 6% rate up to KRW 14 million," "zero tax when the tax base is zero," and "the refund on KRW 30 million of freelance income" can each be expressed as a one-line `it`. Domain unit tests naturally establish boundaries for component separation, while the test code also serves as documentation.
 
 
 ## Anemic Domain Model
 
-In the previous section, we separated **calculation logic**. But domain logic also includes **state-transition rules** and **authorization decisions**. Questions such as "Can this filing be edited right now?", "Can it be submitted?", and "Can the claim method be changed?" fall into these categories. Separating these rules presents an easy trap: the **Anemic Domain Model**, a term coined by Martin Fowler.
+In the previous section, we separated calculation logic. But domain logic also includes state-transition rules and authorization decisions. Questions such as "Can this filing be edited right now?", "Can it be submitted?", and "Can the claim method be changed?" fall into these categories. Separating these rules presents an easy trap: the **Anemic Domain Model**, a term coined by Martin Fowler.
 
-An Anemic Domain Model is a state in which **types are well defined in the domain language, but the rules that operate on them have been scattered outside the domain**. Consider the tax filing domain. The type is tidy.
+An Anemic Domain Model is a state in which types are well defined in the domain language, but the rules that operate on them have been scattered outside the domain. Consider the tax filing domain. The type is tidy.
 
 ```typescript
 // types/filing.ts
@@ -190,7 +190,7 @@ export function handleSubmitFiling(filing: TaxFiling) {
 }
 ```
 
-The same domain rule exists in three different forms across utils, a component, and a hook. If a requirement comes in saying, "The eligibility conditions for claims are changing," we must hunt down every place that needs updating, while any one we miss will make an incorrect decision somewhere on the site. Fowler criticized such code as **"little more than procedural code wearing the skin of an object-oriented model."**
+The same domain rule exists in three different forms across utils, a component, and a hook. If a requirement comes in saying, "The eligibility conditions for claims are changing," we must hunt down every place that needs updating, while any one we miss will make an incorrect decision somewhere on the site. Fowler criticized such code as "little more than procedural code wearing the skin of an object-oriented model."
 
 The solution is the same one we applied to calculation logic in the previous section: **put the rules next to the type**.
 
@@ -226,12 +226,12 @@ export function canAmend(filing: TaxFiling): boolean {
 }
 ```
 
-Now every filing-related rule is managed in a single place: `domain/filing.ts`. Any component can call `canAmend(filing)`, and when a rule changes, only this one file needs to be updated. The key is to **treat the type and the rules that operate on it as one unit**. A partial separation that puts only the type in the domain folder while moving its rules to utils may look clean, but it is still anemic.
+Now every filing-related rule is managed in a single place: `domain/filing.ts`. Any component can call `canAmend(filing)`, and when a rule changes, only this one file needs to be updated. The type and the rules that operate on it should be seen as one unit. A partial separation that puts only the type in the domain folder while moving its rules to utils may look clean, but it is still anemic.
 
 
 ## The Translation Layer Between API Responses and the Domain Model
 
-There is one more factor to consider in practice: the backend API response structure and the frontend domain model do not always match. This is even more true for a tax service integrated with government systems. Data from Korea's National Tax Service Hometax system is full of abbreviations and coded values, so it is unlikely to arrive in the same shape as the frontend domain model.
+In practice, the backend API response structure and the frontend domain model do not always match. This is even more true for a tax service integrated with government systems. Data from Korea's National Tax Service Hometax system is full of abbreviations and coded values, so it is unlikely to arrive in the same shape as the frontend domain model.
 
 What we need here is a **transformation layer (Mapper)**. Rather than passing the API response type all the way into components, we first refine it into a domain type. A single pure function is enough.
 
@@ -253,12 +253,12 @@ export function toIncome(response: HometaxIncomeResponse): Income {
 }
 ```
 
-This converts abbreviated fields such as `총수입금액` and `경비율`, as well as code-based classifications in the API response, to suit the frontend domain **in one place**. Values such as the income-type code that need to be expanded into an enum can be handled with a small lookup table inside the mapper. Even if the field names in the Hometax API change, only the mapper needs to be updated.
+This converts abbreviated fields such as `총수입금액` and `경비율`, as well as code-based classifications in the API response, to suit the frontend domain in one place. Values such as the income-type code that need to be expanded into an enum can be handled with a small lookup table inside the mapper. Even if the field names in the Hometax API change, only the mapper needs to be updated.
 
 
 ## Utility Functions and Domain Logic
 
-When separating domain logic, one question inevitably arises: **"Isn't this just a utility function?"**
+When separating domain logic, one question inevitably arises: "Isn't this just a utility function?"
 
 Consider the following two functions.
 
@@ -273,7 +273,7 @@ function calculateTax(taxableBase: number): number {
 }
 ```
 
-`formatCurrency` is pure **presentation logic** that converts a number to a string. Adding the unit "won" and thousands separators is not a business rule; it concerns how a value is shown to the user. By contrast, `calculateTax` contains a **business rule grounded in tax law**: applying eight progressive tax brackets. It is a domain rule that must apply in exactly the same way even if there is no UI.
+`formatCurrency` is pure **presentation logic** that converts a number to a string. Adding the unit "won" and thousands separators is not a business rule; it concerns how a value is shown to the user. By contrast, `calculateTax` contains a business rule grounded in tax law: applying eight progressive tax brackets. It is a domain rule that must apply in exactly the same way even if there is no UI.
 
 Here is the criterion I use in practice.
 
@@ -288,7 +288,7 @@ If the business breaks, it is domain logic. If only the screen breaks, it is pre
 | Is it in the product spec?    | "Tax base × rate - progressive deduction"| "Separate amounts with commas"  |
 | Same logic on the backend?    | Exists or should exist                    | No (frontend-only concern)       |
 
-Reality, however, is not this tidy. The hardest cases are those that **look like domain logic but are actually presentation logic**.
+Reality, however, is not this tidy. The hardest cases are those that look like domain logic but are actually presentation logic.
 
 Consider the code below. It was classified as domain logic because it takes the domain concept FilingStatus as an argument. But is it really domain logic?
 
@@ -317,12 +317,12 @@ function getStatusDisplayText(status: FilingStatus): string {
 }
 ```
 
-Although `getStatusBadgeColor` and `getStatusDisplayText` use the domain concept `FilingStatus`, what they do is **screen presentation**. Changing a badge color does not break the business at all. Putting such functions in `domain/filing.ts` makes the domain module increasingly bloated and mixes genuine domain logic with presentation logic.
+Although `getStatusBadgeColor` and `getStatusDisplayText` use the domain concept `FilingStatus`, what they do is screen presentation. Changing a badge color does not break the business at all. Putting such functions in `domain/filing.ts` makes the domain module increasingly bloated and mixes genuine domain logic with presentation logic.
 
 
-### Separating the Domain Model and ViewModel
+## Separating the Domain Model and ViewModel
 
-There is a practical way to solve this problem: **separate the ViewModel into its own file within the same domain folder**. Rather than `.ui.ts`, using the name `.viewModel.ts` connects naturally to the ViewModel concept in the MVVM pattern. The name immediately communicates its role as "a layer that transforms domain data for the screen."
+The practical solution to this problem is to separate the ViewModel into its own file within the same domain folder. Rather than `.ui.ts`, using the name `.viewModel.ts` connects naturally to the ViewModel concept in the MVVM pattern. The name immediately communicates its role as "a layer that transforms domain data for the screen."
 
 ```
 domains/
@@ -335,14 +335,14 @@ domains/
 
 Move the `getStatusBadgeColor` and `getStatusDisplayText` functions we saw earlier directly into `filing.viewModel.ts`. Transformations that expand filing types into Korean labels, such as `getFilingTypeLabel(type: FilingType): string`, are gathered there as well. `filing.ts` is responsible only for business rules, while `filing.viewModel.ts` is responsible only for screen presentation.
 
-The key is the **direction of dependency**. `filing.viewModel.ts` imports `filing.ts`, but `filing.ts` never imports `filing.viewModel.ts`. The domain knows nothing about presentation; presentation knows about the domain. This can be seen as a miniature version of Robert C. Martin's Dependency Rule.
+**Dependency flows in only one direction, from presentation to domain.** `filing.viewModel.ts` imports `filing.ts`, but `filing.ts` never imports `filing.viewModel.ts`. The domain knows nothing about presentation; presentation knows about the domain. This can be seen as a miniature version of Robert C. Martin's Dependency Rule.
 
 I placed the files in the same folder because I believe files that change together should live in the same directory. If the `FilingStatus` type gains a new value (such as `'rejected'`), both `filing.ts` and `filing.viewModel.ts` must be updated. Since they are in the same folder, the scope of the change is visible at a glance.
 
 
 ## Boundaries and Cohesion
 
-Just as important as separating domain logic is deciding **where to draw the boundaries**. Here are several boundary decisions I often encounter in practice.
+Just as important as separating domain logic is deciding where to draw the boundaries. Here are several boundary decisions I often encounter in practice.
 
 The data handled by a frontend comes from roughly four sources.
 
@@ -376,14 +376,14 @@ interface TaxFiling {
 
 This type puts domain concepts, UI state, and temporary data in one basket. Every change to `activeStep` effectively updates the Filing domain. (Changing a form step is not a business event.)
 
-The improvement is to divide the types along their boundaries. The **domain model** contains only business concepts such as `id`, `status`, and `determinedTax`; **UI state** (`FilingFormViewState`) contains only screen controls such as `isExpanded` and `activeStep`; and **form state** (`DeductionEditForm`) contains only temporary data being entered.
+The improvement is to divide the types along their boundaries. The domain model contains only business concepts such as `id`, `status`, and `determinedTax`; UI state (`FilingFormViewState`) contains only screen controls such as `isExpanded` and `activeStep`; and form state (`DeductionEditForm`) contains only temporary data being entered.
 
-This gives each type **a single reason to change**. A domain type changes only when tax law changes, UI state only when the screen design changes, and form state only when the input UX changes.
+This gives each type a single reason to change. A domain type changes only when tax law changes, UI state only when the screen design changes, and form state only when the input UX changes.
 
 
-### Keep Things That Change Together Together
+## Data and Rules That Change Together
 
-Eric Evans's DDD includes the concept of an **Aggregate**: "a cluster of related objects treated as a single unit." We do not need to apply this concept wholesale on the frontend, but its central principle—**keep data and rules that change together together**—is worth borrowing.
+Eric Evans's DDD includes the concept of an **Aggregate**: "a cluster of related objects treated as a single unit." We do not need to apply this concept wholesale on the frontend, but the principle of keeping data and rules that change together in one place is worth borrowing.
 
 In a tax service, for example, `Income` and `ExpenseRate` always change together. When the income type changes, the applicable expense rate changes, and the comprehensive income calculation is affected as well. These should therefore be kept together in one file, `domain/tax.ts`.
 
@@ -436,7 +436,7 @@ const filing = new TaxFilingModel(
 filing.canAmend();
 ```
 
-With a class-based approach, behavior belongs to the data. The subject is also explicit at the call site. `filing.canAmend()` is as intuitive as reading natural language: the subject (filing) and verb (canAmend) are clearly bound together. It is like writing `jihoon.eat('감자탕')` and immediately reading, "Jihoon eats gamjatang."
+With a class-based approach, behavior is attached to the data. The subject is also explicit at the call site. `filing.canAmend()` is as intuitive as reading natural language: the subject (filing) and verb (canAmend) are clearly bound together. It is like writing `jihoon.eat('감자탕')` and immediately reading, "Jihoon eats gamjatang."
 
 By contrast, the functional style looks like this.
 
@@ -450,13 +450,13 @@ In the functional style, the data exists outside the function. The first call ta
 As a result, the bond between subject and verb is looser. To know that the `canAmend` function concerns `TaxFiling`, we have to open the file or inspect its type signature. If functions such as `canAmend(filing)`, `canEdit(filing)`, and `calculateTax(taxableBase)` are mixed in the same file, it may be difficult to see at a glance which domain each function belongs to.
 
 
-### So Should We Use Classes?
+## Friction When Using Classes
 
-Honestly, the answer is **"it depends."** In my experience, however, there are practical reasons classes are not a silver bullet in a React + TypeScript environment.
+So should we use classes? Honestly, the answer is "it depends." In my experience, however, there are practical reasons classes are not a silver bullet in a React + TypeScript environment.
 
-#### Friction with React State Management
+### Friction with React State Management
 
-React state management fits most naturally with **plain objects**. `useState` and `useReducer` can technically hold any value, and Redux DevTools does not itself remove a class instance's prototype. If Redux/Zustand persistence middleware stores and restores state as JSON, however, a class instance loses its methods and prototype in the `JSON.stringify` → `JSON.parse` cycle and becomes a plain object. The props boundary from a React Server Component to a Client Component has a different constraint: it accepts only supported serializable values, so an arbitrary class instance cannot be passed through it in the first place.
+React state management fits most naturally with plain objects. `useState` and `useReducer` can technically hold any value, and Redux DevTools does not itself remove a class instance's prototype. If Redux/Zustand persistence middleware stores and restores state as JSON, however, a class instance loses its methods and prototype in the `JSON.stringify` → `JSON.parse` cycle and becomes a plain object. The props boundary from a React Server Component to a Client Component has a different constraint: it accepts only supported serializable values, so an arbitrary class instance cannot be passed through it in the first place.
 
 Consider the code below.
 
@@ -468,16 +468,16 @@ const [filing, setFiling] = useState(
 
 Updating React state alone does not stop `filing` from being an instance of `TaxFilingModel`. If Redux/Zustand persistence saves and restores it as JSON, however, the restored value may be a plain object without methods, so an innocent call to `filing.canAmend()` can produce a runtime error. Passing it from a React Server Component to a Client Component fails earlier because a class instance is not a supported serializable prop value.
 
-#### The Difficulty of Guaranteeing Immutability
+### The Difficulty of Guaranteeing Immutability
 
-React detects state changes based on **referential equality**. If a method on a class instance mutates internal state with something like `this.items.push(...)`, the reference stays the same and React does not trigger a rerender. In the end, `addDeduction(item)` has to return a new instance every time—something like `return new DeductionList([...this.items, item])`. That undermines the class advantage of "encapsulated state mutation" and leaves code that is not very different from functional updates.
+React detects state changes based on referential equality. If a method on a class instance mutates internal state with something like `this.items.push(...)`, the reference stays the same and React does not trigger a rerender. In the end, `addDeduction(item)` has to return a new instance every time—something like `return new DeductionList([...this.items, item])`. That undermines the class advantage of "encapsulated state mutation" and leaves code that is not very different from functional updates.
 
 
-### Strategies for Achieving Cohesion in a Functional Style
+## Strategies for Achieving Cohesion in a Functional Style
 
 Then how can we improve the loose cohesion of code such as `eat('jihoon', '감자탕')` in a functional style? Here are three approaches I have found effective.
 
-#### Create Cohesion with a Module Namespace
+### Create Cohesion with a Module Namespace
 
 This is the most straightforward approach. Make the file (module) itself correspond to a domain, and use a namespace when importing it. We can use the `domain/filing.ts` defined earlier as-is.
 
@@ -491,11 +491,11 @@ FilingModel.canSubmit(filing);
 
 `FilingModel.canAmend(filing)` is not quite as compact as `filing.canAmend()`, but the code makes it immediately clear that this function belongs to the Filing domain. It also eliminates the risk of functions from several domains being mixed together.
 
-#### The Domain Subject Goes First
+### The Domain Subject Goes First
 
 Another convention expresses cohesion in a functional style: **always make the first argument the "subject of the behavior."** Consistent signatures such as `canAmend(filing)` and `calculateTotalIncome(income)` allow `canAmend(filing)` to read as "ask canAmend about filing." This also resonates with the Unix pipeline mindset (`data |> transform`). In fact, Go's method receiver follows precisely this pattern, and Rust's `impl` blocks accept `self` as the first argument from the same underlying idea.
 
-#### Bundle Behavior with a Factory
+### Bundle Behavior with a Factory
 
 This pattern is useful when we miss the cohesion of a class. A factory function returns a domain object and its behavior together.
 
@@ -524,14 +524,14 @@ Clean Architecture describes an ideal structure with three or four layers and de
 
 Here are the practical guidelines I use.
 
-- **Separate domain types from API response types.** Whether using an `interface` or a `type`, define the domain concepts used by the frontend in separate files.
-- **Move logic containing business rules out of components.** It does not have to live in a `domain/` folder. What matters is making it a pure function that does not depend on React.
-- **Transform API responses into the domain model in one place.** Whether that is a mapper function or a Zod schema, create a structure where changing that one place prevents the change from propagating.
+- **Domain types**: separate them from API response types. Whether using an `interface` or a `type`, define the domain concepts used by the frontend in separate files
+- **Business rules**: move logic containing rules out of components. It does not have to live in a `domain/` folder, so long as you make it a pure function that does not depend on React
+- **Response transformation**: transform API responses into the domain model in one place. Whether that is a mapper function or a Zod schema, create a structure where changing that one place prevents the change from propagating
 
 As a project grows more complex, the following may also be worth considering.
 
-- **Divide folders by Bounded Context.** The [Toss Frontend Chapter](https://frontend-fundamentals.com/) also emphasizes the principle, "Place files that change together in the same directory." Dividing folders by domain naturally reveals domain boundaries through import paths.
-- **Introduce a Use Case layer.** When combinations of domain logic become complex, an Application layer is needed to wrap a scenario such as "retrieve income information → apply expense rate → calculate deductions → calculate tax → finalize refund" into a single function.
+- **Bounded Context**: dividing folders by this unit naturally reveals domain boundaries through import paths. The [Toss Frontend Chapter](https://frontend-fundamentals.com/) also emphasizes the principle, "Place files that change together in the same directory"
+- **Use Case layer**: when combinations of domain logic become complex, an Application layer is needed to wrap a scenario such as "retrieve income information → apply expense rate → calculate deductions → calculate tax → finalize refund" into a single function
 
 ```
 src/
@@ -554,18 +554,18 @@ src/
 └── api/                             # API 호출
 ```
 
-Even within the single domain of tax, **tax calculation (tax)**, **filing management (filing)**, and **deductions (deduction)** are separated into independent subdomains. A change in tax rates does not affect filing state-transition logic, and adding a deduction does not alter the filing-submission flow. This is a practical application of Bounded Context.
+Even within the single domain of tax, tax calculation (tax), filing management (filing), and deductions (deduction) are separated into independent subdomains. A change in tax rates does not affect filing state-transition logic, and adding a deduction does not alter the filing-submission flow. This is a practical application of Bounded Context.
 
 
 ## Conclusion
 
 To summarize, the frontend has domain logic of its own, and its rules belong not in components but in pure functions next to the types. API responses are converted into domain types in one mapper, presentation is split off into a ViewModel, and things that change together are kept together.
 
-Putting this into practice on the frontend is not merely a matter of splitting folders. It means **deliberately reasoning about several layers of boundaries**. "Is this a business rule or presentation logic?" "Is this data domain state or UI state?" "Is this function sufficiently cohesive?" Simply making a habit of asking these questions will naturally improve the structure of the code.
+Putting this into practice on the frontend takes more than splitting folders: you have to deliberately reason about several layers of boundaries. "Is this a business rule or presentation logic?" "Is this data domain state or UI state?" "Is this function sufficiently cohesive?" Simply making a habit of asking these questions will naturally improve the structure of the code.
 
 Of course, not every project needs every layer of Clean Architecture. Splitting a simple CRUD app into four layers and applying the factory pattern to every domain would be a case where the cure is worse than the disease. Between the elegant cohesion of classes and the practical flexibility of functions, the right answer is determined by the project's complexity and the team's context.
 
-There is no single right answer. But there is a clear difference between **"writing code without knowing what the domain is"** and **"recognizing the domain, reasoning about boundaries, and separating things deliberately."** I hope readers will take a moment to ask themselves, "What is the domain here, and where should this code live?" in their own projects.
+There is no single right answer. But there is a clear difference between "writing code without knowing what the domain is" and "recognizing the domain, reasoning about boundaries, and separating things deliberately." I hope readers will take a moment to ask themselves, "What is the domain here, and where should this code live?" in their own projects.
 
 :::ref
 - [article] [Eric Evans, Domain-Driven Design (Book)](https://www.amazon.com/Domain-Driven-Design-Tackling-Complexity-Software/dp/0321125215)

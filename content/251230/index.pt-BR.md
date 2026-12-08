@@ -9,10 +9,10 @@ description: "Como o TanStack Query decide que duas queryKey são iguais: a seri
 keywords: "comparação de queryKey, hashKey, queryHash, chave de cache do TanStack Query, ordem da queryKey no React Query, queryKeyHashFn, JSON.stringify chaves ordenadas, QueryCache"
 locale: pt-BR
 translationOf: '251230'
-sourceHash: 47c18317b91a4b6f5d16479d680433d97c9f8ee7a016da28cd3387dd9417f417
+sourceHash: 163e68d3c019b1cb49dea6e8125430cba9ffebcdd726c5514afc51ff82cdb5ae
 ---
 
-Neste artigo, quero falar sobre **como o TanStack Query decide que duas queryKeys são a mesma chave**.
+Neste artigo, quero falar sobre como o TanStack Query decide que duas queryKeys são a mesma chave.
 
 É para quem usa TanStack Query e já se perguntou por que uma queryKey, criada como um vetor novo a cada renderização, não causa um cache miss toda vez, e se a ordem das chaves de um objeto ou valores `undefined` afetam o cache; ao final, você saberá qual regra faz duas chaves serem iguais e como essa regra afeta o cache. Adiantando a conclusão: o TanStack Query usa como chave de cache a string obtida ao serializar a queryKey com `hashKey`, e nesse processo a ordem das chaves dos objetos é ignorada, enquanto a ordem dos elementos dos vetores é preservada.
 
@@ -21,13 +21,15 @@ A queryKey é o vetor que o TanStack Query usa como base para gerenciar o cache 
 
 ## Por dentro de QueryCache
 
-Segundo o artigo [Por dentro do React Query](https://tkdodo.eu/blog/inside-react-query), de TkDodo, `QueryCache` é, no fim das contas, apenas **uma estrutura de dados mantida na memória**. Na [implementação oficial](https://github.com/TanStack/query/blob/%40tanstack%2Fquery-core%405.104.1/packages/query-core/src/queryCache.ts) da v5, essa estrutura não é um objeto simples, mas um `Map<string, Query>`. O campo tem o tipo `QueryStore`, e o construtor atribui a ele um `new Map<string, Query>()`. As entradas são gravadas e consultadas com `queryHash` como chave. A chave é a forma serializada de queryKey (`queryHash`), e o valor é uma instância da classe `Query`. O código e os resultados deste artigo se baseiam em `@tanstack/query-core` 5.104.1.
+Segundo o artigo [Por dentro do React Query](https://tkdodo.eu/blog/inside-react-query), de TkDodo, `QueryCache` é, no fim das contas, apenas uma estrutura de dados mantida na memória. Na [implementação oficial](https://github.com/TanStack/query/blob/%40tanstack%2Fquery-core%405.104.1/packages/query-core/src/queryCache.ts) da v5, essa estrutura não é um objeto simples, mas um `Map<string, Query>`.
+
+O campo tem o tipo `QueryStore`, e o construtor atribui a ele um `new Map<string, Query>()`. As entradas são gravadas e consultadas com `queryHash` como chave. A chave é a forma serializada de queryKey (`queryHash`), e o valor é uma instância da classe `Query`. O código e os resultados deste artigo se baseiam em `@tanstack/query-core` 5.104.1.
 
 Diferente dos objetos simples usados em versões antigas, um `Map` nunca colide com chaves herdadas de um protótipo.
 
-O que acontece a cada chamada de `useQuery` é simples. **queryKey é convertida em um valor de hash, que é usado para fazer uma consulta no Map.** Se houver um item, a instância de `Query` armazenada em cache é recuperada; se não houver, uma nova instância é criada e inserida com `set`.
+O que acontece a cada chamada de `useQuery` é simples. queryKey é convertida em um valor de hash, que é usado para fazer uma consulta no Map. Se houver um item, a instância de `Query` armazenada em cache é recuperada; se não houver, uma nova instância é criada e inserida com `set`.
 
-Surge então outra pergunta natural. **Por que serializar queryKey como texto?** Por que não usar o próprio vetor como chave, como em `Map<QueryKey, Query>`?
+Mas por que serializar queryKey como texto? Por que não usar o próprio vetor como chave, como em `Map<QueryKey, Query>`?
 
 A resposta está no modelo de igualdade do JavaScript. O `Map` nativo compara as chaves por **igualdade referencial (reference equality)**. Mesmo que o conteúdo seja idêntico, objetos diferentes na memória são considerados chaves distintas.
 
@@ -37,9 +39,9 @@ m.set(['user', 1], 'alice');
 m.get(['user', 1]); // undefined. 새로 만든 배열은 다른 참조다
 ```
 
-Em um componente React, porém, `useQuery({ queryKey: ['user', userId] })` **cria uma nova instância do vetor a cada renderização.** Embora o conteúdo dos vetores da primeira e da segunda renderização seja idêntico, eles são objetos distintos na memória. Se o cache dependesse da igualdade referencial, qualquer componente que consultasse os mesmos dados sofreria uma falha de cache a cada renderização.
+Em um componente React, porém, `useQuery({ queryKey: ['user', userId] })` cria uma nova instância do vetor a cada renderização. Embora o conteúdo dos vetores da primeira e da segunda renderização seja idêntico, eles são objetos distintos na memória. Se o cache dependesse da igualdade referencial, qualquer componente que consultasse os mesmos dados sofreria uma falha de cache a cada renderização.
 
-A solução para o problema causado pela igualdade referencial é simples: **converter a igualdade referencial em igualdade estrutural (structural equality)**. Basta produzir um texto determinístico com base apenas no conteúdo de queryKey e usar esse texto como chave do Map. Assim, recuperamos a semântica desejada: "conteúdo igual significa chave igual". `JSON.stringify` é apenas a ferramenta mais simples para realizar essa conversão.
+**O TanStack Query resolve esse problema convertendo a igualdade referencial em igualdade estrutural (structural equality).** Basta produzir um texto determinístico com base apenas no conteúdo de queryKey e usar esse texto como chave do Map. Assim, recuperamos a semântica desejada: "conteúdo igual significa chave igual". `JSON.stringify` é apenas a ferramenta mais simples para realizar essa conversão.
 
 ## Ordenação de chaves em hashKey
 
@@ -60,19 +62,21 @@ export function hashKey(queryKey: QueryKey | MutationKey): string {
 }
 ```
 
-Usa `JSON.stringify` com uma [função substituidora](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_replacer_parameter) que **ordena lexicograficamente as chaves dos objetos simples** antes da serialização. A rigor, é a ordem de unidades de código UTF-16, a comparação padrão de `sort()`, então chaves maiúsculas vêm antes das minúsculas.
+Usa `JSON.stringify` com uma [função substituidora](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_replacer_parameter) que ordena lexicograficamente as chaves dos objetos simples antes da serialização. A rigor, é a ordem de unidades de código UTF-16, a comparação padrão de `sort()`, então chaves maiúsculas vêm antes das minúsculas.
 
-Essa ordenação é essencial porque a serialização como texto exige uma condição ainda mais rigorosa: **entradas com o mesmo significado devem sempre ser convertidas no mesmo texto.** No entanto, o `JSON.stringify` comum preserva a ordem das chaves. `{ a: 1, b: 2 }` e `{ b: 2, a: 1 }` são objetos semanticamente equivalentes, mas são serializados como textos diferentes e, por consequência, ocupam posições diferentes no cache. Isso faria com que os mesmos dados voltassem a ser solicitados duas vezes.
+Serializar como texto acrescenta mais uma condição: **entradas com o mesmo significado devem sempre ser convertidas no mesmo texto.** No entanto, o `JSON.stringify` comum preserva a ordem das chaves. `{ a: 1, b: 2 }` e `{ b: 2, a: 1 }` são objetos semanticamente equivalentes, mas são serializados como textos diferentes e, por consequência, ocupam posições diferentes no cache. Isso faria com que os mesmos dados voltassem a ser solicitados duas vezes.
 
-A técnica usada para evitar isso de forma consistente é a **forma canônica (canonical form)**. Ela força toda entrada com o mesmo significado a corresponder a uma única representação. É por isso que a função substituidora de `hashKey` ordena as chaves dos objetos simples. Independentemente da ordem de entrada, a saída se torna igual, de modo que objetos com o mesmo significado sempre viram a mesma string. A direção inversa não é garantida, como veremos mais adiante.
+A técnica usada para evitar isso de forma consistente é a **forma canônica (canonical form)**. Ela força toda entrada com o mesmo significado a corresponder a uma única representação. É por isso também que a função substituidora de `hashKey` ordena as chaves dos objetos simples. Independentemente da ordem de entrada, a saída se torna igual, de modo que objetos com o mesmo significado sempre viram a mesma string. A direção inversa não é garantida, como veremos mais adiante.
 
-O fato de os vetores não serem ordenados é o outro lado do mesmo princípio. Como a própria ordem carrega significado nesse tipo de estrutura de dados, ordená-los causaria perda de informação. A ordem das chaves de um objeto é acidental; a ordem dos elementos de um vetor é intencional. `hashKey` trata esses dois casos de maneira distinta. A recomendação do mantenedor TkDodo, em [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys), de estruturar queryKey do mais genérico para o mais específico também vem de a ordem do vetor ter significado. O motivo que ele dá é a invalidação: chaves que compartilham a parte inicial podem ser invalidadas de uma vez com `['todos']`. Essa comparação não fica a cargo do hash, e sim da correspondência por prefixo, que veremos mais adiante.
+O fato de os vetores não serem ordenados é o outro lado do mesmo princípio. Como a própria ordem carrega significado nesse tipo de estrutura de dados, ordená-los causaria perda de informação. A ordem das chaves de um objeto é acidental; a ordem dos elementos de um vetor é intencional. `hashKey` trata esses dois casos de maneira distinta.
 
-A ordenação das chaves só se aplica a **objetos simples**. No mesmo arquivo, `isPlainObject` verifica se `Object.prototype.toString` retorna `[object Object]` e se o protótipo é `Object.prototype` (ou `null`) para distinguir **literais de objeto puros** de **instâncias de classes**. Assim, um literal como `{ foo: 1 }` é ordenado, enquanto uma instância criada com `class User { ... }` segue adiante sem ordenação. Ao inserir diretamente uma instância de classe em queryKey, as chaves não são ordenadas e ela é serializada na ordem em que seus campos foram atribuídos, então valores iguais podem produzir hashes diferentes.
+A recomendação do mantenedor TkDodo, em [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys), de estruturar queryKey do mais genérico para o mais específico também vem de a ordem do vetor ter significado. O motivo que ele dá é a invalidação: chaves que compartilham a parte inicial podem ser invalidadas de uma vez com `['todos']`. Essa comparação não fica a cargo do hash, e sim da correspondência por prefixo, que veremos mais adiante.
+
+A ordenação das chaves só se aplica a objetos simples. No mesmo arquivo, `isPlainObject` verifica se `Object.prototype.toString` retorna `[object Object]` e se o protótipo é `Object.prototype` (ou `null`) para distinguir literais de objeto puros de instâncias de classes. Assim, um literal como `{ foo: 1 }` é ordenado, enquanto uma instância criada com `class User { ... }` segue adiante sem ordenação. Ao inserir diretamente uma instância de classe em queryKey, as chaves não são ordenadas e ela é serializada na ordem em que seus campos foram atribuídos, então valores iguais podem produzir hashes diferentes.
 
 Do ponto de vista de quem usa, há dois resultados.
 
-### A ordem das chaves de um objeto é irrelevante
+### A ordem das chaves de um objeto
 
 ```tsx
 useQuery({ queryKey: ['todos', { status: 'done', page: 1 }], queryFn });
@@ -82,7 +86,7 @@ useQuery({ queryKey: ['todos', { page: 1, status: 'done' }], queryFn });
 
 Sem a ordenação de chaves, seria necessário lembrar a ordem das chaves toda vez que se usasse um literal de objeto.
 
-### A ordem dos elementos de um vetor é relevante
+### A ordem dos elementos de um vetor
 
 ```tsx
 useQuery({ queryKey: ['todos', status, page], queryFn });
@@ -127,7 +131,9 @@ Testando outros valores da mesma forma, o resultado fica assim.
 
 Os mais perigosos são `Map` e `Set`. No código acima, os dados guardados com a chave `new Map([['a', 1]])` voltaram ao consultar com `new Map([['b', 2]])`. Como não há erro, também não há nenhuma pista de que a tela está exibindo dados errados.
 
-Só dois casos aparecem como erro: `BigInt` e referências circulares. Nas referências circulares, o erro depende do que forma o ciclo. Um ciclo que passa só por objetos simples termina com `RangeError: Maximum call stack size exceeded`, enquanto um que passa por pelo menos um vetor ou uma instância de classe, como em `arr.push(arr)`, termina com `TypeError: Converting circular structure to JSON`. Como a função substituidora devolve um objeto novo para cada objeto simples, a detecção de ciclos de `JSON.stringify` nunca reencontra o mesmo objeto; já vetores e instâncias de classe são devolvidos como estão pela função substituidora, e o ciclo é detectado. Já `Date` vira uma string ISO por meio de `toJSON`, então, na consulta ao cache, o mesmo instante gera a mesma chave, o que o torna relativamente seguro.
+Só dois casos aparecem como erro: `BigInt` e referências circulares. Nas referências circulares, o erro depende do que forma o ciclo. Um ciclo que passa só por objetos simples termina com `RangeError: Maximum call stack size exceeded`, enquanto um que passa por pelo menos um vetor ou uma instância de classe, como em `arr.push(arr)`, termina com `TypeError: Converting circular structure to JSON`.
+
+Como a função substituidora devolve um objeto novo para cada objeto simples, a detecção de ciclos de `JSON.stringify` nunca reencontra o mesmo objeto; já vetores e instâncias de classe são devolvidos como estão pela função substituidora, e o ciclo é detectado. Já `Date` vira uma string ISO por meio de `toJSON`, então, na consulta ao cache, o mesmo instante gera a mesma chave, o que o torna relativamente seguro.
 
 Uma vez coloquei um `Date` diretamente em uma chave e passei um bom tempo me perguntando: "Por que o cache está sendo atualizado se é o mesmo instante?". Um `Date` que aponta para o mesmo instante vira a mesma string ISO mesmo sendo outra instância, então gera o mesmo hash. Se saía uma chave diferente a cada vez, o horário em si era diferente, mesmo que parecesse o mesmo instante. Criar um `new Date()` durante a renderização coloca um horário diferente por milissegundos em cada renderização, e cada um vira uma chave nova.
 
@@ -136,7 +142,7 @@ Por isso, o mais seguro é colocar em uma queryKey apenas strings, números, boo
 
 ## queryKeyHashFn
 
-Essa restrição tem uma saída. Por meio da opção `queryKeyHashFn`, o TanStack Query permite **substituir a própria função de hash**. Internamente, `hashQueryKeyByOptions(queryKey, options)` decide: se as opções tiverem `queryKeyHashFn`, chama essa função; caso contrário, chama o `hashKey` padrão.
+Essa restrição tem uma saída. Por meio da opção `queryKeyHashFn`, o TanStack Query permite substituir a própria função de hash. Internamente, `hashQueryKeyByOptions(queryKey, options)` decide: se as opções tiverem `queryKeyHashFn`, chama essa função; caso contrário, chama o `hashKey` padrão.
 
 Substituir significa trocar `hashKey` por inteiro. A ordenação de chaves vista antes vai embora junto, então, se você precisar dela, terá de implementá-la. O caso em que essa opção é útil é um valor com o qual a serialização padrão lança erro, como `BigInt`. O código abaixo também foi executado no mesmo ambiente.
 
@@ -186,7 +192,11 @@ Por isso não há garantia de que chaves iguais pelo hash também sejam iguais e
 
 ## Conclusão
 
-Em resumo, o TanStack Query não compara as referências dos vetores queryKey. `hashKey` ordena as chaves dos objetos simples enquanto serializa com `JSON.stringify`, e a string resultante (`queryHash`) é usada como chave de um `Map`. Por isso a ordem das chaves de um objeto não afeta o cache, a ordem dos elementos de um vetor afeta, e uma propriedade cujo valor é `undefined` equivale, para o hash, a uma propriedade ausente. A maioria dos valores que o JSON não consegue representar vira outro valor sem nenhum erro, e chaves diferentes passam silenciosamente a ser a mesma. É possível trocar a função de hash com `queryKeyHashFn`, mas isso também descarta a ordenação de chaves, então é mais seguro converter os valores em serializáveis ao montar a chave. Filtros, como os de invalidação, por padrão não passam pelo hash e comparam a estrutura da queryKey a partir do início, então é melhor não esperar que chaves iguais pelo hash também sejam iguais em um filtro. No fim, a consulta ao cache compara o conteúdo da chave por meio de `hashKey` e os filtros comparam a parte inicial dela, então, se a queryKey tiver só valores simples cujo significado não muda ao serializar, as duas comparações se comportam como esperado.
+Em resumo, o TanStack Query não compara as referências dos vetores queryKey. `hashKey` ordena as chaves dos objetos simples enquanto serializa com `JSON.stringify`, e a string resultante (`queryHash`) é usada como chave de um `Map`. Por isso a ordem das chaves de um objeto não afeta o cache, a ordem dos elementos de um vetor afeta, e uma propriedade cujo valor é `undefined` equivale, para o hash, a uma propriedade ausente.
+
+A maioria dos valores que o JSON não consegue representar vira outro valor sem nenhum erro, e chaves diferentes passam silenciosamente a ser a mesma. É possível trocar a função de hash com `queryKeyHashFn`, mas isso também descarta a ordenação de chaves, então é mais seguro converter os valores em serializáveis ao montar a chave. Filtros, como os de invalidação, por padrão não passam pelo hash e comparam a estrutura da queryKey a partir do início, então é melhor não esperar que chaves iguais pelo hash também sejam iguais em um filtro.
+
+No fim, a consulta ao cache compara o conteúdo da chave por meio de `hashKey` e os filtros comparam a parte inicial dela, então, se a queryKey tiver só valores simples cujo significado não muda ao serializar, as duas comparações se comportam como esperado.
 
 Como esse critério se reflete na forma de escrever e gerenciar queryKeys, ou seja, o caminho dos vetores inline, passando pelas fábricas de chaves, até `queryOptions`, é o assunto de [queryKey](/260104).
 

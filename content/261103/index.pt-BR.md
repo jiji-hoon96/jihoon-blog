@@ -8,7 +8,7 @@ description: 'O que priorizar como dev na era da IA: por que coloco o raciocíni
 keywords: 'retrospectiva de desenvolvedor, desenvolvedor na era da IA, prioridades de desenvolvedor, pensamento crítico para desenvolvedores, tomada de decisão, profissional em T, crescimento como desenvolvedor frontend'
 locale: pt-BR
 translationOf: '261103'
-sourceHash: d57ac093f3a7133851f72140fca1f9f368fd03249d54f0737baae2e22beba2bc
+sourceHash: 93005a075be5a0e89ec55c6c3b001ffbca2154d05d992fb06261f5bd93db73be
 ---
 
 Neste post, quero falar sobre o que vou colocar em primeiro lugar agora que a IA está mudando tão rápido.
@@ -25,12 +25,14 @@ Ou seja, o pensamento também precisa de uma arquitetura. Você entende a essên
 
 Por isso, quero dividir o tempo que vem em blocos de três, seis e nove meses e separar com clareza aquilo em que vou me concentrar em cada período daquilo que vou apenas manter como interesse constante. Acho que não faz muito sentido dividir meus interesses por áreas, como frontend, IA, engenharia, filosofia e humanidades. Mais importante do que o quanto estudo cada uma é saber como conecto esses conhecimentos por meio de um processo de pensamento e como os aplico a problemas reais. Por esse critério, as direções em que vou me concentrar se resumem a duas.
 
-- **Tornar meu processo de pensamento tecnicamente concreto**: Trata-se de deixar claros o modo como vejo os problemas, como analiso as causas, os trade-offs das escolhas técnicas e os fundamentos das minhas decisões. Não basta resolver o problema que tenho na frente. Preciso conseguir explicar por que escolhi aquela abordagem e aplicar o mesmo princípio em outras situações. Acho que minha competitividade profissional virá daqui.
+- **Tornar meu processo de pensamento tecnicamente concreto**: Trata-se de deixar claros o modo como vejo os problemas, como analiso as causas, os trade-offs das escolhas técnicas e os fundamentos das minhas decisões. Não basta resolver o problema que tenho na frente: preciso conseguir explicar por que escolhi aquela abordagem e aplicar o mesmo princípio em outras situações, e acho que minha competitividade profissional virá daqui.
 - **Aprender a fazer esse pensamento de forma mais eficiente**: Aqui entram foco, gestão do tempo, métodos de aprendizado, uso de IA, gestão de informação e automação de tarefas repetitivas. Por enquanto, vejo isso como uma base que sustenta meu desempenho profissional, embora não seja a profissão em si.
 
 As duas direções precisam ser tratadas de forma diferente, a começar pelo ciclo de aprendizado. Os hábitos para o raciocínio e o foco precisam de um prazo claramente definido, como três ou seis meses, e de treino concentrado. Mesmo num período curto, se a repetição consciente e o feedback se acumulam, dá para gerar uma mudança grande o bastante. Já aprender a usar bem as ferramentas ou acompanhar as tendências de tecnologia depende mais de um acompanhamento constante do que de resultados de curto prazo. Em vez de aprender a fundo toda tecnologia nova, acho que o certo é avaliar se ela realmente ajuda a resolver os problemas que tenho agora e adotá-la de forma seletiva.
 
-Então, o que eu quero, no fim das contas? Elevar minha capacidade de engenharia e crescer mais como desenvolvedor frontend? Pensando de forma realista, a resposta é um pouco diferente. Tenho uma meta financeira. Quero construir uma base econômica e, sobre ela, me concentrar nas coisas que mais quero fazer ou ter novas opções. Para isso, o que importa agora é tirar a maior eficiência e o melhor desempenho possíveis do meu trabalho atual e do tempo que tenho. Elevar minha capacidade profissional também está, no fim, ligado a essa meta.
+Então, o que eu quero, no fim das contas? Elevar minha capacidade de engenharia e crescer mais como desenvolvedor frontend? Pensando de forma realista, a resposta é um pouco diferente.
+
+Tenho uma meta financeira. Quero construir uma base econômica e, sobre ela, me concentrar nas coisas que mais quero fazer ou ter novas opções. Para isso, o que importa agora é tirar a maior eficiência e o melhor desempenho possíveis do meu trabalho atual e do tempo que tenho. Elevar minha capacidade profissional também está, no fim, ligado a essa meta.
 
 Quero ser alguém que entende a tecnologia e sabe escolhê-la bem, mais do que alguém que conhece muitas tecnologias. Quero ser alguém que capta a essência de um problema e projeta uma solução melhor, mais do que alguém que só resolve o trabalho rápido. Se essas capacidades se acumularem, espero que não só meu crescimento profissional, mas também o leque de oportunidades que poderei escolher se amplie naturalmente.
 
@@ -57,7 +59,9 @@ O que quero alcançar até o fim deste ano não é apenas o crescimento técnico
 
 Ainda acho que a direção do profissional em T é importante: ter especialização profunda em uma área e conhecimento e perspectiva amplos em outras. Porém, quero agora dar um passo além de ampliar e aprofundar meu conhecimento. Acho que o que importa é a capacidade de conectar o conhecimento obtido em áreas diferentes, aplicá-lo a problemas novos e transformá-lo no meu próprio critério de julgamento.
 
-Penso de novo no motivo de eu querer ser bom em desenvolvimento frontend. Acho que não era apenas por querer chegar a um nível mais alto como desenvolvedor frontend. Eu me interessava pelo processo em si: definir problemas com tecnologia, entender estruturas complexas e encontrar a melhor direção entre várias opções. No fim, o que quero desenvolver não é uma competência presa a uma tecnologia específica, mas a capacidade de pensar, julgar e resolver problemas por meio da tecnologia. O desenvolvimento frontend é, hoje, o trabalho e o ambiente em que mais posso usar e desenvolver essa capacidade. Por isso quero aproveitar ao máximo meu trabalho atual e meu tempo.
+Penso de novo no motivo de eu querer ser bom em desenvolvimento frontend. Acho que não era apenas por querer chegar a um nível mais alto como desenvolvedor frontend. Eu me interessava pelo processo em si: definir problemas com tecnologia, entender estruturas complexas e encontrar a melhor direção entre várias opções.
+
+No fim, o que quero desenvolver é a capacidade de pensar, julgar e resolver problemas por meio da tecnologia. O desenvolvimento frontend é, hoje, o trabalho e o ambiente em que mais posso usar e desenvolver essa capacidade. Por isso quero aproveitar ao máximo meu trabalho atual e meu tempo.
 
 Mesmo que a IA avance e os paradigmas da tecnologia mudem, a capacidade de definir problemas, receber informações de forma crítica e escolher a solução adequada continuará importante. Mais do que alguém que embarca em toda mudança, quero ser alguém capaz de decidir por conta própria o que escolher e o que deixar de lado. O que preciso não é saber mais, e sim tomar decisões melhores com base no que sei. Acho que essa é a direção de crescimento mais importante em que me concentrar agora.
 

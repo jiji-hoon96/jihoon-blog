@@ -9,12 +9,12 @@ description: '把同一个错误从七个位置抛出去，只有四个能到达
 keywords: "前端错误处理, 错误传播, React ErrorBoundary, ErrorBoundary 接不住的东西, startTransition 错误, unhandledrejection, window onerror, React 19 onCaughtError, TanStack Query throwOnError, useSuspenseQuery 错误, react-router loader ErrorBoundary, React.lazy 分块加载失败, fetch 不会因为 404 而 reject"
 locale: zh-CN
 translationOf: '251117'
-sourceHash: 643aa04d9a8a216e1e3c903ad33c442a6207ab313f56c1089458183f81e3fb2c
+sourceHash: 5c63a03393567fcb711dacf02ed65e14b7e3ce4bd5d7496499d312b3529c3d7b
 ---
 
-这篇文章想聊聊**前端里的错误能往上走到哪里**。
+这篇文章想聊聊前端里的错误能往上走到哪里。
 
-画 `ErrorBoundary` 这件事很容易。在路由上放一个，每个页面都用 `ErrorBoundary` 包起来，图画完看不到空白。难的是知道那个 `ErrorBoundary` **实际接住了什么**。
+画 `ErrorBoundary` 这件事很容易。在路由上放一个，每个页面都用 `ErrorBoundary` 包起来，图画完看不到空白。难的是知道那个 `ErrorBoundary` 实际接住了什么。
 
 标题里的「传播」指的是**抛出的错误往上走到哪个位置、由谁接住**。抛出的位置和接住的位置并不总是同一个，所以要分开数。
 
@@ -27,14 +27,14 @@ sourceHash: 643aa04d9a8a216e1e3c903ad33c442a6207ab313f56c1089458183f81e3fb2c
 
 七个里只有四个到达 `ErrorBoundary`。剩下三个明明是在 `ErrorBoundary` 内部抛出的，却照样穿过 `ErrorBoundary` 跑到了全局。
 
-这篇文章按错误的种类逐个确认这个分叉是怎么产生的。编译期就结束的、渲染与生命周期里出现的、来自服务端数据的、页面切换时出现的、外部库抛出的，以及事件与异步里出现的。要查的是它们各自传播到哪里。**接住的位置要分成几层、怎么恢复，这里不讨论**。不了解传播路径就先画层，那些层会变成空盒子，所以顺序是这样安排的。
+这篇文章按错误的种类逐个确认这个分叉是怎么产生的。编译期就结束的、渲染与生命周期里出现的、来自服务端数据的、页面切换时出现的、外部库抛出的，以及事件与异步里出现的。要查的是它们各自传播到哪里。接住的位置要分成几层、怎么恢复，这里不讨论。不了解传播路径就先画层，那些层会变成空盒子，所以顺序是这样安排的。
 
 确认用了两种方式。库的行为不靠记忆，而是打开本地安装的源码来读；能靠抛出来确认的，就在上面的组件里真的跑一遍。
 
 
 ## ErrorBoundary
 
-先把 `ErrorBoundary` 本身说准确。`ErrorBoundary` 就是**类组件的两个生命周期方法**，只是换了个名字来叫而已。
+先把 `ErrorBoundary` 本身说准确。`ErrorBoundary` 就是类组件的两个生命周期方法，只是换了个名字来叫而已。
 
 `react-error-boundary` 里也只有两个实现。
 
@@ -43,7 +43,7 @@ static getDerivedStateFromError(e) { ... }
 componentDidCatch(e, t) { ... }
 ```
 
-React 官方文档把两个方法运行的时机分开了。`getDerivedStateFromError` 在**渲染阶段**运行，生成用来画 fallback 的状态；`componentDidCatch` 在**提交阶段**运行，负责日志这类副作用。不管哪一个，它们只接住**React 在树里接住并交过来的东西**。
+React 官方文档把两个方法运行的时机分开了。`getDerivedStateFromError` 在渲染阶段运行，生成用来画 fallback 的状态；`componentDidCatch` 在提交阶段运行，负责日志这类副作用。不管哪一个，它们只接住**React 在树里接住并交过来的东西**。
 
 所以 `ErrorBoundary` 接住什么，定义只有一条。**是不是从 React 能接住的位置抛出来的**。
 
@@ -65,7 +65,7 @@ Event handlers, Server side rendering, Errors thrown in the error boundary itsel
 
 `startTransition` 之所以是例外，是因为它内部的工作会经过 React 的调度器。React 亲手包住了那次执行，所以能接住并送回树里。同样的道理，`setTimeout` 接不住。那个回调运行的时候，React 已经不在那里了。
 
-先要知道一件事。**函数组件做不出 `ErrorBoundary`**。
+而且，函数组件做不出 `ErrorBoundary`。
 
 React 遇到抛出的错误时，会从那个位置朝父级往上走，寻找接住它的边界。负责这次遍历的 `throwException` 看的是每个 fiber 上挂的 `tag`，而它会停下来的值只有类组件和根两个。函数组件的 `tag` 不是这两个，所以查找就这么走过去了。**它当不了边界，不是因为没有 API，而是因为查找压根就不往里看**。
 
@@ -80,9 +80,9 @@ React 遇到抛出的错误时，会从那个位置朝父级往上走，寻找�
 
 既然在数种类，就从最靠前的开始整理。类型错误。
 
-只有它到不了用户手里。读了不存在的属性，或者参数类型对不上，构建就会卡住，卡住的代码不会发布。所以没有传播路径可追。**类型错误在这篇文章里缺席，不是因为不重要，而是因为它在运行时根本不存在**。
+只有它到不了用户手里。读了不存在的属性，或者参数类型对不上，构建就会卡住，卡住的代码不会发布。所以没有传播路径可追。类型错误在这篇文章里缺席，不是因为不重要，而是因为它在运行时根本不存在。
 
-问题在后面。类型检查到底保证到**哪里**。
+问题在后面。类型检查到底保证到哪里。
 
 ```ts
 async function getComments(postId: string): Promise<Comment[]> {
@@ -98,20 +98,20 @@ async function getComments(postId: string): Promise<Comment[]> {
 json(): Promise<any>;
 ```
 
-是 `any`。类型检查从这里断掉。服务端给的值编译器从来没看过，后面补上的类型参数或返回类型标注是**声明而不是检查**。没有人会替你插入在运行时核对这个声明的代码。
+是 `any`。类型检查从这里断掉。服务端给的值编译器从来没看过，后面补上的类型参数或返回类型标注是声明而不是检查。没有人会替你插入在运行时核对这个声明的代码。
 
 所以服务端用 `200` 返回 `{ commits: null }` 的时候，读 `commits.length` 的那一行会在渲染中抛出 `TypeError`。HTTP 是成功的，类型也通过了，画面却坏了。
 
-**类型结束的位置，就是该放运行时检查的位置**。把这个检查放在哪里，决定了同一个失败走哪条路。在渲染里读着读着炸了，它就变成渲染错误去 `ErrorBoundary`；在接收数据的位置先检查再抛，它就变成那次请求的失败。下面的**渲染与生命周期**一节会讲这部分。
+**类型结束的位置，就是该放运行时检查的位置**。把这个检查放在哪里，决定了同一个失败走哪条路。在渲染里读着读着炸了，它就变成渲染错误去 `ErrorBoundary`；在接收数据的位置先检查再抛，它就变成那次请求的失败。下面“渲染与生命周期”一节会讲这部分。
 
 
 ## 渲染与生命周期
 
-在 React 树里抛出的东西，传播很简单。**最近的 `ErrorBoundary` 接住它**。
+在 React 树里抛出的东西，传播很简单。最近的 `ErrorBoundary` 接住它。
 
 渲染中的异常属于这一类。上面的 `commits.length` 是一个，对以为是数组的值调用 `map` 也是一个。这一类除了抛出没别的可做，所以任何时候都会到达 `ErrorBoundary`。
 
-在 `useEffect` 里抛出的也能接住。effect 是提交之后 React 直接执行的，所以能把那次执行包住。不过在 effect **里面调用的异步回调**就不一样了。
+在 `useEffect` 里抛出的也能接住。effect 是提交之后 React 直接执行的，所以能把那次执行包住。不过在 effect 里面调用的异步回调就不一样了。
 
 ```tsx
 useEffect(() => {
@@ -132,9 +132,9 @@ useEffect(() => {
 
 ## 服务端数据
 
-从这里开始是做前端时必须处理的麻烦部分。原因是服务端的失败**不会自动变成错误**。
+从这里开始是做前端时必须处理的麻烦部分。因为服务端的失败不会自动变成错误。
 
-### fetch 不会因为服务端错误自己 reject
+### fetch 与服务端错误
 
 MDN 把这一点写得很清楚。
 
@@ -148,9 +148,9 @@ A `fetch()` promise only rejects when the request fails, for example, because of
 :::
 ::::
 
-也就是说只用 `fetch` 的话，`500` 的响应是一个**成功的 Promise**。因为没有抛出，`ErrorBoundary` 不知道，数据请求库也不知道。TanStack Query 的文档也点了这一条。要判定一次查询失败，`queryFn` 必须抛出或者返回被拒绝的 Promise，而 `axios` 会自己抛，`fetch` 不会。
+也就是说只用 `fetch` 的话，`500` 的响应是一个成功的 Promise。因为没有抛出，`ErrorBoundary` 不知道，数据请求库也不知道。TanStack Query 的文档也点了这一条。要判定一次查询失败，`queryFn` 必须抛出或者返回被拒绝的 Promise，而 `axios` 会自己抛，`fetch` 不会。
 
-所以把服务端的失败变成错误，是**得自己动手做的事**。
+所以把服务端的失败变成错误，是得自己动手做的事。
 
 ```ts
 const response = await fetch('/todos/' + todoId)
@@ -163,9 +163,9 @@ if (!response.ok) {
 
 ### 一个失败分岔出的五条路
 
-失败成为失败之后，下一个分叉就开始了。同一个 `500` 会因为**是怎么调用的**而散到五个地方。这里的基准是没动过任何选项的默认值。
+失败成为失败之后，下一个分叉就开始了。同一个 `500` 会因为是怎么调用的而散到五个地方。这里的基准是没动过任何选项的默认值。
 
-**`useQuery` 不会抛出错误**。打开 `useQuery.js` 会发现 `throwOnError` 这个字符串压根就不存在。抛不抛是 `query-core` 的 `shouldThrowError` 决定的。
+`useQuery` 不会抛出错误。打开 `useQuery.js` 会发现 `throwOnError` 这个字符串压根就不存在。抛不抛是 `query-core` 的 `shouldThrowError` 决定的。
 
 ```js
 function shouldThrowError(throwOnError, params) {
@@ -176,7 +176,7 @@ function shouldThrowError(throwOnError, params) {
 
 没有值的话就是 `!!undefined`，所以是 `false`。于是失败只进到 `query.error` 里，组件正常渲染。外面的 `ErrorBoundary` 到最后都不知道轮到过自己。
 
-**`useSuspenseQuery` 会抛，但不是每次都抛**。这个 hook 展开选项之后会覆盖 `throwOnError`。
+`useSuspenseQuery` 会抛，但不是每次都抛。这个 hook 展开选项之后会覆盖 `throwOnError`。
 
 ```js
 return useBaseQuery({
@@ -188,31 +188,31 @@ return useBaseQuery({
 }, QueryObserver, queryClient);
 ```
 
-覆盖写在 `...options` 后面，所以**使用者传进来的 `throwOnError` 会被忽略**。而占据那个位置的默认判定，在 `suspense.js` 里只有一行。
+覆盖写在 `...options` 后面，所以使用者传进来的 `throwOnError` 会被忽略。而占据那个位置的默认判定，在 `suspense.js` 里只有一行。
 
 ```js
 const defaultThrowOnError = (_error, query) => query.state.data === void 0;
 ```
 
-**只要有可以展示的缓存就不抛**。实际工作中这个分支分岔的位置是后台的重新请求。第一次进来的用户缓存是空的，所以失败会去 `ErrorBoundary`，看到 fallback。已经在页面上的用户切到别的标签页再回来，重新请求跑起来并且失败了，这时缓存里还有旧数据，所以不抛。画面照样显示着旧值，自己不会变。
+只要有可以展示的缓存就不抛。实际工作中这个分支分岔的位置是后台的重新请求。第一次进来的用户缓存是空的，所以失败会去 `ErrorBoundary`，看到 fallback。已经在页面上的用户切到别的标签页再回来，重新请求跑起来并且失败了，这时缓存里还有旧数据，所以不抛。画面照样显示着旧值，自己不会变。
 
-画面不坏通常是好的行为。只是**画面也不会告诉你**这件事是一起来的，知道了再选和不知道就挨着，是两回事。
+画面不坏通常是好的行为。只是画面也不会告诉你这件事是一起来的，知道了再选和不知道就挨着，是两回事。
 
-**mutation 返回的两个函数都不会去 `ErrorBoundary`**。原因各不相同。打开 `useMutation.js`，其中一边直接把拒绝吞掉了。
+mutation 返回的两个函数都不会去 `ErrorBoundary`。原因各不相同。打开 `useMutation.js`，其中一边直接把拒绝吞掉了。
 
 ```js
 observer.mutate(args[0], args[1]).catch(noop);
 ```
 
-这就是 `mutate`。同一个文件里 `mutateAsync` 把 `result.mutate` 原样导出，而那个 `result.mutate` 是 `mutationObserver.js` 用 `mutate: this.mutate` 放上去的，所以最后和上面那行包住的是同一个函数。**只有一边经过 `.catch(noop)`**。那个拒绝是在 `await` 的位置炸开，不是在渲染中抛出，所以这一边同样和 `ErrorBoundary` 无关。
+这就是 `mutate`。同一个文件里 `mutateAsync` 把 `result.mutate` 原样导出，而那个 `result.mutate` 是 `mutationObserver.js` 用 `mutate: this.mutate` 放上去的，所以最后和上面那行包住的是同一个函数。只有一边经过 `.catch(noop)`。那个拒绝是在 `await` 的位置炸开，不是在渲染中抛出，所以这一边同样和 `ErrorBoundary` 无关。
 
-**这并不是说 mutation 就永远和 `ErrorBoundary` 无关**。hook 的函数体里还有一个开关。
+这并不是说 mutation 就永远和 `ErrorBoundary` 无关。hook 的函数体里还有一个开关。
 
 ```js
 if (result.error && shouldThrowError(observer.options.throwOnError, [result.error])) throw result.error;
 ```
 
-给了 `throwOnError`，这一行就会**在渲染中**抛出，那时候它会去 `ErrorBoundary`。拿回来的两个函数够不到 `ErrorBoundary`，和 hook 不抛，是两回事。
+给了 `throwOnError`，这一行就会在渲染中抛出，那时候它会去 `ErrorBoundary`。拿回来的两个函数够不到 `ErrorBoundary`，和 hook 不抛，是两回事。
 
 ![左边服务端的一次 500 伸出五条箭头，分别指向 useQuery、useSuspenseQuery、打开了 throwOnError 的 hook、mutate、mutateAsync，它们又各自指向 query.error、ErrorBoundary、ErrorBoundary、mutation.error、调用处的 catch。中间的两个 ErrorBoundary 用虚线框在一起，标注为 ErrorBoundary 接住的那两个](3.png?w=720)
 
@@ -221,9 +221,9 @@ if (result.error && shouldThrowError(observer.options.throwOnError, [result.erro
 
 ## 页面切换
 
-换页面时出现的失败分成两种。分开的标准是**在 React 树里面还是外面**。
+换页面时出现的失败分成两种。分开的标准是在 React 树里面还是外面。
 
-### loader 在树的外面运行
+### 树外的 loader
 
 路由的 `loader` 是渲染开始之前执行的函数。它不是 React 组件，所以 `getDerivedStateFromError` 和 `componentDidCatch` 都够不到。不管用 `react-error-boundary` 包多少层，那个 `ErrorBoundary` 都看不到 loader 的失败。
 
@@ -248,17 +248,17 @@ function findNearestBoundary(matches, routeId) {
 }
 ```
 
-它从后往前扫匹配到的路由，挑出第一个带 `ErrorBoundary` 的路由，没有的话就送到最前面的路由。**所以在下层路由再放一个 `ErrorBoundary` 不是重复劳动，而是在收窄 fallback 被画出来的范围**。
+它从后往前扫匹配到的路由，挑出第一个带 `ErrorBoundary` 的路由，没有的话就送到最前面的路由。所以在下层路由再放一个 `ErrorBoundary` 不是重复劳动，而是在收窄 fallback 被画出来的范围。
 
 读的一侧也不一样。路由的 `ErrorBoundary` 不通过 props 拿错误，而是用 `useRouteError()` 直接取出来。是不是带着状态码，用 `isRouteErrorResponse(error)` 来分。这两个工具在 React 的 `ErrorBoundary` 上是没有的。
 
-### lazy 的拒绝在树的里面
+### 树内的 lazy 拒绝
 
-同样是页面切换，晚一点才拿到代码的那一侧正好相反。`lazy(() => import('./Tab'))` 的 `import()` 被拒绝时，React 会接住它并抛给**最近的 `ErrorBoundary`**。组件里第四个按钮走的就是这条路。
+同样是页面切换，晚一点才拿到代码的那一侧正好相反。`lazy(() => import('./Tab'))` 的 `import()` 被拒绝时，React 会接住它并抛给最近的 `ErrorBoundary`。组件里第四个按钮走的就是这条路。
 
 发布上线之后旧的分块文件就没了，而发布前就打开着的页面手里还拿着旧地址。在那个状态下要那段代码，`import()` 会被拒绝，Chrome 抛出 `TypeError: Failed to fetch dynamically imported module`。
 
-这里还要再加一条。**`lazy` 会记住拒绝**。React 的 `lazyInitializer` 把结果记在 `payload` 上，被拒绝的话就改状态并把原因存起来。
+而且，`lazy` 会记住拒绝。React 的 `lazyInitializer` 把结果记在 `payload` 上，被拒绝的话就改状态并把原因存起来。
 
 ```js
 payload._status = 2;
@@ -271,14 +271,14 @@ payload._result = error;
 throw payload._result;
 ```
 
-不会再 `import()` 一次。`lazy()` 的调用在模块顶层只发生过一次，那个 `payload` 在应用活着期间一直不变。**把 `ErrorBoundary` 复位重新挂载，回来的还是同一个错误**。这个失败只能靠重新加载页面来恢复，原因就在这里。
+不会再 `import()` 一次。`lazy()` 的调用在模块顶层只发生过一次，那个 `payload` 在应用活着期间一直不变。把 `ErrorBoundary` 复位重新挂载，回来的还是同一个错误。这个失败只能靠重新加载页面来恢复，原因就在这里。
 
 同样是页面切换，loader 的失败由路由接住，`lazy` 的失败由 React 接住。**在决定 `ErrorBoundary` 放在哪里之前不把这两个分开，其中一个就会无处可去**。
 
 
 ## ErrorBoundary 之外的全局处理器
 
-`ErrorBoundary` 没接住的那三个去了哪里。去了**浏览器的全局处理器**。
+`ErrorBoundary` 没接住的那三个，去了浏览器的全局处理器。
 
 从事件处理器和 `setTimeout` 回调里抛出的东西，最后会到 `window` 的 `error` 事件。Promise 的拒绝去的是另一个事件。MDN 的定义是这样的。
 
@@ -302,12 +302,12 @@ React 19 在树这一侧也多加了一个接住的位置，就是 `createRoot` 
 | `onUncaughtError` | 错误被抛出但 Error Boundary 没能接住时 |
 | `onRecoverableError` | React 自己恢复过来时 |
 
-接住和修好是两回事。**全局处理器接住了，并不等于画面恢复了**。就算 `onClick` 里抛出的错误被 `window` 接住并送到监控工具，那一刻用户的画面上看到的也只是按钮没有反应。上报和恢复是不同的工作。
+接住和修好是两回事。**全局处理器接住了，并不等于画面恢复了**。就算 `onClick` 里抛出的错误被 `window` 接住并送到监控工具，那一刻用户的画面上看到的也只是按钮没有反应。
 
 
 ## 结语
 
-把前端的错误处理当成一份工具清单来背，窟窿会一直留着。`ErrorBoundary`、`throwOnError`、`useRouteError`、`lazy`、`unhandledrejection` 全都知道了也一样。不是因为不知道工具，而是因为**没数过什么会去哪里**。
+把前端的错误处理当成一份工具清单来背，窟窿会一直留着。`ErrorBoundary`、`throwOnError`、`useRouteError`、`lazy`、`unhandledrejection` 全都知道了也一样。不是因为不知道工具，而是因为没数过什么会去哪里。
 
 这篇文章讲过的内容整理如下。
 
@@ -318,7 +318,7 @@ React 19 在树这一侧也多加了一个接住的位置，就是 `createRoot` 
 - 页面切换分成两边。loader 在树外面所以由路由接住，`lazy` 在树里面所以由 React 接住。
 - `ErrorBoundary` 外面还有全局处理器。接是接得住，画面却不会恢复。
 
-所以画 `ErrorBoundary` 之前要做的，不是挑一个组件来包。而是**把这个页面可能失败的位置全写出来，标出每一个属于上面六种里的哪一种**。没被标到的位置就是窟窿。
+所以画 `ErrorBoundary` 之前，不要先挑一个组件来包。**把这个页面可能失败的位置全写出来，标出每一个属于上面六种里的哪一种**。没被标到的位置就是窟窿。
 
 不妨看看现在你的页面上可能失败的位置有几个，其中几个能到达 `ErrorBoundary`，到不了的那些又去了哪里。
 

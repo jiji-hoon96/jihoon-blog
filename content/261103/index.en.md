@@ -8,7 +8,7 @@ description: 'What to prioritize as a developer in the AI era: why I put thinkin
 keywords: 'developer retrospective, developer in the AI era, developer priorities, critical thinking for developers, decision making, T-shaped developer, frontend developer growth'
 locale: en
 translationOf: '261103'
-sourceHash: d57ac093f3a7133851f72140fca1f9f368fd03249d54f0737baae2e22beba2bc
+sourceHash: 93005a075be5a0e89ec55c6c3b001ffbca2154d05d992fb06261f5bd93db73be
 ---
 
 In this post, I want to talk about what I will put first while AI is changing this fast.
@@ -25,12 +25,14 @@ In other words, thinking needs an architecture too. You grasp the essence of the
 
 So I want to divide the time ahead into three-, six-, and nine-month blocks, and draw a clear line between what I will focus on during those periods and what I will only keep a steady interest in. I don't think it makes much sense to divide my interests by field, such as frontend, AI, engineering, philosophy, and the humanities. What matters more than how much I study each field is how I connect that knowledge through a thought process and apply it to real problems. Seen that way, the directions I will focus on come down to two.
 
-- **Making my thought process technically concrete**: This means making clear how I look at problems, how I analyze causes, the trade-offs in technical choices, and the grounds for my decisions. It is not enough to solve the problem in front of me. I should be able to explain why I chose that approach and apply the same principle in other situations. I think my professional competitiveness will come from here.
+- **Making my thought process technically concrete**: This means making clear how I look at problems, how I analyze causes, the trade-offs in technical choices, and the grounds for my decisions. Rather than stopping at solving the problem in front of me, I should be able to explain why I chose that approach and apply the same principle in other situations, and I think my professional competitiveness will come from here.
 - **Learning how to do that thinking more efficiently**: This covers focus, time management, learning methods, using AI, managing information, and automating repetitive work. For now, I see this as a foundation that supports my professional performance, though it is not the job itself.
 
 The two directions need to be handled differently, starting with their learning cycles. Habits for thinking and focus need a clearly defined period, like three or six months, and concentrated training. Even in a short period, conscious repetition and feedback can add up to a big enough change. On the other hand, getting good with tools or following technology trends depends more on steady follow-up than on short-term results. Rather than learning every new technology in depth, I think the right approach is to judge whether it actually helps solve the problems I have now, and adopt it selectively.
 
-Then what do I ultimately want? To raise my engineering skills and grow bigger as a frontend developer? Realistically, when I think it through, the answer is a little different. I have a financial goal. I want to build an economic foundation, and on top of it, focus on the things I want to do more or have new options. For that, what matters now is getting the highest efficiency and performance I can out of my current job and the time I have. Raising my professional skills is, in the end, connected to this goal too.
+Then what do I ultimately want? To raise my engineering skills and grow bigger as a frontend developer? Realistically, when I think it through, the answer is a little different.
+
+I have a financial goal. I want to build an economic foundation, and on top of it, focus on the things I want to do more or have new options. For that, what matters now is getting the highest efficiency and performance I can out of my current job and the time I have. Raising my professional skills is, in the end, connected to this goal too.
 
 I want to be someone who understands technology and can choose it well, rather than someone who knows a lot of technologies. I want to be someone who grasps the essence of a problem and designs a better solution, rather than someone who just gets work done fast. As these abilities build up, I expect not only my professional growth but also the range of opportunities I can choose from to widen naturally.
 
@@ -57,7 +59,9 @@ What I want to achieve by the end of this year is not just technical growth. It 
 
 I still think the T-shaped direction matters: deep expertise in one field, with broad knowledge and perspectives in others. However, from now on, I want to go one step further than widening and deepening my knowledge. I think what matters is the ability to connect knowledge from different fields, apply it to new problems, and grow it into my own standard for judgment.
 
-I think again about why I wanted to be good at frontend development. I don't think it was only because I wanted to reach a higher level as a frontend developer. I was interested in the process itself: defining problems with technology, understanding complex structures, and finding the best direction among many options. In the end, what I want to develop is not a capability tied to any particular technology, but the ability to think, judge, and solve problems through technology. Frontend development is the job and the environment where I can use and grow that ability the most right now. That is why I want to make the most of my current job and time.
+I think again about why I wanted to be good at frontend development. I don't think it was only because I wanted to reach a higher level as a frontend developer. I was interested in the process itself: defining problems with technology, understanding complex structures, and finding the best direction among many options.
+
+In the end, what I want to develop is the ability to think, judge, and solve problems through technology. Frontend development is the job and the environment where I can use and grow that ability the most right now. That is why I want to make the most of my current job and time.
 
 Even as AI advances and technology paradigms shift, the ability to define problems, take in information critically, and choose the right solution will still matter. Rather than someone who jumps on every change, I want to be someone who can decide for myself what to pick up and what to pass on. What I need is not to know more, but to make better judgments based on what I know. I think this is the most important direction of growth to focus on right now.
 
