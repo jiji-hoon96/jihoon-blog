@@ -8,7 +8,7 @@ description: "What abstraction means in frontend and how good abstractions diffe
 keywords: "frontend abstraction, React component abstraction, Clean Code abstraction, level of abstraction, Level of Abstraction, writing good code, intention-revealing names, Composed Method, Law of Leaky Abstractions, component design, custom hook design, frontend architecture, Kent Beck, Robert C. Martin"
 locale: en
 translationOf: '260201'
-sourceHash: 36aa122e586527d496f00380c5a3413beaab8faf11de3e44cbabb4cebae368fc
+sourceHash: dad3e49fee7d76e681bfe8e681b1ce65a1d3e137b6a7af0adc5482b44f2beed7
 ---
 
 In this post, I want to talk about abstraction in programming and how to write good code from the perspective of abstraction.
@@ -20,11 +20,11 @@ In this article, I want to organize the thoughts I have developed about the esse
 
 ## Abstract and Abstraction
 
-Before getting into the main discussion, I want to clarify exactly what the words “abstract” and “abstraction” mean in programming. They may look similar, but they are quite different in nature.
+Before getting into the main discussion, I will first lay out exactly what the words “abstract” and “abstraction” mean in programming. They may look similar, but they are quite different in nature.
 
-**Abstract** is a state and a property. When we say, “This is abstract,” we mean that concrete details have been omitted, leaving **only the essential concept**. Classes or methods marked with the `abstract` keyword in Java or TypeScript carry precisely this meaning. They are incomplete blueprints that define only the essential form, before the concrete implementation has been filled in.
+**Abstract** is a state and a property. When we say, “This is abstract,” we mean that concrete details have been omitted, leaving only the essential concept. Classes or methods marked with the `abstract` keyword in Java or TypeScript carry precisely this meaning. They are incomplete blueprints that define only the essential form, before the concrete implementation has been filled in.
 
-**Abstraction** is a process and an act. It is the process of simplifying something complex by retaining only its essential characteristics and removing unnecessary details. Crucially, abstraction is not about “roughly lumping things together”; it is **the act of defining roles precisely at each level**.
+**Abstraction** is a process and an act. It is the process of simplifying something complex by retaining only its essential characteristics and removing unnecessary details. Abstraction is not about “roughly lumping things together”; it is the act of defining roles precisely at each level.
 
 In everyday language, “abstract” often carries the nuance of “vague.” In programming, however, abstraction is the exact opposite. Its purpose is not to make things vague, but to create a new level of meaning that can be absolutely precise. The essence of abstraction is preserving information relevant to a given context and forgetting what is irrelevant.
 
@@ -45,7 +45,7 @@ Look at the code below. When using the UserProfile component, we can build and w
 <UserProfile name="jihoon" />
 ```
 
-Configuring Webpack directly used to be part of a frontend developer’s daily life, but frameworks such as Next.js and Vite have since abstracted away bundler configuration. As a result, we can develop applications without knowing the bundler’s inner workings and use that time to **focus on higher-level problems such as business logic and user experience**. (This is why I believe the concept of abstraction is extremely important to the role of a frontend developer.)
+Configuring Webpack directly used to be part of a frontend developer’s daily life, but frameworks such as Next.js and Vite have since abstracted away bundler configuration. As a result, we can develop applications without knowing the bundler’s inner workings and use that time to focus on higher-level problems such as business logic and user experience. (This is why I believe the concept of abstraction is extremely important to the role of a frontend developer.)
 
 This, ultimately, is the core value of abstraction: hiding complexity so that it appears simple and allowing each of us to focus only on our own domain. Thanks to it, we can build increasingly large and complex software without having to understand everything ourselves.
 
@@ -82,7 +82,7 @@ for (let i = 0; i < orders.length; i++) {
 }
 ```
 
-A developer reading this code has to understand the loop’s initialization, condition, and increment; follow element access by index; inspect the conditional branch; and keep track of how the external accumulator is updated. What the code is actually trying to do can be expressed in one sentence—**“calculate the total of the completed orders”**—yet understanding that sentence requires holding four different contexts in mind at once.
+A developer reading this code has to understand the loop’s initialization, condition, and increment; follow element access by index; inspect the conditional branch; and keep track of how the external accumulator is updated. What the code is actually trying to do can be expressed in one sentence—“calculate the total of the completed orders”—yet understanding that sentence requires holding four different contexts in mind at once.
 
 ```typescript
 const total = orders
@@ -98,7 +98,7 @@ We can take this one step further.
 const total = sumCompletedOrders(orders);
 ```
 
-Now the reader does not even need to know that the calculation is performed by traversing an array. All that remains is the business intent: “calculate the total amount of completed orders.” The code lets us focus not on **how** the calculation is performed, but on **what** is being calculated.
+Now the reader does not even need to know that the calculation is performed by traversing an array. All that remains is the business intent: “calculate the total amount of completed orders.” The code now lets us focus not on how the calculation is performed, but on what is being calculated.
 
 From this perspective, we can see that the React code we write every day is itself a composition of countless abstractions.
 
@@ -135,7 +135,7 @@ Then how should we approach abstraction when designing actual code?
 
 Any discussion of abstraction must include the concept of the **Level of Abstraction**. What exactly does it mean for code’s level of abstraction to be “high” or “low”?
 
-**Code at a low level of abstraction** is close to the concrete procedures performed by the computer: parsing strings directly, iterating through arrays by index, manipulating bytes. It openly exposes **how** it works.
+Code at a low level of abstraction is close to the concrete procedures performed by the computer: parsing strings directly, iterating through arrays by index, manipulating bytes. It openly exposes how it works.
 
 ```tsx
 // 추상화 수준이 낮은 코드
@@ -149,9 +149,9 @@ filteredUsers.forEach(user => {
 });
 ```
 
-**Code at a high level of abstraction** is expressed in the language of the business domain or problem space. Examples include `processPayment(order)`, `sendNotification(user, message)`, and `validateUserInput(formData)`. High-level code reveals **what** it does while hiding how it does it.
+Code at a high level of abstraction is expressed in the language of the business domain or problem space. Examples include `processPayment(order)`, `sendNotification(user, message)`, and `validateUserInput(formData)`. High-level code reveals **what** it does while hiding how it does it.
 
-In **Clean Code**, Robert C. Martin summarized this idea as the principle of **“One Level of Abstraction per Function.”** When high-level and low-level code are mixed within one function, the reader must decide at every line, “Is this core logic, or is it an implementation detail?”
+In Clean Code, Robert C. Martin summarized this idea as the principle of “One Level of Abstraction per Function.” When high-level and low-level code are mixed within one function, the reader must decide at every line, “Is this core logic, or is it an implementation detail?”
 
 The problem becomes clear in actual code.
 
@@ -211,11 +211,11 @@ async function registerUser(name: string, email: string, password: string) {
 
 Every statement speaks at the same level of abstraction. How email delivery is implemented and which algorithm password hashing uses are the responsibilities of their respective lower-level functions. The reader of this function only needs to focus on a single context: the overall user registration flow.
 
-Martin also called this **“The Stepdown Rule.”** When code is read from top to bottom, it should resemble a newspaper article: the big picture appears at the top, and the details emerge as the reader moves downward.
+Martin also called this “The Stepdown Rule.” When code is read from top to bottom, it should resemble a newspaper article: the big picture appears at the top, and the details emerge as the reader moves downward.
 
-Kent Beck presented the same principle as the **Composed Method pattern** in **Smalltalk Best Practice Patterns**. A method should consist only of operations at the same level of abstraction, and each step should be expressed as a one-line method call.
+Kent Beck presented the same principle as the Composed Method pattern in Smalltalk Best Practice Patterns. A method should consist only of operations at the same level of abstraction, and each step should be expressed as a one-line method call.
 
-All of this ultimately leads to one conclusion: **a function should speak at only one level of abstraction.** Following this principle alone makes a noticeable difference in readability.
+**A function should speak at only one level of abstraction.** Following this principle alone makes a noticeable difference in readability.
 
 Then which direction should abstraction take? Should we begin with the concrete or with the abstract?
 
@@ -238,7 +238,7 @@ This perfectly satisfies the current requirements. But a few days later, the pro
 
 At that point, even the name `BlueRoundButton` becomes awkward. We could add a color prop, but the design was vulnerable to change from the outset because it began with the concrete commonality of “a blue rounded button.” (And this is a mild example. In reality, countless requests arrive about the button’s shape, size, and everything else.)
 
-After this happens repeatedly, one thing becomes clear: **when we extract commonalities from concrete requirements, even the resulting abstraction tends to reflect only the requirements that exist right now**.
+As this repeats, you realize that when you extract commonalities from concrete requirements, even the resulting abstraction tends to reflect only the requirements that exist right now.
 
 That is why I prefer the opposite direction. Instead of extracting abstractions from concrete things, I prefer to **think of abstract parts first and assemble them into concrete things**.
 
@@ -263,7 +263,7 @@ const Toast = ({ message, hasAction, actionLabel, onAction }: ToastProps) => (
 
 The current requirement is handled perfectly. But a few days later, the product manager says, “Add an icon on the left depending on whether it is a success or a warning.” `hasIcon` and `iconName` are added. Soon another request arrives: “We also need a toast with an upload progress bar.” Another `progress` prop is added. After repeating this a few times, `Toast` ends up with more than ten props and hidden rules about **which combinations are valid and which are not** that developers must memorize. (And those rules are usually not documented even in comments.)
 
-The design was vulnerable to change because it began with a **concrete, present-day image of “what a toast should look like.”**
+The design was vulnerable to change because it began with a concrete, present-day image of “what a toast should look like.”
 
 The story changes when we approach it as an assembly of parts.
 
@@ -320,9 +320,9 @@ At this point, a natural question arises: by what criteria should we divide the 
 
 ### Think Carefully About Expression
 
-The most important virtue of an abstracted module is that its behavior should be inferable without opening its source code. Kent Beck called this the **“Intention-Revealing Name”** pattern and argued that if an abstraction cannot be given a concise name, the abstraction itself should be reconsidered.
+The most important virtue of an abstracted module is that its behavior should be inferable without opening its source code. Kent Beck called this the “Intention-Revealing Name” pattern and argued that if an abstraction cannot be given a concise name, the abstraction itself should be reconsidered.
 
-Broadly speaking, we have two tools for achieving this: **names** and **types**.
+Broadly speaking, we have two tools for achieving this: names and types.
 
 ```typescript
 // 도대체 뭘 하는 건지 알 수 없는 함수
@@ -336,15 +336,15 @@ From the name alone, `calculateDiscountedPrice` tells us that it takes an origin
 
 By contrast, `calculate(price: number, rate: number): number` gives us no information about what is being calculated, so we cannot anticipate the result. We can only use it after opening the source code, which forfeits the benefit of abstraction.
 
-It is worth noting that naming itself reflects the level of abstraction. Function names in programming generally take the form **verb + noun**, and the verb we choose reveals the level of abstraction at which the function operates.
+It is worth noting that naming itself reflects the level of abstraction. Function names in programming generally take the form verb + noun, and the verb we choose reveals the level of abstraction at which the function operates.
 
 > A verb alone does not determine the level of abstraction. The noun that accompanies it—the domain context—determines the final level.
 
-Certain verbs often appear at a **low** level of abstraction: `parse`, `encode`, `decode`, `serialize`, `read`, `write`, `push`, `pop`, `convert`, and `transform`. These words imply physical transformations of data or direct manipulation of data structures.
+Certain verbs often appear at a low level of abstraction: `parse`, `encode`, `decode`, `serialize`, `read`, `write`, `push`, `pop`, `convert`, and `transform`. These words imply physical transformations of data or direct manipulation of data structures.
 
 At the middle level, verbs such as `get`, `save`, `load`, and `validate` appear. They describe technical operations while revealing their intent to some degree.
 
-At a **high** level of abstraction, verbs such as `register`, `refund`, `confirm`, `cancel`, and `submit` are used. These words belong to the language of the business domain. They reveal nothing about the technical procedures happening internally and express only **a user action or business process**.
+At a high level of abstraction, verbs such as `register`, `refund`, `confirm`, `cancel`, and `submit` are used. These words belong to the language of the business domain. They reveal nothing about the technical procedures happening internally and express only a user action or business process.
 
 ```typescript
 // 낮은 수준: 기술적 동작이 드러남
@@ -360,7 +360,7 @@ function registerUser(form: RegistrationForm): Promise<User>;
 function refundPayment(orderId: OrderId, amount: Money): Promise<Refund>;
 ```
 
-In **Clean Code**, Robert C. Martin wrote that **“a long descriptive name is better than a short enigmatic name.”** He also proposed the principle **“pick one word per concept.”** If `fetch`, `retrieve`, and `get` are mixed for operations in the same context, the reader is left wondering, “Do these three do different things?”
+In Clean Code, Robert C. Martin wrote that “a long descriptive name is better than a short enigmatic name.” He also proposed the principle “pick one word per concept.” If `fetch`, `retrieve`, and `get` are mixed for operations in the same context, the reader is left wondering, “Do these three do different things?”
 
 The same principle applies directly to naming React components and hooks.
 
@@ -392,7 +392,7 @@ Custom hooks use the `use` prefix to follow React’s rules and make the state o
 
 > Jeff Atwood, who runs [Coding Horror](https://blog.codinghorror.com/), once pointed out the problem with the `Manager` suffix. A name like `UrlManager` tells us nothing about whether it pools, validates, or creates URLs. Names that reveal a specific role—such as `UrlBuilder`, `UrlValidator`, or `UrlPool`—are far better. An ambiguous name can be a sign that the module’s responsibility itself is ambiguous.
 
-Ultimately, a good name is one that **immediately tells the reader the level of abstraction at which the code operates**.
+Ultimately, a good name is one that immediately tells the reader the level of abstraction at which the code operates.
 
 
 ### Deliberately Design the Degree of Input Freedom
@@ -413,7 +413,7 @@ const Button = (props: ComponentProps<"button">) => {
 
 The first button can accept only `children`. It cannot be given `onClick`, `type`, or `disabled`. In return, its users have nothing to deliberate over.
 
-The second button can accept every attribute of the `button` element. It offers a high degree of freedom, but its users must decide which of dozens of props they should use. I describe this situation as **“the component forcing developers to deliberate.”**
+The second button can accept every attribute of the `button` element. It offers a high degree of freedom, but its users must decide which of dozens of props they should use. I describe this situation as “the component forcing developers to deliberate.”
 
 There is no single correct answer. The appropriate level depends on the module’s purpose and its users. For a design system’s base button, restricting Props may be better for maintaining consistency. For a general-purpose utility component, keeping the interface flexible may be preferable.
 
@@ -510,34 +510,34 @@ const formatUserName = (
 };
 ```
 
-If we find ourselves in this situation, the solution is clear. Inline the abstracted code back into each call site, remove the unnecessary code from each one, and then, from that clean state, abstract again only if a genuine commonality becomes visible. **“The fastest way forward is to go back.”**
+If we find ourselves in this situation, the solution is clear. Inline the abstracted code back into each call site, remove the unnecessary code from each one, and then, from that clean state, abstract again only if a genuine commonality becomes visible. “The fastest way forward is to go back.”
 
-Then when should we abstract? In my experience, the **signals for abstraction** look roughly like these.
+Then when should we abstract? In my experience, the signals for abstraction look roughly like these.
 
 - **Consistency is breaking down**: The same logic is inline in one component and separated into its own function in another. The same calculation is scattered throughout the codebase.
 - **The internal structure is being exposed externally without need**: The caller is forced to manage implementation details it has no reason to know.
 - **A module keeps exposing its own procedure**: It fails to hide its internal steps, forcing consumers to follow those steps themselves.
 
-The problem is that while detecting these signals is generally straightforward, **in practice, it is easy to ignore them and focus on satisfying more “important” requirements**. Under deadline pressure or absorbed in implementing a feature, we tell ourselves, “It works for now; I’ll clean it up later,” and later rarely comes.
+The problem is that detecting these signals is generally easy, but in practice it is easy to ignore them and focus on satisfying more “important” requirements. Under deadline pressure or absorbed in implementing a feature, we tell ourselves, “It works for now; I’ll clean it up later,” and later rarely comes.
 
-Another crucial point is to **maintain consistent criteria for abstraction**. If the same kind of logic is inline in one part of the codebase, extracted into a function in another, and separated into a custom hook somewhere else, a new reader will wonder, “Is there an intentional reason for these differences?” Whether a team chooses to abstract or not, its criteria must be consistent.
+Consistent criteria for abstraction also have to be maintained. If the same kind of logic is inline in one part of the codebase, extracted into a function in another, and separated into a custom hook somewhere else, a new reader will wonder, “Is there an intentional reason for these differences?” Whether a team chooses to abstract or not, its criteria must be consistent.
 
 Joel Spolsky’s **“Law of Leaky Abstractions,”** proposed in 2002, is also worth remembering in this context. The law says that abstractions attempt to hide complex implementations, but the details of those implementations eventually leak out. In other words, even when an abstraction is designed so that its users should not need to know the internal implementation, situations arise in which they must understand it to use the abstraction correctly.
 
-TCP abstracts an unreliable network so that it appears to be a reliable connection, but when a cable is disconnected, the abstraction breaks. React abstracts UI updates declaratively, but optimizing rerenders ultimately requires understanding its internal behavior. Because no abstraction is perfect, we must ask when creating one: **“Can users respond when this abstraction breaks?”**
+TCP abstracts an unreliable network so that it appears to be a reliable connection, but when a cable is disconnected, the abstraction breaks. React abstracts UI updates declaratively, but optimizing rerenders ultimately requires understanding its internal behavior. Because no abstraction is perfect, we must ask when creating one: “Can users respond when this abstraction breaks?”
 
-Ultimately, **“Abstractions save us time working; they do not save us time learning.”**
+Ultimately, “Abstractions save us time working; they do not save us time learning.”
 
 
-## Abstraction Is Something We Internalize
+## A Matter of Internalization
 
-I once discussed abstraction with a colleague, and something from that conversation stayed with me: detecting the signals for abstraction and separating code at the right time and at the right level are ultimately matters of **intuition**.
+I once discussed abstraction with a colleague, and something from that conversation stayed with me: detecting the signals for abstraction and separating code at the right time and at the right level are ultimately matters of intuition.
 
 The principles discussed earlier—keeping levels of abstraction consistent, choosing good names, and designing the degree of input freedom—are certainly important. But trying to recall each principle and consciously weigh “Should I separate this or not?” at the very moment we write code can instead disrupt our flow. Just as consciously thinking about the angle of your elbow while throwing a jab during a match can make you miss the timing, abstraction while coding should emerge from natural intuition rather than conscious judgment.
 
 There are moments while writing code when a feeling of resistance begins to surface: “This logic does not seem like it belongs here,” or “This component seems to know too much.” That feeling is the signal for abstraction, and internalization means being able to detect and respond to it naturally.
 
-This intuition, however, is not built overnight. Only after studying countless patterns, reading a wide variety of code, and making plenty of mistakes yourself does the feeling that **“this seems like something I should separate”** begin to arise naturally. When a colleague later asks, “Why did you separate this?” and you can naturally answer, “I separated it because of X,” then the principle has become internalized.
+This intuition, however, is not built overnight. Only after studying countless patterns, reading a wide variety of code, and making plenty of mistakes yourself does the feeling that “this seems like something I should separate” begin to arise naturally. When a colleague later asks, “Why did you separate this?” and you can naturally answer, “I separated it because of X,” then the principle has become internalized.
 
 I think the same is true in any field. Trying to become good by memorizing rules can make judgment harder. Ultimately, we need to hold on to the broad direction while letting the details fill themselves in naturally. And that naturalness comes from the variety of patterns and experiences we have accumulated over time.
 
@@ -549,11 +549,11 @@ Abstraction in programming is the act of hiding complexity so that it appears si
 To revisit what is worth remembering in order to create good abstractions:
 
 - As a default premise, do not abstract prematurely; separate code only when a clear signal appears.
-- Let each function speak at **one level of abstraction** only.
-- **Express** behavior fully through names and types so that the code can be used without opening its source.
-- **Deliberately design** the degree of input freedom to suit the module’s purpose and users.
-- Rather than piling more onto a bad abstraction, have the **courage to unravel it and start again**.
-- And **internalize a variety of patterns** until all of this comes naturally without conscious effort.
+- Let each function speak at one level of abstraction only.
+- Express behavior fully through names and types so that the code can be used without opening its source.
+- Deliberately design the degree of input freedom to suit the module’s purpose and users.
+- Rather than piling more onto a bad abstraction, have the courage to unravel it and start again.
+- And internalize a variety of patterns until all of this comes naturally without conscious effort.
 
 Of course, what I have presented in this article is not the one correct answer. The appropriate level of abstraction inevitably varies with the business situation, the composition of the team, and the nature of the project. But if one thing remains constant, it is that the ultimate purpose of abstraction is **to create code that people can understand easily**.
 

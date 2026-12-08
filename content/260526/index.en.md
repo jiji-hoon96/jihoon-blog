@@ -6,13 +6,13 @@ date: "2026-05-26"
 updatedAt: "2026-10-08"
 locale: en
 translationOf: '260526'
-sourceHash: 182bb75afe619d0d97875b8a9abbc855d796bdf96b4c9aaf93ff0695021afce5
+sourceHash: 150c3ed340cccdc65eb79f66d201e81f5522ebced49781a4ca9d24548888bff1
 categories: AI Developer-Tools Claude MCP CodeGraph
 description: "Four tiers of tools that cut an AI agent's code search cost: context packing like Repomix, tree-sitter repo maps, CodeGraph's graph, and LSP-based Serena."
 keywords: "code intelligence, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider repo map, AI coding agent token savings"
 ---
 
-In this post, I want to talk about **how the tools that cut an AI coding agent's cost of finding relevant code differ from one another**.
+In this post, I want to talk about how the tools that cut an AI coding agent's cost of finding relevant code differ from one another.
 
 This is for developers who have watched an agent burn tokens by repeating grep and file reads in a large codebase, and who are wondering which tool to add, such as Repomix, CodeGraph, or Serena. These tools split into four tiers by how deeply they understand code (context packing, tree-sitter repository maps, knowledge graphs, and LSP), and each tier cuts the search cost in a different place. For the knowledge graph I include its maker's benchmark; for the other three tiers, measurements taken on this blog's own repository.
 
@@ -25,12 +25,14 @@ Before an agent changes any code, it first has to find where the relevant code l
 
 "Cost" does not point to one thing, though. Tokens the model processed, the number of tool calls, and tokens still sitting in the context window after the work is done all move separately. For each tier, this post looks at which of the three it cuts.
 
-I divide these attempts into the four tiers below, based on how deeply each tool understands code. There is no established industry classification for this; the grouping is my own. Every measured value in this post was taken on 2026-10-08 at commit `36e5cfa` of this repository, and tokens were counted with tiktoken's `o200k_base`. The values differ from Claude's tokenizer, so use them for comparison rather than as absolute numbers.
+I divide these attempts into the four tiers below, based on how deeply each tool understands code. There is no established industry classification for this; the grouping is my own.
+
+Every measured value in this post was taken on 2026-10-08 at commit `36e5cfa` of this repository, and tokens were counted with tiktoken's `o200k_base`. The values differ from Claude's tokenizer, so use them for comparison rather than as absolute numbers.
 
 
-### Context Packing
+## Context Packing
 
-The simplest solution begins with the idea: "**Put everything into one context window.**" It builds no graph and performs no indexing. It simply serializes the entire repository into a block of text and hands the whole thing to the model.
+The simplest solution begins with the idea: "Put everything into one context window." It builds no graph and performs no indexing. It simply serializes the entire repository into a block of text and hands the whole thing to the model.
 
 The representative tool is **Repomix**. Its default output format is XML, and its README links to Anthropic's documentation on XML tags. It ships a CLI, a web app, a browser extension, and an MCP server.
 
@@ -40,7 +42,9 @@ The representative tool is **Repomix**. Its default output format is XML, and it
 
 The size of the reduction needs careful reading. The [rtk README](https://github.com/rtk-ai/rtk/blob/8533612180c60efbcb5827c7db4e910aba096705/README.md#L66-L70) says it cuts Bash output by up to 90%, then immediately adds that this does not mean cutting your bill by 90%. From the model's side, command output is part of the input tokens, and input tokens are part of the bill, so the reduction dilutes at each step. The figure the [official site](https://www.rtk-ai.app/) puts forward is 56% on average, for the commands rtk rewrites. Where the tools above shrink the text going in, rtk shrinks the text coming back as tool call results.
 
-The limit of this tier is that **large repositories hit the token ceiling**. Packing just the 109 files in this blog's `src/` comes to 94,596 tokens. That still fits in the window, but a repository with thousands of files would hit the limit right away. Repomix answers this with `--compress`. According to the [README](https://github.com/yamadashy/repomix/blob/8d6429121e98ed178e4d3a975c2bdbbecc958c4a/README.md#L797-L831), it uses Tree-sitter to keep function and class signatures and drop the implementation bodies.
+**The limit of this tier is that large repositories hit the token ceiling.** Packing just the 109 files in this blog's `src/` comes to 94,596 tokens. That still fits in the window, but a repository with thousands of files would hit the limit right away.
+
+Repomix answers this with `--compress`. According to the [README](https://github.com/yamadashy/repomix/blob/8d6429121e98ed178e4d3a975c2bdbbecc958c4a/README.md#L797-L831), it uses Tree-sitter to keep function and class signatures and drop the implementation bodies.
 
 ```bash
 # repomix 1.18.1, 이 리포 커밋 36e5cfa, 2026-10-08
@@ -51,9 +55,9 @@ npx -y repomix@1.18.1 src --compress -o out.xml   # Total Tokens: 30,320 tokens
 That is a 68% reduction. Comments stay, so `visit-counter.ts`, which has long JSDoc, only went from 1,642 to about 1,220 tokens, a 26% cut. The compressed output keeps import statements and signatures, but the calls inside function bodies disappear. You can see in the text which file imports what, but you cannot ask who calls whom. So the boundary between this tier and the next lies less in whether a tool sees syntax than in whether it can be asked about relationships.
 
 
-### tree-sitter Repository Maps
+## tree-sitter Repository Maps
 
-The next tier uses **tree-sitter** to analyze code structure without running a separate index server.
+The next tier uses tree-sitter to analyze code structure without running a separate index server.
 
 What tree-sitter, the tool this tier relies on, builds is a **CST (Concrete Syntax Tree)**, a tree that represents the structure of source code. The [official tree-sitter documentation](https://tree-sitter.github.io/tree-sitter/) also says it builds a concrete syntax tree. That tree keeps even parentheses and punctuation as nodes, and it is the tree the tools below work with.
 
@@ -89,9 +93,9 @@ gpt-4o has a 128k input limit, so one eighth was clamped to 4,096, and with an e
 There is one more tool worth noting in this tier: **ast-grep** (`ast-grep/ast-grep`). It is a tree-sitter-based CLI for structural search and rewrite, and it matches syntax tree nodes rather than text. For example, the pattern `console.log($A)` catches every call to `console.log` with a single argument, regardless of how line breaks or whitespace look. What it catches is the same syntactic structure. It does not know the type of `$A` or where the name `console` comes from. There is also an `ast-grep-mcp` server, so you can make an agent use structural search instead of text grep.
 
 
-### Knowledge Graph
+## Knowledge Graph
 
-The third tier goes one step further. It **parses the entire codebase in advance, builds a knowledge graph, and stores it on disk**; the agent then sends queries to that stored graph. The most talked-about example is a tool called **CodeGraph**.
+The third tier goes one step further. It parses the entire codebase in advance, builds a knowledge graph, and stores it on disk; the agent then sends queries to that stored graph. The most talked-about example is a tool called **CodeGraph**.
 
 The structure the [CodeGraph README](https://github.com/colbymchenry/codegraph/blob/b635dd467f0578926a9c01a37b9d28d2b26689f1/README.md) describes is simple. It parses code with tree-sitter to extract symbols, edges, and file information, and stores them in a local SQLite database. Name search goes through SQLite's FTS5 index. The agent asks this graph through MCP. The steps the README describes involve no LLM. So I take this extraction to be deterministic, meaning the same code always yields the same result.
 
@@ -107,16 +111,18 @@ The size of the savings did not follow repository size. On questions where the s
 
 The README also records a number pointing the other way. Processed tokens go down, but at the end of a multi-turn session, the retrieval results still sitting in the context window are about 80% larger on the CodeGraph side across the 7 repositories. The gap varies by repository; on VS Code alone it is 67k versus 18k tokens, about 3.7 times. It returns dense source text in one go, and that text stays in the window. CodeGraph cut tool calls and processed tokens, at the price of leaving more in the window.
 
-**Cursor** took a different road and then changed course. The indexing described in the [January 2026 Cursor blog post](https://cursor.com/blog/secure-codebase-indexing) was not a syntax graph but **semantic search based on vector embeddings**. It split files into chunks locally, synced with the server via Merkle tree hashes, and turned the chunks into embeddings for semantic search. In July 2026, a Cursor Community Support Engineer replied on the [forum](https://forum.cursor.com/t/what-do-you-think-about-cursor-removing-the-codebase-indexing-settings/165899): "Semantic/embeddings indexing is being turned down in favor of grep-based retrieval". In the same thread, another staff member wrote that as models got good at using grep, the older semantic search path was no longer helping in a meaningful way. The [Cursor documentation](https://cursor.com/docs/context/codebase-indexing) now says Instant Grep builds and queries its index on your machine and does not store embeddings of your codebase for search.
+**Cursor** took a different road and then changed course. The indexing described in the [January 2026 Cursor blog post](https://cursor.com/blog/secure-codebase-indexing) was not a syntax graph but semantic search based on vector embeddings. It split files into chunks locally, synced with the server via Merkle tree hashes, and turned the chunks into embeddings for semantic search. In July 2026, a Cursor Community Support Engineer replied on the [forum](https://forum.cursor.com/t/what-do-you-think-about-cursor-removing-the-codebase-indexing-settings/165899): "Semantic/embeddings indexing is being turned down in favor of grep-based retrieval". In the same thread, another staff member wrote that as models got good at using grep, the older semantic search path was no longer helping in a meaningful way. The [Cursor documentation](https://cursor.com/docs/context/codebase-indexing) now says Instant Grep builds and queries its index on your machine and does not store embeddings of your codebase for search.
 
 
-### LSP
+## LSP
 
-The last tier **relies directly on a language server**. If tree-sitter knows "that a symbol exists," LSP knows "what that symbol is."
+The last tier relies directly on a language server. If tree-sitter knows "that a symbol exists," LSP knows "what that symbol is."
 
 **[LSP (Language Server Protocol)](https://microsoft.github.io/language-server-protocol/)** is an open, JSON-RPC-based protocol that standardizes communication between editors and language analysis tools (code completion, go to definition, find references, refactoring, and so on). In 2016, [Microsoft, Red Hat, and Codenvy announced a collaboration on it](https://www.redhat.com/en/about/press-releases/red-hat-codenvy-and-microsoft-collaborate-language-server-protocol). The core idea is "don't reimplement a language analyzer for every editor; keep one server per language and have every editor query it." rust-analyzer and Python's pyright are LSP servers, while TypeScript uses typescript-language-server, which wraps `tsserver` (which speaks its own protocol) in LSP.
 
-**Serena** (`oraios/serena`) is an MCP server in this tier. As of 2026-10-08 it has 30,093 stars, and the repository was created in March 2025. Serena's core idea fits in one line: **show the agent code as symbols.** Its core tools include `find_symbol`, `find_referencing_symbols`, and `get_symbols_overview`. You can choose one of two backends. The default is a language server implementing LSP (free/open source); the other option is a paid plugin that uses JetBrains IDE code analysis (with a free trial).
+**Serena** (`oraios/serena`) is an MCP server in this tier. As of 2026-10-08 it has 30,093 stars, and the repository was created in March 2025. **Serena shows the agent code as symbols.** Its core tools include `find_symbol`, `find_referencing_symbols`, and `get_symbols_overview`.
+
+You can choose one of two backends. The default is a language server implementing LSP (free/open source); the other option is a paid plugin that uses JetBrains IDE code analysis (with a free trial).
 
 Measuring on this repository shows where the difference comes from. I looked for usages of `isHiddenPost` (`src/lib/filter-posts.ts:12`), which filters out private posts, in two ways. The text side is grep.
 
@@ -163,7 +169,7 @@ In that next step, if the agent read all 9 files grep hit in full, it would read
 
 ## Wrapping Up
 
-To sum up, the four tiers split by how deeply they understand code, and they cut different costs. Context packing hands over code as text, and even with `--compress` it keeps only syntax, cutting the tokens going in. A tree-sitter repository map knows that a symbol exists, puts a budget cap on the tokens going in, and lets the conversation at that moment decide what fills it. A knowledge graph stores relationships in advance and cuts tool calls and processed tokens, but by the vendor's measurement, what stays in the window actually grew. LSP knows what a symbol is; in this repository it did not return the same name found in docs, but attached metadata to every result instead. Where it saves is not the search result but the reading that follows.
+To sum up, the four tiers split by how deeply they understand code, and they cut different costs. Context packing hands over code as text, and even with `--compress` it keeps only syntax, cutting the tokens going in. A tree-sitter repository map knows that a symbol exists, puts a budget cap on the tokens going in, and lets the conversation at that moment decide what fills it. A knowledge graph stores relationships in advance and cuts tool calls and processed tokens, but by the vendor's measurement, what stays in the window actually grew. LSP knows what a symbol is; in this repository it did not return the same name found in docs, but attached metadata to every result instead. Where it saves is less the search result than the reading that follows.
 
 So when I pick a tool, I look first at which cost is the problem right now, rather than at how deep the tier goes. If the window is small and sessions are long, I look at what stays behind; if round trips are slow, at the number of tool calls; if docs and code share names in the repository, at how many files I end up reading after a grep result. I read Cursor stripping out embedding-based semantic search and moving to a local text index (Instant Grep) as a sign that an expensive index is not always better than the model's own ability to search.
 

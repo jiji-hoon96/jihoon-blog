@@ -6,13 +6,13 @@ date: "2026-05-26"
 updatedAt: "2026-10-08"
 locale: ja
 translationOf: '260526'
-sourceHash: 182bb75afe619d0d97875b8a9abbc855d796bdf96b4c9aaf93ff0695021afce5
+sourceHash: 150c3ed340cccdc65eb79f66d201e81f5522ebced49781a4ca9d24548888bff1
 categories: AI 開発ツール Claude MCP CodeGraph
 description: "AIコーディングエージェントが関連コードを探すコストを減らすツールを4つの階層に分けて比較する。Repomixのようなコンテキストパッキング、Aiderのtree-sitterリポジトリマップ、CodeGraphのナレッジグラフ、SerenaのようなLSPベースのツールを整理する。"
 keywords: "コードインテリジェンス, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider repo map, AIコーディングエージェント トークン削減"
 ---
 
-今回の投稿では、**AIコーディングエージェントが関連コードを探すコストを減らすツール同士が、互いに何が違うのか**について話してみようと思う。
+今回の投稿では、AIコーディングエージェントが関連コードを探すコストを減らすツール同士が、互いに何が違うのかについて話してみようと思う。
 
 大きなコードベースでエージェントがgrepとファイル読み込みを繰り返してトークンを使うのを見て、Repomix、CodeGraph、Serenaのようなツールのうちどれを組み込むべきか悩んでいる開発者に向けた記事だ。これらのツールはコードをどれだけ深く理解するかによって、context packing、tree-sitter repo map、ナレッジグラフ、LSPの4つの階層に分かれ、階層ごとに探索コストを減らす箇所が異なる。ナレッジグラフは開発元のベンチマークを、残りの3つの階層はこのブログのリポジトリで測った結果を載せる。
 
@@ -25,12 +25,14 @@ keywords: "コードインテリジェンス, CodeGraph, Serena MCP, tree-sitter
 
 ただし、「コスト」という言葉が指すものは1つではない。モデルが処理したトークン、tool callの回数、そして作業が終わった後もcontext windowに残っているトークンは、それぞれ別々に動く。この記事では、各階層がこの3つのうち何を減らすのかを見る。
 
-筆者はツールがコードをどれだけ深く理解するかを基準に、これらの試みを以下の4つの階層(tier)に分けて捉えている。業界で決まった分類はなく、この区分は筆者が整理したものだ。この記事の実測値はすべてこのリポジトリのコミット `36e5cfa` で2026-10-08に得たもので、トークンはtiktokenの `o200k_base` で数えた。Claudeのトークナイザーとは値が異なるので、絶対値よりも比較に使う。
+筆者はツールがコードをどれだけ深く理解するかを基準に、これらの試みを以下の4つの階層(tier)に分けて捉えている。業界で決まった分類はなく、この区分は筆者が整理したものだ。
+
+この記事の実測値はすべてこのリポジトリのコミット `36e5cfa` で2026-10-08に得たもので、トークンはtiktokenの `o200k_base` で数えた。Claudeのトークナイザーとは値が異なるので、絶対値よりも比較に使う。
 
 
-### コンテキストパッキング
+## コンテキストパッキング
 
-最も単純な解決策は、「**全部を1つのcontext windowに入れてしまおう**」という発想だ。グラフも作らず、インデックスも作らない。リポジトリ全体をテキストの塊としてシリアライズし、モデルに丸ごと渡す。
+最も単純な解決策は、「全部を1つのcontext windowに入れてしまおう」という発想だ。グラフも作らず、インデックスも作らない。リポジトリ全体をテキストの塊としてシリアライズし、モデルに丸ごと渡す。
 
 代表的なツールが**Repomix**だ。デフォルトの出力形式はXMLで、READMEはAnthropicのXMLタグに関するドキュメントへのリンクを載せている。CLI、Web、ブラウザ拡張、MCPサーバーまで揃っている。
 
@@ -40,7 +42,9 @@ keywords: "コードインテリジェンス, CodeGraph, Serena MCP, tree-sitter
 
 減る量は注意して読む必要がある。[rtkのREADME](https://github.com/rtk-ai/rtk/blob/8533612180c60efbcb5827c7db4e910aba096705/README.md#L66-L70)は、Bashの出力を最大90%減らすと書きつつ、それが請求額を90%減らすという意味ではないとすぐに付け加えている。コマンドの出力はモデルから見れば入力トークンの一部で、入力トークンは請求額の一部なので、段階ごとに薄まる。[公式サイト](https://www.rtk-ai.app/)が掲げる数字は、rtkが置き換えて実行したコマンド基準で平均56%だ。上のツールが入っていくテキストを減らすのだとすれば、rtkはtool callの結果として戻ってくるテキストを減らす。
 
-この階層の限界は、**大きなリポジトリはトークン上限に引っかかる**ことだ。このブログの `src/` のファイル109個をパッキングするだけで94,596 tokensになる。この程度ならウィンドウに収まるが、ファイルが数千個あるリポジトリならすぐ上限に達する。Repomixはこの問題に `--compress` で答える。[README](https://github.com/yamadashy/repomix/blob/8d6429121e98ed178e4d3a975c2bdbbecc958c4a/README.md#L797-L831)によれば、Tree-sitterで関数とクラスのシグネチャを残し、実装の本体を捨てる。
+**この階層の限界は、大きなリポジトリがトークン上限に引っかかることだ**。このブログの `src/` のファイル109個をパッキングするだけで94,596 tokensになる。この程度ならウィンドウに収まるが、ファイルが数千個あるリポジトリならすぐ上限に達する。
+
+Repomixはこの問題に `--compress` で答える。[README](https://github.com/yamadashy/repomix/blob/8d6429121e98ed178e4d3a975c2bdbbecc958c4a/README.md#L797-L831)によれば、Tree-sitterで関数とクラスのシグネチャを残し、実装の本体を捨てる。
 
 ```bash
 # repomix 1.18.1, 이 리포 커밋 36e5cfa, 2026-10-08
@@ -51,9 +55,9 @@ npx -y repomix@1.18.1 src --compress -o out.xml   # Total Tokens: 30,320 tokens
 68%減った。コメントはそのまま残るので、JSDocが長い `visit-counter.ts` は1,642から約1,220 tokensへと26%しか減らなかった。圧縮版にはimport文とシグネチャが残るが、関数本体の中の呼び出しは消える。どのファイルが何を取り込むかはテキストで見えるが、誰が誰を呼ぶかは問えない。そのため、この階層と次の階層の境界は、構文を見るかどうかよりも、関係を問えるかどうかにある。
 
 
-### tree-sitterリポジトリマップ
+## tree-sitterリポジトリマップ
 
-次の階層は、**tree-sitter**を活用してコードの構造を解析しつつ、別途インデックスサーバーは立ち上げない方式だ。
+次の階層は、tree-sitterを活用してコードの構造を解析しつつ、別途インデックスサーバーは立ち上げない方式だ。
 
 この階層のツールが使うtree-sitterが作るのは、ソースコードの構造を木で表した**CST**(Concrete Syntax Tree)だ。[tree-sitter公式ドキュメント](https://tree-sitter.github.io/tree-sitter/)もconcrete syntax treeを作ると書いている。括弧や句読点までノードとして残した木で、以下のツールが扱うのもこの木だ。
 
@@ -89,9 +93,9 @@ gpt-4oの入力上限は128kなので1/8が4,096に切り詰められ、チャ�
 同じ階層でもう1つ触れておきたいツールがある。**ast-grep**(`ast-grep/ast-grep`)だ。tree-sitterベースの構造検索とrewriteを行うCLIで、テキストではなく構文木のノードをマッチングする。たとえば `console.log($A)` というパターンは、改行や空白がどうなっていても、引数1つで `console.log` を呼ぶ呼び出しをすべて捉える。捉えるのは同じ構文構造だ。`$A` の型や、`console` がどこから来た名前なのかは知らない。`ast-grep-mcp` サーバーもあるので、エージェントにテキストgrepの代わりに構造検索を使わせることができる。
 
 
-### ナレッジグラフ
+## ナレッジグラフ
 
-3つ目の階層はさらに一歩進む。**事前にコードベース全体をパースしてナレッジグラフを作り、ディスクに保存**しておき、エージェントは保存しておいたグラフにクエリを投げる方式だ。最も話題になっている例が**CodeGraph**というツールである。
+3つ目の階層はさらに一歩進む。事前にコードベース全体をパースしてナレッジグラフを作り、ディスクに保存しておき、エージェントは保存しておいたグラフにクエリを投げる方式だ。最も話題になっている例が**CodeGraph**というツールである。
 
 [CodeGraphのREADME](https://github.com/colbymchenry/codegraph/blob/b635dd467f0578926a9c01a37b9d28d2b26689f1/README.md)が説明する構造は単純だ。tree-sitterでコードをパースしてシンボル、エッジ、ファイル情報を抽出し、それをローカルのSQLiteデータベースに保存する。名前検索はSQLiteのFTS5インデックスで行う。エージェントはMCPを通じてこのグラフに問い合わせる。READMEが説明する手順にLLMは登場しない。そのため筆者は、この抽出は決定論的(deterministic)、つまり同じコードからは常に同じ結果が出ると見ている。
 
@@ -107,16 +111,18 @@ LLMがコードを要約してグラフを作ると、同じコードでも結�
 
 READMEは逆方向の数字も記している。処理したトークンは減るが、複数ターンのセッションが終わった時点でcontext windowに残っているretrieval結果は、7つのリポジトリを通じてCodeGraph側が約80%多い。リポジトリごとの差は大きく、VS Code 1つでは67k対18k tokensで約3.7倍だった。一度に原文を密に返し、それがウィンドウにそのまま残るからだ。CodeGraphはtool callと処理トークンを減らす代わりに、ウィンドウに残る量を増やした。
 
-**Cursor**は別の道を進み、その後方向を変えた。[2026年1月のCursorブログ](https://cursor.com/blog/secure-codebase-indexing)が説明したインデックスは、構文グラフではなく**ベクトル埋め込みベースのセマンティック検索**だった。ローカルでファイルをchunkに分け、Merkle treeのハッシュでサーバーと同期し、chunkを埋め込みに変えてセマンティック検索に使っていた。2026年7月、CursorのCommunity Support Engineerは[フォーラム](https://forum.cursor.com/t/what-do-you-think-about-cursor-removing-the-codebase-indexing-settings/165899)で「Semantic/embeddings indexing is being turned down in favor of grep-based retrieval」と答えた。同じスレッドで別のスタッフは、モデルがgrepをうまく使えるようになるにつれ、以前のセマンティック検索の経路はもう意味のある形で役立たなくなったと書いた。現在の[Cursorのドキュメント](https://cursor.com/docs/context/codebase-indexing)は、Instant Grepがインデックスをローカルで作って問い合わせ、検索用にコードベースの埋め込みを保存しないと記している。
+**Cursor**は別の道を進み、その後方向を変えた。[2026年1月のCursorブログ](https://cursor.com/blog/secure-codebase-indexing)が説明したインデックスは、構文グラフではなくベクトル埋め込みベースのセマンティック検索だった。ローカルでファイルをchunkに分け、Merkle treeのハッシュでサーバーと同期し、chunkを埋め込みに変えてセマンティック検索に使っていた。2026年7月、CursorのCommunity Support Engineerは[フォーラム](https://forum.cursor.com/t/what-do-you-think-about-cursor-removing-the-codebase-indexing-settings/165899)で「Semantic/embeddings indexing is being turned down in favor of grep-based retrieval」と答えた。同じスレッドで別のスタッフは、モデルがgrepをうまく使えるようになるにつれ、以前のセマンティック検索の経路はもう意味のある形で役立たなくなったと書いた。現在の[Cursorのドキュメント](https://cursor.com/docs/context/codebase-indexing)は、Instant Grepがインデックスをローカルで作って問い合わせ、検索用にコードベースの埋め込みを保存しないと記している。
 
 
-### LSP
+## LSP
 
-最後の階層は、**言語サーバーに直接依存**する方式だ。tree-sitterが「シンボルが存在すること」を知っているとすれば、LSPは「そのシンボルが何であるか」を知っている。
+最後の階層は、言語サーバーに直接依存する方式だ。tree-sitterが「シンボルが存在すること」を知っているとすれば、LSPは「そのシンボルが何であるか」を知っている。
 
 **[LSP](https://microsoft.github.io/language-server-protocol/)**(Language Server Protocol)は、エディタと言語解析ツール(コード補完、定義へ移動、参照の検索、リファクタリングなど)の間の通信を標準化した、JSON-RPCベースのオープンプロトコルだ。2016年に[Microsoft、Red Hat、Codenvyが協力を発表した](https://www.redhat.com/en/about/press-releases/red-hat-codenvy-and-microsoft-collaborate-language-server-protocol)。核となる発想は、「エディタごとに言語解析器を作り直すのではなく、言語ごとにサーバーを1つ置き、すべてのエディタがそのサーバーに問い合わせよう」というものだ。rust-analyzerやPythonのpyrightがLSPサーバーで、TypeScriptは独自プロトコルを使う `tsserver` をLSPで包んだtypescript-language-serverを使う。
 
-**Serena**(`oraios/serena`)がこの階層に属するMCPサーバーだ。2026-10-08時点で30,093 starsで、リポジトリは2025年3月に作られた。Serenaの核となる発想は一行にまとめられる。**エージェントにコードをシンボル単位で見せよう。** 主なツールは `find_symbol`、`find_referencing_symbols`、`get_symbols_overview` などだ。バックエンドは2つのうち1つを選べる。デフォルトはLSPを実装した言語サーバー(無料/オープンソース)、もう1つはJetBrains IDEのコード解析を活用する有料プラグイン(無料トライアルあり)だ。
+**Serena**(`oraios/serena`)がこの階層に属するMCPサーバーだ。2026-10-08時点で30,093 starsで、リポジトリは2025年3月に作られた。**Serenaはエージェントにコードをシンボル単位で見せる。** 主なツールは `find_symbol`、`find_referencing_symbols`、`get_symbols_overview` などだ。
+
+バックエンドは2つのうち1つを選べる。デフォルトはLSPを実装した言語サーバー(無料/オープンソース)、もう1つはJetBrains IDEのコード解析を活用する有料プラグイン(無料トライアルあり)だ。
 
 このリポジトリで測ってみると、差がどこから生まれるのかが見える。非公開記事を除外する `isHiddenPost`(`src/lib/filter-posts.ts:12`)の使用箇所を、2つの方法で探した。テキスト側はgrepだ。
 
@@ -163,7 +169,7 @@ Serenaは参照ごとに[前後1行](https://github.com/oraios/serena/blob/3b99f
 
 ## まとめ
 
-まとめると、4つの階層はコードをどれだけ深く理解するかで分かれ、減らすコストも異なる。context packingはコードをテキストとして渡し、`--compress` を付けても構文までしか残さず、入っていくトークンを減らす。tree-sitter repo mapはシンボルが存在することまでを知り、入っていくトークンに予算で上限を設け、その中を何で埋めるかはその瞬間の会話が決める。ナレッジグラフは関係をあらかじめ保存してtool callと処理トークンを減らすが、ベンダーの測定ではウィンドウに残る量がむしろ増えた。LSPはシンボルが何であるかまで知り、このリポジトリではドキュメント内の同じ名前を返さない代わりに、結果ごとにメタデータを付けた。節約する地点は検索結果ではなく、その後の読み込みだ。
+まとめると、4つの階層はコードをどれだけ深く理解するかで分かれ、減らすコストも異なる。context packingはコードをテキストとして渡し、`--compress` を付けても構文までしか残さず、入っていくトークンを減らす。tree-sitter repo mapはシンボルが存在することまでを知り、入っていくトークンに予算で上限を設け、その中を何で埋めるかはその瞬間の会話が決める。ナレッジグラフは関係をあらかじめ保存してtool callと処理トークンを減らすが、ベンダーの測定ではウィンドウに残る量がむしろ増えた。LSPはシンボルが何であるかまで知り、このリポジトリではドキュメント内の同じ名前を返さない代わりに、結果ごとにメタデータを付けた。節約する地点は、検索結果よりもその後の読み込みだ。
 
 だから筆者はツールを選ぶとき、階層の深さよりも、いまどのコストが問題なのかを先に見る。ウィンドウが小さくセッションが長いなら残る量を、往復が遅いならtool callの回数を、ドキュメントとコードが同じ名前を共有するリポジトリなら、grepの結果を見てさらに読むことになるファイルの量を見る。Cursorが埋め込みによるセマンティック検索を外してローカルのテキストインデックス(Instant Grep)に移ったことも、高価なインデックスがモデルの探索能力より常に優れているわけではないというサインとして読める。
 

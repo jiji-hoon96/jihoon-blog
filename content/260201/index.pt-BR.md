@@ -8,7 +8,7 @@ description: "O que é abstração no frontend e como distinguir a boa da ruim: 
 keywords: "abstração no frontend, abstração de componentes React, abstração no Clean Code, nível de abstração, Level of Abstraction, como escrever um bom código, nomes que revelam intenção, Composed Method, lei das abstrações com vazamento, design de componentes, design de hooks customizados, arquitetura frontend, Kent Beck, Robert C. Martin"
 locale: pt-BR
 translationOf: '260201'
-sourceHash: 36aa122e586527d496f00380c5a3413beaab8faf11de3e44cbabb4cebae368fc
+sourceHash: dad3e49fee7d76e681bfe8e681b1ce65a1d3e137b6a7af0adc5482b44f2beed7
 ---
 
 Neste post, quero falar sobre abstração na programação e sobre como escrever um bom código a partir dessa perspectiva.
@@ -20,11 +20,11 @@ Neste texto, pretendo organizar as reflexões que venho fazendo sobre a essênci
 
 ## Abstrato e abstração
 
-Antes de entrar no assunto principal, vale esclarecer o que as palavras "abstrato" e "abstração" significam exatamente na programação. Elas parecem semelhantes, mas têm naturezas bem diferentes.
+Antes de entrar no assunto principal, primeiro organizo o que as palavras "abstrato" e "abstração" significam exatamente na programação. Elas parecem semelhantes, mas têm naturezas bem diferentes.
 
-**Abstrato (Abstract)** é um estado e uma propriedade. Quando dizemos que "isto é abstrato", queremos dizer que os detalhes concretos foram omitidos e que **restaram apenas os conceitos essenciais**. Classes ou métodos marcados com a palavra-chave `abstract` em Java ou TypeScript têm justamente esse sentido. São projetos incompletos nos quais a implementação concreta ainda não foi preenchida e apenas a forma essencial está definida.
+**Abstrato (Abstract)** é um estado e uma propriedade. Quando dizemos que "isto é abstrato", queremos dizer que os detalhes concretos foram omitidos e que restaram apenas os conceitos essenciais. Classes ou métodos marcados com a palavra-chave `abstract` em Java ou TypeScript têm justamente esse sentido. São projetos incompletos nos quais a implementação concreta ainda não foi preenchida e apenas a forma essencial está definida.
 
-**Abstração (Abstraction)** é um processo e uma ação. É o próprio processo de simplificar algo complexo, mantendo apenas suas características essenciais e removendo detalhes desnecessários. O ponto importante é que abstrair não significa "agrupar as coisas de qualquer jeito", mas **definir com precisão o papel de cada nível**.
+**Abstração (Abstraction)** é um processo e uma ação. É o próprio processo de simplificar algo complexo, mantendo apenas suas características essenciais e removendo detalhes desnecessários. Abstrair não significa "agrupar as coisas de qualquer jeito", mas definir com precisão o papel de cada nível.
 
 No cotidiano, a palavra "abstrato" costuma carregar a nuance de "vago". Na programação, porém, a abstração é exatamente o contrário. Seu objetivo não é criar ambiguidade, mas estabelecer um novo nível de significado que possa ser absolutamente preciso. Preservar as informações relevantes em determinado contexto e esquecer as irrelevantes é a essência da abstração.
 
@@ -45,7 +45,7 @@ Observe o código abaixo. Ao usar o componente UserProfile, conseguimos criar e 
 <UserProfile name="jihoon" />
 ```
 
-Antigamente, configurar o Webpack manualmente fazia parte da rotina de um desenvolvedor frontend, mas hoje frameworks como Next.js e Vite abstraem as configurações de bundling. Graças a isso, podemos desenvolver aplicações sem conhecer o funcionamento interno do bundler e usar esse tempo para **nos concentrar em problemas de nível mais alto, como a lógica de negócio e a experiência do usuário**. (É por isso que considero o conceito de abstração extremamente importante para o papel do desenvolvedor frontend.)
+Antigamente, configurar o Webpack manualmente fazia parte da rotina de um desenvolvedor frontend, mas hoje frameworks como Next.js e Vite abstraem as configurações de bundling. Graças a isso, podemos desenvolver aplicações sem conhecer o funcionamento interno do bundler e usar esse tempo para nos concentrar em problemas de nível mais alto, como a lógica de negócio e a experiência do usuário. (É por isso que considero o conceito de abstração extremamente importante para o papel do desenvolvedor frontend.)
 
 No fim das contas, este é o valor central da abstração: esconder a complexidade para que algo pareça simples e permitir que cada pessoa se concentre apenas em sua própria área. Graças a ela, conseguimos construir softwares cada vez maiores e mais complexos sem que uma única pessoa precise compreender tudo.
 
@@ -82,7 +82,7 @@ for (let i = 0; i < orders.length; i++) {
 }
 ```
 
-Para ler esse código, um desenvolvedor precisa compreender a inicialização, a condição e o incremento do loop, o acesso aos elementos por índice, a ramificação condicionada e até a forma como a variável acumuladora externa é atualizada. O que o código realmente pretende fazer cabe em uma única frase — **"calcular a soma dos pedidos concluídos"** —, mas, para entendê-la, é preciso manter quatro contextos diferentes na cabeça ao mesmo tempo.
+Para ler esse código, um desenvolvedor precisa compreender a inicialização, a condição e o incremento do loop, o acesso aos elementos por índice, a ramificação condicionada e até a forma como a variável acumuladora externa é atualizada. O que o código realmente pretende fazer cabe em uma única frase — "calcular a soma dos pedidos concluídos" —, mas, para entendê-la, é preciso manter quatro contextos diferentes na cabeça ao mesmo tempo.
 
 ```typescript
 const total = orders
@@ -98,7 +98,7 @@ Podemos avançar mais um passo.
 const total = sumCompletedOrders(orders);
 ```
 
-Agora, quem lê o código nem sequer precisa saber que esse cálculo percorre um vetor. Resta apenas a intenção de negócio de "calcular o valor total dos pedidos concluídos". Passamos a nos concentrar não em **como (How) o cálculo é feito**, mas em **o que (What) é calculado**.
+Agora, quem lê o código nem sequer precisa saber que esse cálculo percorre um vetor. Resta apenas a intenção de negócio de "calcular o valor total dos pedidos concluídos". Passamos a nos concentrar não em como (How) o cálculo é feito, mas em o que (What) é calculado.
 
 Sob essa perspectiva, percebemos que o código React que escrevemos todos os dias também é uma combinação de inúmeras abstrações.
 
@@ -135,7 +135,7 @@ Então, ao projetar código na prática, em que direção devemos abordar a abst
 
 Quando falamos de abstração, não podemos deixar de abordar o conceito de **nível de abstração (Level of Abstraction)**. Afinal, o que significa dizer que o nível de abstração de um código é "alto" ou "baixo"?
 
-Um **código com baixo nível de abstração** está próximo dos procedimentos concretos executados pelo computador: fazer o parsing de uma string diretamente, percorrer um vetor por índices ou manipular bytes. Ele expõe claramente **como (How)** funciona.
+Um código com baixo nível de abstração está próximo dos procedimentos concretos executados pelo computador: fazer o parsing de uma string diretamente, percorrer um vetor por índices ou manipular bytes. Ele expõe claramente como (How) funciona.
 
 ```tsx
 // 추상화 수준이 낮은 코드
@@ -149,9 +149,9 @@ filteredUsers.forEach(user => {
 });
 ```
 
-Um **código com alto nível de abstração** é expresso na linguagem do domínio de negócio ou da área do problema. Alguns exemplos são `processPayment(order)`, `sendNotification(user, message)` e `validateUserInput(formData)`. Um código com alto nível de abstração revela **o que (What)** faz e esconde como faz.
+Um código com alto nível de abstração é expresso na linguagem do domínio de negócio ou da área do problema. Alguns exemplos são `processPayment(order)`, `sendNotification(user, message)` e `validateUserInput(formData)`. Um código com alto nível de abstração revela **o que (What)** faz e esconde como faz.
 
-Em **Clean Code**, Robert C. Martin organizou esse conceito no princípio de **"um nível de abstração por função (One Level of Abstraction per Function)"**. Quando uma mesma função mistura código de alto e baixo nível, quem a lê precisa decidir a cada linha: "Isto é a lógica principal ou um detalhe de implementação?".
+Em Clean Code, Robert C. Martin organizou esse conceito no princípio de "um nível de abstração por função (One Level of Abstraction per Function)". Quando uma mesma função mistura código de alto e baixo nível, quem a lê precisa decidir a cada linha: "Isto é a lógica principal ou um detalhe de implementação?".
 
 O problema fica claro quando observado em código real.
 
@@ -211,11 +211,11 @@ async function registerUser(name: string, email: string, password: string) {
 
 Todas as instruções falam no mesmo nível de abstração. Cada função de nível inferior fica responsável por como o envio de e-mails é implementado ou qual algoritmo é usado para gerar o hash da senha. Quem lê essa função só precisa se concentrar em um único contexto: "o fluxo completo de cadastro do usuário".
 
-Martin também chama isso de **"regra descendente (The Stepdown Rule)"**. Ao ler o código de cima para baixo, como em uma matéria de jornal, devemos ver o panorama geral no topo e encontrar cada vez mais detalhes conforme descemos.
+Martin também chama isso de "regra descendente (The Stepdown Rule)". Ao ler o código de cima para baixo, como em uma matéria de jornal, devemos ver o panorama geral no topo e encontrar cada vez mais detalhes conforme descemos.
 
-Kent Beck apresentou o mesmo princípio em **Smalltalk Best Practice Patterns** por meio do padrão **Composed Method**. Um método deve ser composto apenas de operações no mesmo nível de abstração, e cada etapa deve ser expressa por uma chamada de método em uma única linha.
+Kent Beck apresentou o mesmo princípio em Smalltalk Best Practice Patterns por meio do padrão Composed Method. Um método deve ser composto apenas de operações no mesmo nível de abstração, e cada etapa deve ser expressa por uma chamada de método em uma única linha.
 
-No fim, todas essas ideias chegam à mesma conclusão: **uma função deve falar em apenas um nível de abstração.** Só esse cuidado já muda visivelmente a legibilidade do código.
+**Uma função deve falar em apenas um nível de abstração.** Só esse cuidado já muda visivelmente a legibilidade do código.
 
 Mas em que direção devemos conduzir a abstração? Devemos partir do concreto ou do abstrato?
 
@@ -238,7 +238,7 @@ Os requisitos atuais são atendidos perfeitamente. Alguns dias depois, porém, a
 
 Nesse instante, o próprio nome `BlueRoundButton` se torna estranho. Até seria possível adicionar uma prop de cor, mas o design já era vulnerável a mudanças porque partira da característica concreta comum de ser "um botão azul e arredondado". (E este ainda é um caso simples. No mundo real, chegam inúmeros requisitos sobre o formato, o tamanho e muitos outros aspectos do botão.)
 
-Quando situações como essa se repetem, percebemos naturalmente uma coisa: **uma abordagem que extrai pontos comuns de requisitos concretos tende a fazer com que até o resultado abstraído reflita apenas os requisitos atuais**.
+Quando situações como essa se repetem, percebemos que, ao extrair pontos comuns de requisitos concretos, até o resultado abstraído tende a refletir apenas os requisitos atuais.
 
 Por isso, prefiro seguir na direção oposta. Em vez de extrair o abstrato a partir do concreto, gosto de **pensar primeiro em peças abstratas e compô-las para criar algo concreto**.
 
@@ -263,7 +263,7 @@ const Toast = ({ message, hasAction, actionLabel, onAction }: ToastProps) => (
 
 O requisito atual é atendido perfeitamente. Alguns dias depois, porém, a pessoa responsável pelo produto pede: "Adicione um ícone à esquerda de acordo com o estado de sucesso ou alerta". Surgem `hasIcon` e `iconName`. Logo chega outro pedido: "Também precisamos de um toast com uma barra de progresso de upload". Mais uma prop, `progress`, é adicionada. Depois de repetir esse processo algumas vezes, `Toast` passa a ter mais de dez props e ainda exige que se decorem regras ocultas sobre **quais combinações são permitidas e quais não são**. (E, na maioria das vezes, essas regras nem sequer ficam registradas em comentários.)
 
-O design era vulnerável a mudanças porque havia partido da **imagem concreta, no momento atual, de "como um toast deve ser"**.
+O design era vulnerável a mudanças porque havia partido da imagem concreta, no momento atual, de "como um toast deve ser".
 
 Quando abordamos o problema pela composição de peças, a história muda.
 
@@ -320,9 +320,9 @@ Depois de ler até aqui, surge naturalmente uma pergunta: com base em que crité
 
 ### Pensar na expressividade
 
-A virtude mais importante de um módulo abstraído é permitir que seu comportamento seja deduzido sem que seja necessário abrir o código-fonte. Kent Beck chamou isso de padrão **"nome que revela intenção (Intention-Revealing Name)"** e afirmou que, se não for possível encontrar um nome conciso, a própria abstração precisa ser repensada.
+A virtude mais importante de um módulo abstraído é permitir que seu comportamento seja deduzido sem que seja necessário abrir o código-fonte. Kent Beck chamou isso de padrão "nome que revela intenção (Intention-Revealing Name)" e afirmou que, se não for possível encontrar um nome conciso, a própria abstração precisa ser repensada.
 
-Temos duas grandes ferramentas para isso: **nomes** e **tipos**.
+Temos duas grandes ferramentas para isso: nomes e tipos.
 
 ```typescript
 // 도대체 뭘 하는 건지 알 수 없는 함수
@@ -336,15 +336,15 @@ Só pelo nome de `calculateDiscountedPrice`, sabemos que a função recebe o pre
 
 Já `calculate(price: number, rate: number): number` não informa o que está sendo calculado, portanto não nos permite prever o resultado. No fim, só conseguimos usá-la depois de abrir o código-fonte, perdendo a vantagem da abstração.
 
-Nesse ponto, vale observar que a própria forma de nomear reflete o nível de abstração. Na programação, nomes de funções costumam ser compostos pela combinação **verbo + substantivo**, e o verbo escolhido revela em que nível de abstração a função opera.
+Nesse ponto, vale observar que a própria forma de nomear reflete o nível de abstração. Na programação, nomes de funções costumam ser compostos pela combinação verbo + substantivo, e o verbo escolhido revela em que nível de abstração a função opera.
 
 > No entanto, o verbo sozinho não determina o nível de abstração. O substantivo que o acompanha — isto é, o contexto do domínio — determina o nível final
 
-Existem verbos frequentemente usados em níveis de abstração **baixos**, como `parse`, `encode`, `decode`, `serialize`, `read`, `write`, `push`, `pop`, `convert` e `transform`. Essas palavras sugerem uma transformação física dos dados ou uma manipulação direta da estrutura de dados.
+Existem verbos frequentemente usados em níveis de abstração baixos, como `parse`, `encode`, `decode`, `serialize`, `read`, `write`, `push`, `pop`, `convert` e `transform`. Essas palavras sugerem uma transformação física dos dados ou uma manipulação direta da estrutura de dados.
 
 No nível intermediário, aparecem verbos como `get`, `save`, `load` e `validate`. São operações técnicas, mas seu propósito já se revela até certo ponto.
 
-Em níveis de abstração **altos**, são usados verbos como `register`, `refund`, `confirm`, `cancel` e `submit`. Essas palavras pertencem à linguagem do domínio de negócio. Elas não revelam nenhum dos procedimentos técnicos internos, expressando apenas **as ações do usuário ou os processos de negócio**.
+Em níveis de abstração altos, são usados verbos como `register`, `refund`, `confirm`, `cancel` e `submit`. Essas palavras pertencem à linguagem do domínio de negócio. Elas não revelam nenhum dos procedimentos técnicos internos, expressando apenas as ações do usuário ou os processos de negócio.
 
 ```typescript
 // 낮은 수준: 기술적 동작이 드러남
@@ -360,7 +360,7 @@ function registerUser(form: RegistrationForm): Promise<User>;
 function refundPayment(orderId: OrderId, amount: Money): Promise<Refund>;
 ```
 
-Em **Clean Code**, Robert C. Martin afirmou que **"um nome longo e descritivo é melhor que um nome curto e enigmático"**. Ele também apresentou o princípio **"use uma palavra por conceito"**, pois, se misturarmos `fetch`, `retrieve` e `get` para operações no mesmo contexto, quem lê ficará em dúvida: "Essas três operações são diferentes?".
+Em Clean Code, Robert C. Martin afirmou que "um nome longo e descritivo é melhor que um nome curto e enigmático". Ele também apresentou o princípio "use uma palavra por conceito", pois, se misturarmos `fetch`, `retrieve` e `get` para operações no mesmo contexto, quem lê ficará em dúvida: "Essas três operações são diferentes?".
 
 O mesmo princípio se aplica diretamente à nomenclatura de componentes e hooks do React.
 
@@ -392,7 +392,7 @@ Hooks customizados usam o prefixo `use` para seguir as regras do React e permite
 
 > Jeff Atwood, responsável pelo [Coding Horror](https://blog.codinghorror.com/), já apontou o problema do sufixo `Manager`. O nome `UrlManager` não revela se sua função é manter um pool de URLs, validá-las ou criá-las. Nomes como `UrlBuilder`, `UrlValidator` e `UrlPool`, que revelam papéis específicos, são muito melhores. Um nome vago pode ser um sinal de que a própria responsabilidade do módulo é vaga.
 
-No fim das contas, um bom nome é **aquele que informa imediatamente a quem lê em que nível de abstração o código opera**.
+No fim das contas, um bom nome é aquele que informa imediatamente a quem lê em que nível de abstração o código opera.
 
 
 ### Projetar intencionalmente o grau de liberdade das entradas
@@ -413,7 +413,7 @@ const Button = (props: ComponentProps<"button">) => {
 
 O primeiro botão aceita apenas `children`. Não é possível configurar `onClick`, `type` nem `disabled`. Em compensação, quem o usa não precisa tomar nenhuma decisão.
 
-O segundo botão aceita todos os atributos do elemento `button`. Ele oferece muita liberdade, mas quem o utiliza precisa decidir quais, entre dezenas de props, deve usar. Eu descrevo essa situação dizendo que **"o componente obriga o desenvolvedor a pensar"**.
+O segundo botão aceita todos os atributos do elemento `button`. Ele oferece muita liberdade, mas quem o utiliza precisa decidir quais, entre dezenas de props, deve usar. Eu descrevo essa situação dizendo que "o componente obriga o desenvolvedor a pensar".
 
 Não há uma resposta certa. Precisamos encontrar o nível adequado de acordo com o propósito e os usuários do módulo. Para o botão básico de um design system, pode ser melhor preservar a consistência com Props limitadas; para um componente utilitário genérico, pode ser melhor oferecer flexibilidade.
 
@@ -510,34 +510,34 @@ const formatUserName = (
 };
 ```
 
-Se chegamos a essa situação, a solução é clara: colocar o código abstraído novamente inline em cada caso de uso, remover de cada um o que for desnecessário e, quando o verdadeiro ponto em comum se revelar no código já limpo, abstrair outra vez. **"O avanço mais rápido é voltar atrás."**
+Se chegamos a essa situação, a solução é clara: colocar o código abstraído novamente inline em cada caso de uso, remover de cada um o que for desnecessário e, quando o verdadeiro ponto em comum se revelar no código já limpo, abstrair outra vez. "O avanço mais rápido é voltar atrás."
 
-Então, quando devemos abstrair? Os **sinais de abstração** que percebo são mais ou menos estes.
+Então, quando devemos abstrair? Os sinais de abstração que percebo são mais ou menos estes.
 
 - **A consistência está se perdendo**: Embora a lógica seja a mesma, em alguns componentes ela fica inline e, em outros, é separada em uma função. A mesma lógica de cálculo está espalhada por toda parte.
 - **A estrutura interna está desnecessariamente exposta ao exterior**: O chamador precisa lidar, um por um, com detalhes de implementação que não deveria conhecer.
 - **O procedimento interno continua exposto**: O módulo não consegue ocultar seus próprios procedimentos, e quem o utiliza precisa segui-los diretamente.
 
-O problema é que, embora detectar esses sinais costume ser simples, **na prática é fácil ignorá-los e se concentrar em atender a requisitos mais "importantes"**. Quando estamos sob pressão de prazos ou concentrados em implementar funcionalidades, pensamos: "Por enquanto funciona; organizo depois" — e esse depois raramente chega.
+O problema é que, embora detectar esses sinais costume ser simples, na prática é fácil ignorá-los e se concentrar em atender a requisitos mais "importantes". Quando estamos sob pressão de prazos ou concentrados em implementar funcionalidades, pensamos: "Por enquanto funciona; organizo depois" — e esse depois raramente chega.
 
-Outro ponto importante é **manter critérios de abstração consistentes**. Se o mesmo tipo de lógica fica inline em um lugar da codebase, separado em uma função em outro e extraído para um hook customizado em outro, quem começa a ler o código se pergunta: "Existe alguma intenção nessa diferença?". Abstraindo ou não, a equipe precisa adotar critérios consistentes.
+Também é preciso manter critérios de abstração consistentes. Se o mesmo tipo de lógica fica inline em um lugar da codebase, separado em uma função em outro e extraído para um hook customizado em outro, quem começa a ler o código se pergunta: "Existe alguma intenção nessa diferença?". Abstraindo ou não, a equipe precisa adotar critérios consistentes.
 
 Também vale lembrar, nesse contexto, a **"lei das abstrações com vazamento (The Law of Leaky Abstractions)"**, apresentada por Joel Spolsky em 2002. Essa lei diz que, embora uma abstração tente esconder uma implementação complexa, os detalhes dessa implementação acabam vazando (leak) para fora. Em outras palavras, uma abstração é projetada para que seus usuários não precisem conhecer a implementação interna, mas surgem situações em que só é possível usá-la corretamente conhecendo-a.
 
-O TCP abstrai uma rede instável como se fosse uma conexão confiável, mas, quando um cabo é desconectado, essa abstração se rompe. O React abstrai as atualizações de UI de forma declarativa, mas, para otimizar novas renderizações, acabamos precisando compreender seu funcionamento interno. Como não existe abstração perfeita, ao criar uma também precisamos pensar: **"O usuário conseguirá reagir quando esta abstração se romper?"**
+O TCP abstrai uma rede instável como se fosse uma conexão confiável, mas, quando um cabo é desconectado, essa abstração se rompe. O React abstrai as atualizações de UI de forma declarativa, mas, para otimizar novas renderizações, acabamos precisando compreender seu funcionamento interno. Como não existe abstração perfeita, ao criar uma também precisamos pensar: "O usuário conseguirá reagir quando esta abstração se romper?"
 
-No fim, **"a abstração economiza nosso tempo de trabalho, mas não economiza nosso tempo de aprendizado."**
+No fim, "a abstração economiza nosso tempo de trabalho, mas não economiza nosso tempo de aprendizado."
 
 
-## A abstração é algo que se internaliza
+## Algo que se internaliza
 
-Certa vez, conversei com um colega sobre abstração, e uma observação feita naquele momento me marcou: detectar sinais de abstração e separar o código no nível adequado, na hora certa, é, no fim das contas, uma questão de **intuição**.
+Certa vez, conversei com um colega sobre abstração, e uma observação feita naquele momento me marcou: detectar sinais de abstração e separar o código no nível adequado, na hora certa, é, no fim das contas, uma questão de intuição.
 
 É claro que os princípios discutidos anteriormente — manter o mesmo nível de abstração, dar bons nomes e projetar o grau de liberdade das entradas — são importantes. Porém, tentar lembrar cada um deles enquanto escrevemos código e ponderar conscientemente "Devo separar isto ou não?" pode acabar interrompendo nosso fluxo. Assim como pensar no ângulo do cotovelo ao lançar um jab durante uma luta pode fazer alguém perder o momento certo, ao programar a abstração também deve surgir de uma intuição natural, não de um julgamento consciente.
 
 Há momentos em que estamos escrevendo código e de repente sentimos certa rejeição: "Parece que esta lógica não deveria estar aqui" ou "Parece que este componente sabe coisas demais". Essa sensação é justamente um sinal de abstração, e internalização é a capacidade de detectá-lo e reagir a ele naturalmente.
 
-Mas essa intuição não surge da noite para o dia. Só depois de estudar inúmeros padrões, ler códigos variados e passar pessoalmente por muitas tentativas e erros é que a sensação de **"acho que isto precisa ser separado"** começa a aparecer com naturalidade. Se, mais tarde, um colega perguntar "Por que você separou isto?" e conseguirmos explicar naturalmente "Eu separei porque se trata de X", significa que esse conhecimento foi internalizado.
+Mas essa intuição não surge da noite para o dia. Só depois de estudar inúmeros padrões, ler códigos variados e passar pessoalmente por muitas tentativas e erros é que a sensação de "acho que isto precisa ser separado" começa a aparecer com naturalidade. Se, mais tarde, um colega perguntar "Por que você separou isto?" e conseguirmos explicar naturalmente "Eu separei porque se trata de X", significa que esse conhecimento foi internalizado.
 
 Acho que o mesmo vale para qualquer área. Quando tentamos fazer algo bem apenas decorando regras, tomar decisões se torna ainda mais difícil. No fim, precisamos preservar o fluxo geral e deixar que os detalhes sejam preenchidos naturalmente. E essa naturalidade nasce da variedade de padrões e experiências que acumulamos no dia a dia.
 
@@ -549,11 +549,11 @@ Na programação, abstrair é esconder a complexidade para fazê-la parecer simp
 Retomando os pontos que devemos lembrar para criar uma boa abstração:
 
 - Como premissa básica, não devemos abstrair prematuramente; devemos separar apenas quando surgirem sinais claros.
-- Uma função deve falar em apenas **um nível de abstração**.
-- Devemos **expressar** o comportamento suficientemente por meio de nomes e tipos, para que o código possa ser usado sem que seja necessário abrir seu código-fonte.
-- Devemos **projetar intencionalmente** o grau de liberdade das entradas de acordo com o propósito e os usuários do módulo.
-- Em vez de acrescentar coisas sobre uma abstração errada, devemos ter **a coragem de desfazê-la e recomeçar**.
-- E devemos **internalizar padrões variados** até que tudo isso surja naturalmente, sem esforço consciente.
+- Uma função deve falar em apenas um nível de abstração.
+- Devemos expressar o comportamento suficientemente por meio de nomes e tipos, para que o código possa ser usado sem que seja necessário abrir seu código-fonte.
+- Devemos projetar intencionalmente o grau de liberdade das entradas de acordo com o propósito e os usuários do módulo.
+- Em vez de acrescentar coisas sobre uma abstração errada, devemos ter a coragem de desfazê-la e recomeçar.
+- E devemos internalizar padrões variados até que tudo isso surja naturalmente, sem esforço consciente.
 
 É claro que o que apresentei neste texto não é a única resposta correta. O nível adequado de abstração pode variar de acordo com o contexto de negócio, a composição da equipe e a natureza do projeto. Ainda assim, se existe uma coisa que não muda, é que o objetivo final da abstração consiste em **criar um código fácil para as pessoas compreenderem**.
 

@@ -6,13 +6,13 @@ date: "2026-05-26"
 updatedAt: "2026-10-08"
 locale: zh-CN
 translationOf: '260526'
-sourceHash: 182bb75afe619d0d97875b8a9abbc855d796bdf96b4c9aaf93ff0695021afce5
+sourceHash: 150c3ed340cccdc65eb79f66d201e81f5522ebced49781a4ca9d24548888bff1
 categories: AI 开发工具 Claude MCP CodeGraph
 description: "将降低 AI 编程智能体查找相关代码成本的工具分为四个层级进行比较，梳理 Repomix 等上下文打包、Aider 的 tree-sitter 仓库地图、CodeGraph 知识图谱，以及 Serena 等基于 LSP 的工具分别能理解代码到什么程度。"
 keywords: "代码智能, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider repo map, AI 编程智能体 节省 token"
 ---
 
-这篇文章想聊聊：**降低 AI 编程智能体查找相关代码成本的这些工具，彼此到底有什么不同**。
+这篇文章想聊聊：降低 AI 编程智能体查找相关代码成本的这些工具，彼此到底有什么不同。
 
 本文写给这样的开发者：看到智能体在大型代码库中反复 grep 和读取文件、不断消耗 token，正在犹豫该接入 Repomix、CodeGraph、Serena 中的哪一种。这些工具按对代码理解的深度，分为 context packing、tree-sitter repo map、知识图谱、LSP 四个层级，每个层级降低检索成本的位置各不相同。知识图谱附上开发方的基准测试，其余三个层级附上在这个博客仓库上测得的结果。
 
@@ -25,12 +25,14 @@ keywords: "代码智能, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider
 
 不过，“成本”指的并不是一样东西。模型处理的 token、tool call 的次数，以及工作结束后仍留在 context window 里的 token，三者各自变化。本文逐个层级来看它减少的是这三者中的哪一个。
 
-笔者按照工具对代码理解的深度，把这些尝试分为以下四个层级（tier）。业界并没有既定的分类，这一划分是笔者自己整理的。本文的实测数值，都是 2026-10-08 在本仓库的提交 `36e5cfa` 上得到的，token 用 tiktoken 的 `o200k_base` 计数。它与 Claude 的 tokenizer 数值不同，因此用于比较，而不是当作绝对值。
+笔者按照工具对代码理解的深度，把这些尝试分为以下四个层级（tier）。业界并没有既定的分类，这一划分是笔者自己整理的。
+
+本文的实测数值，都是 2026-10-08 在本仓库的提交 `36e5cfa` 上得到的，token 用 tiktoken 的 `o200k_base` 计数。它与 Claude 的 tokenizer 数值不同，因此用于比较，而不是当作绝对值。
 
 
-### 上下文打包
+## 上下文打包
 
-最简单的方案是：“**把所有内容都塞进一个 context window。**”既不建图，也不做索引，只是把整个仓库序列化为一大块文本，再整体交给模型。
+最简单的方案是：“把所有内容都塞进一个 context window。”既不建图，也不做索引，只是把整个仓库序列化为一大块文本，再整体交给模型。
 
 代表性工具是 **Repomix**。它的默认输出格式是 XML，README 附上了 Anthropic 关于 XML 标签的文档链接。它同时提供 CLI、Web、浏览器扩展与 MCP server。
 
@@ -40,7 +42,9 @@ keywords: "代码智能, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider
 
 减少的幅度需要小心解读。[rtk README](https://github.com/rtk-ai/rtk/blob/8533612180c60efbcb5827c7db4e910aba096705/README.md#L66-L70) 写着能把 Bash 输出最多减少 90%，随即补充说这并不等于账单减少 90%。从模型的角度看，命令输出只是输入 token 的一部分，而输入 token 又只是账单的一部分，所以每经过一步都会被稀释。[官方网站](https://www.rtk-ai.app/) 主打的数字是：在 rtk 改写执行的命令上平均减少 56%。如果说前面的工具减少的是输入的文本，rtk 减少的则是作为 tool call 结果返回的文本。
 
-这一层级的局限是：**大型仓库会触及 token 上限**。仅打包这个博客 `src/` 中的 109 个文件，就有 94,596 tokens。这个量还能放进窗口，但如果是有数千个文件的仓库，很快就会触及上限。Repomix 用 `--compress` 来应对这个问题。根据 [README](https://github.com/yamadashy/repomix/blob/8d6429121e98ed178e4d3a975c2bdbbecc958c4a/README.md#L797-L831)，它用 Tree-sitter 保留函数与类的签名，丢弃实现主体。
+**这一层级的局限是大型仓库会触及 token 上限**。仅打包这个博客 `src/` 中的 109 个文件，就有 94,596 tokens。这个量还能放进窗口，但如果是有数千个文件的仓库，很快就会触及上限。
+
+Repomix 用 `--compress` 来应对这个问题。根据 [README](https://github.com/yamadashy/repomix/blob/8d6429121e98ed178e4d3a975c2bdbbecc958c4a/README.md#L797-L831)，它用 Tree-sitter 保留函数与类的签名，丢弃实现主体。
 
 ```bash
 # repomix 1.18.1, 이 리포 커밋 36e5cfa, 2026-10-08
@@ -51,9 +55,9 @@ npx -y repomix@1.18.1 src --compress -o out.xml   # Total Tokens: 30,320 tokens
 减少了 68%。注释会原样保留，因此 JSDoc 较长的 `visit-counter.ts` 只从 1,642 降到约 1,220 tokens，仅减少 26%。压缩结果中保留了 import 语句和签名，但函数体内的调用会消失。哪个文件引入了什么，从文本中看得出来，但无法询问谁调用谁。因此，这一层级与下一层级的边界，与其说在于是否看得到语法，不如说在于能否就关系发问。
 
 
-### tree-sitter 仓库地图
+## tree-sitter 仓库地图
 
-下一个层级利用 **tree-sitter** 分析代码结构，但不会另外启动 index server。
+下一个层级利用 tree-sitter 分析代码结构，但不会另外启动 index server。
 
 这一层级的工具所使用的 tree-sitter，构建的是用树形结构表示源代码结构的 **CST**（Concrete Syntax Tree）。[tree-sitter 官方文档](https://tree-sitter.github.io/tree-sitter/) 也写着它构建的是 concrete syntax tree。这是一棵连括号和标点都保留为节点的树，下面这些工具处理的也正是这棵树。
 
@@ -89,9 +93,9 @@ gpt-4o 的输入上限是 128k，所以 1/8 被截到 4,096；聊天为空，map
 同一层级里还有一个值得一提的工具：**ast-grep**（`ast-grep/ast-grep`）。它是基于 tree-sitter 的结构化搜索与 rewrite CLI，匹配的是语法树节点而不是文本。例如，`console.log($A)` 这个模式会抓住所有以单个参数调用 `console.log` 的地方，不管换行和空白长什么样。它抓住的是相同的语法结构。它不知道 `$A` 的类型，也不知道 `console` 这个名字从哪里来。另外还有 `ast-grep-mcp` server，可以让智能体用结构化搜索代替文本 grep。
 
 
-### 知识图谱
+## 知识图谱
 
-第三个层级更进一步：**预先解析整个代码库，构建知识图谱并保存到磁盘**，智能体再向保存好的图谱发出查询。最受关注的例子是名为 **CodeGraph** 的工具。
+第三个层级更进一步：预先解析整个代码库，构建知识图谱并保存到磁盘，智能体再向保存好的图谱发出查询。最受关注的例子是名为 **CodeGraph** 的工具。
 
 [CodeGraph README](https://github.com/colbymchenry/codegraph/blob/b635dd467f0578926a9c01a37b9d28d2b26689f1/README.md) 描述的结构很简单。用 tree-sitter 解析代码，提取 symbol、边与文件信息，并把它们保存到本地 SQLite 数据库中。名称搜索通过 SQLite 的 FTS5 索引完成。智能体通过 MCP 向这张图发问。README 描述的步骤中没有出现 LLM。因此笔者认为，这种提取是确定性的（deterministic），也就是同样的代码总会得到同样的结果。
 
@@ -107,16 +111,18 @@ gpt-4o 的输入上限是 128k，所以 1/8 被截到 4,096；聊天为空，map
 
 README 也记录了方向相反的数字。处理的 token 减少了，但在多轮会话结束时，仍留在 context window 中的 retrieval 结果，在 7 个仓库整体上 CodeGraph 一方多出约 80%。各仓库之间差距很大，仅 VS Code 一个仓库就是 67k 对 18k tokens，约 3.7 倍。原因是它一次返回密集的原文，而这些原文会原样留在窗口里。CodeGraph 以窗口中留存更多为代价，减少了 tool call 和处理的 token。
 
-**Cursor** 走了另一条路，后来又改变了方向。[2026 年 1 月 Cursor 博客](https://cursor.com/blog/secure-codebase-indexing) 介绍的索引不是语法图，而是**基于向量嵌入的语义搜索**。它在本地把文件切成 chunk，用 Merkle tree 哈希与服务器同步，并把 chunk 转成嵌入，用于语义搜索。2026 年 7 月，Cursor 的 Community Support Engineer 在[论坛](https://forum.cursor.com/t/what-do-you-think-about-cursor-removing-the-codebase-indexing-settings/165899)上回答：“Semantic/embeddings indexing is being turned down in favor of grep-based retrieval”。同一帖子里，另一位员工写道，随着模型越来越会用 grep，以前的语义搜索路径已不再有实质帮助。现在的 [Cursor 文档](https://cursor.com/docs/context/codebase-indexing) 写着：Instant Grep 在本机构建并查询索引，不为搜索保存代码库的嵌入。
+**Cursor** 走了另一条路，后来又改变了方向。[2026 年 1 月 Cursor 博客](https://cursor.com/blog/secure-codebase-indexing) 介绍的索引不是语法图，而是基于向量嵌入的语义搜索。它在本地把文件切成 chunk，用 Merkle tree 哈希与服务器同步，并把 chunk 转成嵌入，用于语义搜索。2026 年 7 月，Cursor 的 Community Support Engineer 在[论坛](https://forum.cursor.com/t/what-do-you-think-about-cursor-removing-the-codebase-indexing-settings/165899)上回答：“Semantic/embeddings indexing is being turned down in favor of grep-based retrieval”。同一帖子里，另一位员工写道，随着模型越来越会用 grep，以前的语义搜索路径已不再有实质帮助。现在的 [Cursor 文档](https://cursor.com/docs/context/codebase-indexing) 写着：Instant Grep 在本机构建并查询索引，不为搜索保存代码库的嵌入。
 
 
-### LSP
+## LSP
 
-最后一个层级**直接依赖语言服务器**。如果说 tree-sitter 知道“symbol 存在”，那么 LSP 知道“这个 symbol 是什么”。
+最后一个层级直接依赖语言服务器。如果说 tree-sitter 知道“symbol 存在”，那么 LSP 知道“这个 symbol 是什么”。
 
 **[LSP](https://microsoft.github.io/language-server-protocol/)**（Language Server Protocol）是一种基于 JSON-RPC 的开放协议，用来标准化编辑器与语言分析工具（代码补全、跳转到定义、查找引用、重构等）之间的通信。2016 年，[Microsoft、Red Hat、Codenvy 宣布了合作](https://www.redhat.com/en/about/press-releases/red-hat-codenvy-and-microsoft-collaborate-language-server-protocol)。核心思路是：“不要为每个编辑器重新实现语言分析器，而是每种语言放一个服务器，让所有编辑器都去问它。”rust-analyzer 和 Python 的 pyright 是 LSP 服务器，而 TypeScript 使用的是 typescript-language-server，它用 LSP 包装了使用自有协议的 `tsserver`。
 
-**Serena**（`oraios/serena`）是属于这一层级的 MCP server。截至 2026-10-08 有 30,093 stars，仓库创建于 2025 年 3 月。Serena 的核心思路可以用一句话概括：**以 symbol 为单位给智能体看代码。** 主要工具有 `find_symbol`、`find_referencing_symbols`、`get_symbols_overview` 等。后端可以二选一：默认是实现了 LSP 的语言服务器（免费/开源），另一个选项是利用 JetBrains IDE 代码分析的付费插件（提供免费试用）。
+**Serena**（`oraios/serena`）是属于这一层级的 MCP server。截至 2026-10-08 有 30,093 stars，仓库创建于 2025 年 3 月。**Serena 以 symbol 为单位给智能体看代码**。主要工具有 `find_symbol`、`find_referencing_symbols`、`get_symbols_overview` 等。
+
+后端可以二选一：默认是实现了 LSP 的语言服务器（免费/开源），另一个选项是利用 JetBrains IDE 代码分析的付费插件（提供免费试用）。
 
 在本仓库里测一下，就能看出差异从哪里来。笔者用两种方式查找了过滤非公开文章的 `isHiddenPost`（`src/lib/filter-posts.ts:12`）的使用位置。文本这一侧是 grep。
 
@@ -163,7 +169,7 @@ Serena 会给每个引用附上[前后各 1 行](https://github.com/oraios/seren
 
 ## 总结
 
-总之，四个层级按对代码理解的深度区分，减少的成本也各不相同。context packing 把代码作为文本交出去，即使加上 `--compress` 也只保留到语法，减少的是输入的 token。tree-sitter repo map 知道 symbol 存在，用预算给输入的 token 设上限，至于用什么填满这个上限，则由那一刻的对话决定。知识图谱预先保存关系，减少 tool call 和处理的 token，但按厂商自己的测量，留在窗口里的量反而增加了。LSP 连 symbol 是什么都知道，在这个仓库里，它不返回文档中的同名内容，但给每个结果都附上了元数据。节省之处不在搜索结果，而在其后的阅读。
+总之，四个层级按对代码理解的深度区分，减少的成本也各不相同。context packing 把代码作为文本交出去，即使加上 `--compress` 也只保留到语法，减少的是输入的 token。tree-sitter repo map 知道 symbol 存在，用预算给输入的 token 设上限，至于用什么填满这个上限，则由那一刻的对话决定。知识图谱预先保存关系，减少 tool call 和处理的 token，但按厂商自己的测量，留在窗口里的量反而增加了。LSP 连 symbol 是什么都知道，在这个仓库里，它不返回文档中的同名内容，但给每个结果都附上了元数据。节省之处与其说在搜索结果，不如说在其后的阅读。
 
 所以，笔者在挑选工具时，比起层级有多深，会先看现在出问题的是哪一种成本。窗口小而会话长，就看留存的量；往返慢，就看 tool call 次数；如果仓库里文档和代码共用同样的名字，就看看到 grep 结果后还要多读多少文件。笔者把 Cursor 拿掉基于嵌入的语义搜索、改用本地文本索引（Instant Grep）这件事，也读作“昂贵的索引不一定总胜过模型自身的检索能力”的信号。
 

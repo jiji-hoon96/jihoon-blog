@@ -9,10 +9,10 @@ description: "Cuatro niveles de herramientas que abaratan la búsqueda de códig
 keywords: "inteligencia de código, CodeGraph, Serena MCP, tree-sitter, LSP, Repomix, Aider repo map, ahorro de tokens agente de IA"
 locale: es
 translationOf: '260526'
-sourceHash: 182bb75afe619d0d97875b8a9abbc855d796bdf96b4c9aaf93ff0695021afce5
+sourceHash: 150c3ed340cccdc65eb79f66d201e81f5522ebced49781a4ca9d24548888bff1
 ---
 
-En esta entrada quiero hablar de **en qué se diferencian entre sí las herramientas que reducen el costo de que un agente de programación con IA encuentre el código relevante**.
+En esta entrada quiero hablar de en qué se diferencian entre sí las herramientas que reducen el costo de que un agente de programación con IA encuentre el código relevante.
 
 Este artículo es para desarrolladores que han visto a un agente gastar tokens repitiendo grep y lecturas de archivos en una base de código grande, y que dudan qué herramienta añadir, como Repomix, CodeGraph o Serena. Estas herramientas se dividen en cuatro niveles según lo profundamente que entienden el código (context packing, el repo map de tree-sitter, el grafo de conocimiento y LSP), y cada nivel reduce el costo de búsqueda en un lugar distinto. Para el grafo de conocimiento incluyo el benchmark de su creador; para los otros tres niveles, mediciones hechas en el propio repositorio de este blog.
 
@@ -25,12 +25,14 @@ Antes de cambiar código, un agente primero busca dónde está el código releva
 
 Pero "costo" no designa una sola cosa. Los tokens que procesó el modelo, el número de tool calls y los tokens que siguen en la context window cuando termina el trabajo se mueven por separado. En cada nivel, este artículo mira cuál de los tres reduce.
 
-Divido estos intentos en los cuatro niveles (tiers) de abajo, según lo profundamente que cada herramienta entiende el código. No hay una clasificación establecida en la industria; la agrupación es mía. Todos los valores medidos en este artículo se obtuvieron el 2026-10-08 en el commit `36e5cfa` de este repositorio, y los tokens se contaron con `o200k_base` de tiktoken. Los valores difieren de los del tokenizador de Claude, así que sirven para comparar, no como cifras absolutas.
+Divido estos intentos en los cuatro niveles (tiers) de abajo, según lo profundamente que cada herramienta entiende el código. No hay una clasificación establecida en la industria; la agrupación es mía.
+
+Todos los valores medidos en este artículo se obtuvieron el 2026-10-08 en el commit `36e5cfa` de este repositorio, y los tokens se contaron con `o200k_base` de tiktoken. Los valores difieren de los del tokenizador de Claude, así que sirven para comparar, no como cifras absolutas.
 
 
-### Empaquetado de contexto
+## Empaquetado de contexto
 
-La solución más simple parte de la idea: "**meterlo todo en una sola context window**". No construye grafos ni hace indexación. Simplemente serializa todo el repositorio en un bloque de texto y se lo entrega entero al modelo.
+La solución más simple parte de la idea: "meterlo todo en una sola context window". No construye grafos ni hace indexación. Simplemente serializa todo el repositorio en un bloque de texto y se lo entrega entero al modelo.
 
 La herramienta representativa es **Repomix**. Su formato de salida por defecto es XML, y su README enlaza la documentación de Anthropic sobre etiquetas XML. Tiene CLI, versión web, extensión de navegador y servidor MCP.
 
@@ -40,7 +42,9 @@ La ventaja de **GitIngest** es que no requiere instalación. Si cambias `github.
 
 La magnitud de la reducción hay que leerla con cuidado. El [README de rtk](https://github.com/rtk-ai/rtk/blob/8533612180c60efbcb5827c7db4e910aba096705/README.md#L66-L70) dice que reduce la salida de Bash hasta en un 90%, y añade enseguida que eso no significa reducir la factura un 90%. Desde el lado del modelo, la salida de un comando es parte de los tokens de entrada, y los tokens de entrada son parte de la factura, así que la reducción se diluye en cada paso. La cifra que destaca el [sitio oficial](https://www.rtk-ai.app/) es un 56% de media, en los comandos que rtk reescribe. Si las herramientas anteriores reducen el texto que entra, rtk reduce el texto que vuelve como resultado de las tool calls.
 
-El límite de este nivel es que **los repositorios grandes chocan con el tope de tokens**. Empaquetar solo los 109 archivos del `src/` de este blog ya da 94.596 tokens. Eso todavía cabe en la ventana, pero un repositorio con miles de archivos llegaría al límite enseguida. Repomix responde a esto con `--compress`. Según el [README](https://github.com/yamadashy/repomix/blob/8d6429121e98ed178e4d3a975c2bdbbecc958c4a/README.md#L797-L831), usa Tree-sitter para conservar las firmas de funciones y clases y descartar los cuerpos de implementación.
+**El límite de este nivel es que los repositorios grandes chocan con el tope de tokens.** Empaquetar solo los 109 archivos del `src/` de este blog ya da 94.596 tokens. Eso todavía cabe en la ventana, pero un repositorio con miles de archivos llegaría al límite enseguida.
+
+Repomix responde a esto con `--compress`. Según el [README](https://github.com/yamadashy/repomix/blob/8d6429121e98ed178e4d3a975c2bdbbecc958c4a/README.md#L797-L831), usa Tree-sitter para conservar las firmas de funciones y clases y descartar los cuerpos de implementación.
 
 ```bash
 # repomix 1.18.1, 이 리포 커밋 36e5cfa, 2026-10-08
@@ -51,9 +55,9 @@ npx -y repomix@1.18.1 src --compress -o out.xml   # Total Tokens: 30,320 tokens
 Se redujo un 68%. Los comentarios se quedan, así que `visit-counter.ts`, con JSDoc largo, solo pasó de 1.642 a unos 1.220 tokens, un 26%. La versión comprimida conserva las sentencias import y las firmas, pero desaparecen las llamadas dentro de los cuerpos de las funciones. En el texto se ve qué archivo importa qué, pero no se puede preguntar quién llama a quién. Por eso la frontera entre este nivel y el siguiente está menos en si la herramienta ve la sintaxis que en si se le pueden preguntar relaciones.
 
 
-### Mapa del repositorio con tree-sitter
+## Mapa del repositorio con tree-sitter
 
-El siguiente nivel usa **tree-sitter** para analizar la estructura del código, pero sin levantar un servidor de índices aparte.
+El siguiente nivel usa tree-sitter para analizar la estructura del código, pero sin levantar un servidor de índices aparte.
 
 Lo que construye tree-sitter, la herramienta en la que se apoya este nivel, es un **CST (Concrete Syntax Tree)**, un árbol que representa la estructura del código fuente. La [documentación oficial de tree-sitter](https://tree-sitter.github.io/tree-sitter/) también dice que construye un concrete syntax tree. Es un árbol que conserva como nodos incluso los paréntesis y la puntuación, y es el árbol con el que trabajan las herramientas de abajo.
 
@@ -89,9 +93,9 @@ El límite de entrada de gpt-4o es de 128k, así que un octavo se recortó a 4.0
 Hay una herramienta más que vale la pena mencionar en este nivel: **ast-grep** (`ast-grep/ast-grep`). Es una CLI de búsqueda estructural y rewrite basada en tree-sitter, y hace coincidir nodos del árbol sintáctico en lugar de texto. Por ejemplo, el patrón `console.log($A)` atrapa todas las llamadas a `console.log` con un solo argumento, sin importar cómo sean los saltos de línea o los espacios. Lo que atrapa es la misma estructura sintáctica. No sabe el tipo de `$A` ni de dónde viene el nombre `console`. También existe un servidor `ast-grep-mcp`, con el que se puede hacer que un agente use búsqueda estructural en lugar de grep de texto.
 
 
-### Knowledge Graph
+## Knowledge Graph
 
-El tercer nivel va un paso más allá. **Parsea de antemano toda la base de código, construye un grafo de conocimiento y lo guarda en disco**; luego el agente lanza consultas a ese grafo guardado. El ejemplo del que más se habla es una herramienta llamada **CodeGraph**.
+El tercer nivel va un paso más allá. Parsea de antemano toda la base de código, construye un grafo de conocimiento y lo guarda en disco; luego el agente lanza consultas a ese grafo guardado. El ejemplo del que más se habla es una herramienta llamada **CodeGraph**.
 
 La estructura que describe el [README de CodeGraph](https://github.com/colbymchenry/codegraph/blob/b635dd467f0578926a9c01a37b9d28d2b26689f1/README.md) es sencilla. Parsea el código con tree-sitter para extraer símbolos, aristas e información de archivos, y los guarda en una base de datos SQLite local. La búsqueda por nombre pasa por el índice FTS5 de SQLite. El agente consulta este grafo a través de MCP. En los pasos que describe el README no aparece ningún LLM. Por eso entiendo que esta extracción es determinista (deterministic), es decir, que el mismo código siempre da el mismo resultado.
 
@@ -107,16 +111,18 @@ El tamaño del ahorro no siguió al tamaño del repositorio. En las preguntas en
 
 El README también registra una cifra en sentido contrario. Los tokens procesados bajan, pero al final de una sesión de varios turnos, los resultados de retrieval que siguen en la context window son alrededor de un 80% mayores del lado de CodeGraph en el conjunto de los 7 repositorios. La diferencia varía según el repositorio; solo en VS Code son 67k frente a 18k tokens, unas 3,7 veces. Devuelve el texto fuente denso de una vez, y ese texto se queda en la ventana. CodeGraph redujo las tool calls y los tokens procesados a cambio de dejar más en la ventana.
 
-**Cursor** tomó otro camino y luego cambió de rumbo. La indexación que describía la [entrada del blog de Cursor de enero de 2026](https://cursor.com/blog/secure-codebase-indexing) no era un grafo sintáctico sino **búsqueda semántica basada en embeddings vectoriales**. Dividía los archivos en chunks localmente, se sincronizaba con el servidor mediante hashes de Merkle tree y convertía los chunks en embeddings para la búsqueda semántica. En julio de 2026, un Community Support Engineer de Cursor respondió en el [foro](https://forum.cursor.com/t/what-do-you-think-about-cursor-removing-the-codebase-indexing-settings/165899): "Semantic/embeddings indexing is being turned down in favor of grep-based retrieval". En el mismo hilo, otro miembro del equipo escribió que, a medida que los modelos aprendieron a usar bien grep, la antigua ruta de búsqueda semántica dejó de ayudar de forma significativa. Hoy la [documentación de Cursor](https://cursor.com/docs/context/codebase-indexing) dice que Instant Grep construye y consulta su índice en tu máquina y no guarda embeddings de tu base de código para la búsqueda.
+**Cursor** tomó otro camino y luego cambió de rumbo. La indexación que describía la [entrada del blog de Cursor de enero de 2026](https://cursor.com/blog/secure-codebase-indexing) no era un grafo sintáctico sino búsqueda semántica basada en embeddings vectoriales. Dividía los archivos en chunks localmente, se sincronizaba con el servidor mediante hashes de Merkle tree y convertía los chunks en embeddings para la búsqueda semántica. En julio de 2026, un Community Support Engineer de Cursor respondió en el [foro](https://forum.cursor.com/t/what-do-you-think-about-cursor-removing-the-codebase-indexing-settings/165899): "Semantic/embeddings indexing is being turned down in favor of grep-based retrieval". En el mismo hilo, otro miembro del equipo escribió que, a medida que los modelos aprendieron a usar bien grep, la antigua ruta de búsqueda semántica dejó de ayudar de forma significativa. Hoy la [documentación de Cursor](https://cursor.com/docs/context/codebase-indexing) dice que Instant Grep construye y consulta su índice en tu máquina y no guarda embeddings de tu base de código para la búsqueda.
 
 
-### LSP
+## LSP
 
-El último nivel **depende directamente de un servidor de lenguaje**. Si tree-sitter sabe "que un símbolo existe", LSP sabe "qué es ese símbolo".
+El último nivel depende directamente de un servidor de lenguaje. Si tree-sitter sabe "que un símbolo existe", LSP sabe "qué es ese símbolo".
 
 **[LSP (Language Server Protocol)](https://microsoft.github.io/language-server-protocol/)** es un protocolo abierto basado en JSON-RPC que estandariza la comunicación entre editores y herramientas de análisis de lenguaje (autocompletado, ir a la definición, buscar referencias, refactorización, etc.). En 2016, [Microsoft, Red Hat y Codenvy anunciaron su colaboración](https://www.redhat.com/en/about/press-releases/red-hat-codenvy-and-microsoft-collaborate-language-server-protocol). La idea central es "no reimplementar un analizador de lenguaje para cada editor; tener un servidor por lenguaje y que todos los editores le pregunten". rust-analyzer y pyright de Python son servidores LSP, mientras que TypeScript usa typescript-language-server, que envuelve en LSP a `tsserver`, que habla su propio protocolo.
 
-**Serena** (`oraios/serena`) es un servidor MCP de este nivel. A 2026-10-08 tiene 30.093 stars, y el repositorio se creó en marzo de 2025. La idea central de Serena cabe en una línea: **mostrarle al agente el código como símbolos.** Sus herramientas principales incluyen `find_symbol`, `find_referencing_symbols` y `get_symbols_overview`. Se puede elegir uno de dos backends. El predeterminado es un servidor de lenguaje que implementa LSP (gratuito/de código abierto); la otra opción es un plugin de pago que usa el análisis de código del IDE de JetBrains (con prueba gratuita).
+**Serena** (`oraios/serena`) es un servidor MCP de este nivel. A 2026-10-08 tiene 30.093 stars, y el repositorio se creó en marzo de 2025. **Serena le muestra al agente el código como símbolos.** Sus herramientas principales incluyen `find_symbol`, `find_referencing_symbols` y `get_symbols_overview`.
+
+Se puede elegir uno de dos backends. El predeterminado es un servidor de lenguaje que implementa LSP (gratuito/de código abierto); la otra opción es un plugin de pago que usa el análisis de código del IDE de JetBrains (con prueba gratuita).
 
 Medir en este repositorio muestra de dónde sale la diferencia. Busqué los usos de `isHiddenPost` (`src/lib/filter-posts.ts:12`), que filtra las entradas privadas, de dos formas. El lado de texto es grep.
 
@@ -163,7 +169,7 @@ En ese paso siguiente, si el agente leyera enteros los 9 archivos que encontró 
 
 ## Conclusión
 
-En resumen, los cuatro niveles se separan según lo profundamente que entienden el código, y reducen costos distintos. Context packing entrega el código como texto, e incluso con `--compress` conserva solo la sintaxis y reduce los tokens que entran. El repo map de tree-sitter sabe que un símbolo existe, pone un tope de presupuesto a los tokens que entran, y la conversación de ese momento decide con qué se llena. El grafo de conocimiento guarda las relaciones de antemano y reduce las tool calls y los tokens procesados, pero según la medición del propio proveedor, lo que queda en la ventana incluso aumentó. LSP sabe qué es un símbolo; en este repositorio no devolvió el mismo nombre en los documentos, pero a cambio añadió metadatos a cada resultado. Lo que ahorra no está en el resultado de la búsqueda, sino en la lectura que viene después.
+En resumen, los cuatro niveles se separan según lo profundamente que entienden el código, y reducen costos distintos. Context packing entrega el código como texto, e incluso con `--compress` conserva solo la sintaxis y reduce los tokens que entran. El repo map de tree-sitter sabe que un símbolo existe, pone un tope de presupuesto a los tokens que entran, y la conversación de ese momento decide con qué se llena. El grafo de conocimiento guarda las relaciones de antemano y reduce las tool calls y los tokens procesados, pero según la medición del propio proveedor, lo que queda en la ventana incluso aumentó. LSP sabe qué es un símbolo; en este repositorio no devolvió el mismo nombre en los documentos, pero a cambio añadió metadatos a cada resultado. Lo que ahorra está más en la lectura que viene después que en el resultado de la búsqueda.
 
 Por eso, al elegir una herramienta, primero miro qué costo es el problema ahora, más que la profundidad del nivel. Si la ventana es pequeña y las sesiones largas, miro lo que queda; si los viajes de ida y vuelta son lentos, el número de tool calls; si en el repositorio los documentos y el código comparten nombres, cuántos archivos acabo leyendo tras un resultado de grep. Leo que Cursor quitara la búsqueda semántica por embeddings y pasara a un índice de texto local (Instant Grep) como una señal de que un índice caro no siempre supera la propia capacidad de búsqueda del modelo.
 

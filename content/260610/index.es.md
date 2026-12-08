@@ -8,7 +8,7 @@ description: 'Cómo BPE crea tokens, los embeddings alimentan los LLM, prefill y
 keywords: 'cómo funcionan los tokens LLM, BPE, Byte Pair Encoding, tokenizer, token embedding, prefill decode, KV cache, prompt caching, context window, self-attention, coste tokens de entrada y salida, qué es un token de IA'
 locale: es
 translationOf: '260610'
-sourceHash: 4d57fefa7cba860f5f8b3c57585ce21338bffba7a6b0411d4dfc7eb260bc8dbf
+sourceHash: 553d6f2bc4c4b2fe6b0290809fbb80997957afaff56b829cf911bea487faa0ea
 ---
 
 En este artículo quiero explicar qué son en realidad los tokens de IA y cómo funcionan.
@@ -17,7 +17,7 @@ Hasta ahora he escrito sobre todo acerca de cómo aprovechar bien las herramient
 
 Este texto ofrece, por tanto, los fundamentos antes de entrar en las técnicas de ahorro. Si los tokens no son ni palabras ni caracteres, veremos qué son exactamente (BPE), en qué forma entra un token en el modelo (embedding) y por qué la salida cuesta más que la entrada (prefill/decode). También veremos de qué parte del Transformer (la arquitectura de la red neuronal) nace el ahorro de prompt caching (KV cache) y por qué un contexto más largo resulta más caro (el coste cuadrático de la atención). Si buscas medidas prácticas, después puedes continuar con Cómo ahorrar tokens.
 
-## Un token no es una palabra ni un carácter
+## La unidad llamada token
 
 Empecemos por el hecho más básico: **un token no es una palabra ni un carácter.** Es una unidad de un vocabulario que el modelo construye comprimiendo secuencias de caracteres frecuentes en los datos de entrenamiento.
 
@@ -29,7 +29,7 @@ El algoritmo que construye ese vocabulario es BPE, una base común a casi todos 
 
 BPE (Byte Pair Encoding o codificación por pares de bytes) amplía un vocabulario fusionando repetidamente el par de símbolos adyacentes que aparece con mayor frecuencia en un símbolo nuevo.
 
-Lo interesante es que este algoritmo no nació originalmente para el procesamiento del lenguaje natural. Philip Gage propuso BPE por primera vez en 1994 como técnica de [compresión de datos](/240706). El método sustituía el par de bytes más frecuente por un byte que no apareciera en los datos y almacenaba aparte, en una tabla, las reglas de sustitución.
+BPE no nació como un algoritmo de procesamiento del lenguaje natural. Philip Gage propuso BPE por primera vez en 1994 como técnica de [compresión de datos](/240706). El método sustituía el par de bytes más frecuente por un byte que no apareciera en los datos y almacenaba aparte, en una tabla, las reglas de sustitución.
 
 El equipo de Sennrich, de la Universidad de Edimburgo, trasladó la idea al problema del vocabulario en la traducción neuronal. El artículo «Neural Machine Translation of Rare Words with Subword Units» se publicó en 2015 y se presentó en ACL 2016. El equipo usó BPE para resolver la limitación de los vocabularios fijos, que no pueden manejar palabras raras o desconocidas. La idea consiste en representar las palabras como combinaciones de fragmentos subword más pequeños en vez de memorizarlas enteras; así, incluso una palabra ausente del vocabulario puede codificarse con piezas conocidas.
 
@@ -56,7 +56,7 @@ Los datos que OpenAI publicó junto con GPT-4o muestran bien la diferencia. El n
 
 En una perspectiva más amplia también hay diferencias entre idiomas. En el análisis de Yennie Jun con cl100k_base, una frase con el mismo significado casi siempre usa menos tokens en inglés, mientras que los idiomas con sistemas de escritura propios suelen necesitar más. El hindi y el bengalí pueden usar cinco veces más tokens que el inglés, y el birmano más de diez veces. El coreano y el chino también se tokenizan en más piezas que el inglés, pero no tantas como el hindi, el bengalí y el birmano.
 
-De aquí se desprende una consecuencia práctica importante. Al introducir un nuevo tokenizer a partir de Opus 4.7, Anthropic indicó en su documentación oficial de precios que «el mismo texto puede facturarse con hasta un 35 % más de tokens que en modelos anteriores». **Aunque el precio por token no cambie, la factura aumenta en la misma proporción que el número de tokens.** Para comparar modelos de forma justa, no hay que fijarse solo en la tarifa, sino en el producto de la tarifa × el número de tokens previsto.
+Al introducir un nuevo tokenizer a partir de Opus 4.7, Anthropic indicó en su documentación oficial de precios que «el mismo texto puede facturarse con hasta un 35 % más de tokens que en modelos anteriores». Aunque el precio por token no cambie, la factura aumenta en la misma proporción que el número de tokens. Para comparar modelos de forma justa, no hay que fijarse solo en la tarifa, sino en el producto de la tarifa × el número de tokens previsto.
 
 Cuando estos tokens segmentados entran en el modelo, no lo hacen como caracteres o palabras literales. ¿Qué forma adopta entonces un token como entrada del modelo?
 
@@ -68,8 +68,8 @@ El orden es el siguiente.
 
 1. **Texto → tokens**: un tokenizer BPE divide el texto en fragmentos de token.
 2. **Token → token ID**: cada token se asigna a un ID entero que indica su posición en el vocabulario. Por ejemplo, si `" the"` es el token número 1.234, su ID será `1234`.
-3. **Token ID → vector de embedding**: el ID selecciona la fila correspondiente de la matriz de embeddings. Esta matriz es una tabla enorme de tamaño `vocabulary size × model dimension (d_model)`; cada token ID corresponde a una fila, es decir, a un vector. Podemos imaginar ese vector como unas coordenadas que contienen el «significado» del token.
-4. **Añadir información posicional**: por sí misma, la autoatención desconoce el orden de los tokens. Es decir, vería «yo te quiero» y «te yo quiero» como lo mismo. Por ello se inyecta información posicional en cada vector de token para comunicar el orden de la secuencia.
+3. **Token ID → vector de embedding**: el ID selecciona la fila correspondiente de la matriz de embeddings. Esta matriz es una tabla enorme de tamaño `vocabulary size × model dimension (d_model)`, y el vector de la fila extraída puede imaginarse como unas coordenadas que contienen el «significado» del token.
+4. **Añadir información posicional**: por sí misma, la autoatención desconoce el orden de los tokens, así que vería «yo te quiero» y «te yo quiero» como lo mismo. Por ello se inyecta información posicional en cada vector de token para comunicar el orden de la secuencia.
 
 Como la explicación resulta abstracta solo con palabras, he añadido una herramienta interactiva para experimentar con las cuatro etapas. Al cambiar la frase o pulsar un token, se puede seguir su recorrido desde el ID hasta el vector de embedding y ver cómo la información posicional produce el vector de entrada final. (Solo se muestran unas pocas dimensiones, pero conviene recordar que el vector real de GPT-4 tiene 12.288.)
 
@@ -79,18 +79,18 @@ La dimensión del modelo (d_model) es la longitud del vector que representa un t
 
 La forma de introducir información posicional también ha cambiado. El Transformer original sumaba a los embeddings vectores de posición construidos con funciones seno y coseno. RoPE (Rotary Position Embedding), estándar de facto en los LLM abiertos actuales, inyecta en cambio la posición relativa durante el cálculo de la atención al rotar los vectores Query y Key. (El mecanismo cambia, pero el objetivo es el mismo: dotar al Transformer de sentido del orden.)
 
-En resumen, el flujo es **texto → tokens → token IDs → vectores de embedding (+ información posicional) → entrada del Transformer**. El «número de tokens» de una factura viene a corresponder a la segunda etapa de este proceso: cuántos tokens produjo la segmentación del texto.
+En resumen, el flujo es texto → tokens → token IDs → vectores de embedding (+ información posicional) → entrada del Transformer. El «número de tokens» de una factura viene a corresponder a la segunda etapa de este proceso: cuántos tokens produjo la segmentación del texto.
 
 Ya sabemos cómo se crean los tokens y en qué forma entran en el modelo. Entonces, cuando estos tokens se procesan dentro del modelo, ¿por qué difieren tanto los costes de la entrada y la salida, y cómo se puede reducir el coste de enviar repetidamente la misma entrada?
 
 ## Por qué la entrada es barata y la salida es cara
 
-Quien haya trabajado con tokens probablemente se lo haya preguntado: en las tablas de precios, **los tokens de salida cuestan varias veces más que los de entrada.** En Anthropic, la tarifa de salida es exactamente cinco veces la de entrada en todos los modelos. (Opus cuesta $5 de entrada y $25 de salida; Haiku, $1 y $5.) Si es el mismo token, ¿por qué cambia el precio según entre o salga?
+Quien haya trabajado con tokens probablemente se lo haya preguntado: en las tablas de precios, los tokens de salida cuestan varias veces más que los de entrada. En Anthropic, la tarifa de salida es exactamente cinco veces la de entrada en todos los modelos. (Opus cuesta $5 de entrada y $25 de salida; Haiku, $1 y $5.) Si es el mismo token, ¿por qué cambia el precio según entre o salga?
 
 La respuesta es que el modelo procesa los tokens de maneras completamente distintas en la entrada y la salida. La inferencia de un LLM tiene dos etapas.
 
-- **prefill (procesamiento de la entrada)**: procesa todos los tokens de la instrucción **a la vez y en paralelo**. Contenga 1.000 o 10.000 tokens, la GPU los recorre conjuntamente y calcula los vectores K/V (Key/Value) de cada uno. El cálculo total es considerable, pero el paralelismo mejora la eficiencia por token.
-- **decode (generación de la salida)**: genera los tokens de la respuesta **en secuencia, de uno en uno**. Tras producir uno, lo añade a la entrada y genera el siguiente. El ciclo continúa hasta completar la respuesta.
+- **prefill (procesamiento de la entrada)**: procesa todos los tokens de la instrucción a la vez y en paralelo. Contenga 1.000 o 10.000 tokens, la GPU los recorre conjuntamente y calcula los vectores K/V (Key/Value) de cada uno, así que, aunque el cálculo total es considerable, la eficiencia por token es buena.
+- **decode (generación de la salida)**: genera los tokens de la respuesta en secuencia, de uno en uno. Tras producir uno, lo añade a la entrada para generar el siguiente, y repite este ciclo hasta completar la respuesta.
 
 Esta asimetría crea la diferencia de coste. Según el análisis de rendimiento de inferencia de Databricks, prefill es una etapa limitada por el cálculo, mientras que decode está limitado por el ancho de banda de memoria. Durante decode, para producir cada token hay que volver a leer de la memoria de la GPU todos los pesos del modelo, y cada pasada solo genera un token. Gran parte de la enorme capacidad de cálculo de la GPU queda casi ociosa. (En palabras de Databricks, se paga por mantenerla funcionando sin utilizar el cálculo disponible.)
 
@@ -116,13 +116,13 @@ KV cache elimina esa duplicación. Almacena los K/V ya calculados y, al generar 
 
 ### Reutilización entre llamadas
 
-Si KV cache nació para acelerar decode dentro de una respuesta, prompt caching propone reutilizar esa estructura de memoria **sin limitarse a una sola llamada, también entre llamadas**.
+Si KV cache nació para acelerar decode dentro de una respuesta, prompt caching propone reutilizar esa estructura de memoria sin limitarse a una sola llamada, también entre llamadas.
 
-Los K/V de un prefijo estático (una instrucción del sistema, definiciones de herramientas o fragmentos de código cuyo comienzo cambia poco) permanecen en la memoria de la GPU durante un TTL de cinco minutos o una hora y, si la siguiente llamada empieza con el mismo prefijo, omite por completo el cálculo de sus K/V y los lee directamente de la caché. Por eso, para ser exactos, no es que la tarifa de los tokens de entrada baje por arte de magia, sino que **desaparece el propio trabajo de la GPU para calcular esos tokens.** La reducción del 90 % refleja ese cálculo evitado.
+Los K/V de un prefijo estático (una instrucción del sistema, definiciones de herramientas o fragmentos de código cuyo comienzo cambia poco) permanecen en la memoria de la GPU durante un TTL de cinco minutos o una hora y, si la siguiente llamada empieza con el mismo prefijo, omite por completo el cálculo de sus K/V y los lee directamente de la caché. Por eso no es que baje la tarifa de los tokens de entrada, sino que **desaparece el propio trabajo de la GPU para calcular esos tokens.** La reducción del 90 % refleja ese cálculo evitado.
 
 Al entender el mecanismo, también se entiende la exigencia de coincidencia exacta del prefijo. Un acierto de caché se decide comparando el hash acumulativo del prefijo. Como la autoatención es causal, cambiar un solo token anterior modifica los K/V de todos los tokens posteriores. Basta con añadir una marca temporal al principio de la instrucción para que su valor cambie en cada llamada, el hash deje de coincidir y toda la caché posterior quede invalidada.
 
-Anthropic lee la caché con la jerarquía `tools` → `system` → `messages`. Por eso, cambiar una sola definición de herramienta al principio invalida toda la caché que viene detrás. La conclusión es simple: **el contenido estático debe ir primero y el contenido dinámico que cambia en cada llamada, al final.**
+Anthropic lee la caché con la jerarquía `tools` → `system` → `messages`. Por eso, cambiar una sola definición de herramienta al principio invalida toda la caché que viene detrás. El contenido estático debe ir primero y el contenido dinámico que cambia en cada llamada, al final, para que la caché sobreviva.
 
 La caché también tiene restricciones menos conocidas. El mínimo de tokens que admite depende del modelo e incluso de la versión dentro de una misma familia. Una instrucción más corta que el umbral no se guarda, sin aviso, aunque el almacenamiento en caché esté activado. (Como esos mínimos y las políticas de cada proveedor afectan directamente al diseño de costes, los explico con las tablas de precios en la guía de ahorro de tokens.)
 
@@ -142,7 +142,7 @@ Por eso, al arrastrar una conversación larga tal cual, aumentan los tokens de e
 
 ## Conclusión
 
-En conjunto, el funcionamiento de los tokens se resume en unos pocos hechos. **Un token es una unidad de vocabulario que BPE crea agrupando patrones frecuentes**; tras asignarse a un token ID, se convierte en un vector de embedding y entra en el modelo. **La entrada se procesa de una vez mediante prefill paralelo, mientras que la salida es más cara porque debe extraerse token a token**; KV cache reduce esa ineficiencia reutilizando los K/V. **La caché reduce la tarifa porque el Transformer no vuelve a calcular los K/V que ya había calculado**, y de esta estructura se deriva la estricta condición de que el prefijo sea idéntico. Por último, un contexto más largo cuesta más porque el coste de la atención crece con el cuadrado del número de tokens.
+En conjunto, el funcionamiento de los tokens se resume en unos pocos hechos. Un token es una unidad de vocabulario que BPE crea agrupando patrones frecuentes; tras asignarse a un token ID, se convierte en un vector de embedding y entra en el modelo. La entrada se procesa de una vez mediante prefill paralelo, mientras que la salida es más cara porque debe extraerse token a token; KV cache reduce esa ineficiencia reutilizando los K/V. La caché reduce la tarifa porque el Transformer no vuelve a calcular los K/V que ya había calculado, y de esta estructura se deriva la estricta condición de que el prefijo sea idéntico. Por último, un contexto más largo cuesta más porque el coste de la atención crece con el cuadrado del número de tokens.
 
 Con esta base, la economía de los tokens se ve con mucha más claridad. Esto se debe a que acortar la salida, organizar la instrucción para no romper la caché, mantener ligero el contexto o pasar a un modelo más barato cuando ofrece la misma respuesta son estrategias que se derivan de estos principios. Si has llegado hasta aquí para entender el mecanismo, te recomiendo seguir con la guía de ahorro de tokens y comprobar cómo estas ideas reducen los costes reales.
 

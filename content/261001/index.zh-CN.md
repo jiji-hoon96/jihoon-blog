@@ -8,7 +8,7 @@ description: '跟着 Juntao Qiu 关于 React 模块化的文章，把支付页�
 keywords: 'React 分层架构, React 架构设计, 自定义 hook 拆分, domain object, React 策略模式, Presentation Domain Data 分层, React 重构, React 关注点分离'
 locale: zh-CN
 translationOf: '261001'
-sourceHash: a471069dd1f6949b51da4ba268781878b3bb9d94f9bf5e928521cd4799ecef3e
+sourceHash: 109bae561b313a6d682d4909bb698fd99c64a54198cabca604368443c87e6614
 ---
 
 这篇文章想聊聊如何把 React 应用的代码拆成界面、业务规则和数据访问三部分。它写给这样的开发者：一个 component 里同时塞着 fetch、计算和 render，每次修改都得从头读到尾。读完之后，你会知道 hook、pure component、domain object、Strategy、network client 分别该看到什么信号、按什么顺序抽出来，以及把这套结构原样搬过去时会在哪里出问题。
@@ -19,7 +19,9 @@ sourceHash: a471069dd1f6949b51da4ba268781878b3bb9d94f9bf5e928521cd4799ecef3e
 
 初学 React 时，最有吸引力的想法是：UI 是把数据变成 DOM 的纯函数。这在一定程度上没错。但一旦向服务器发请求或者跳转页面，component 就不再纯粹了。再加上全局 state 和局部 state 交织在一起，代码很快就会变得复杂。
 
-作者的回答是换个视角。并不存在"React 应用"这种特殊的软件。React 是绘制 UI 的 library，计算和业务规则放在哪里，从一开始就不是它关心的事。架在它上面的，是一个普通的 JavaScript 应用。既然如此，就可以直接沿用从桌面 GUI 时代起一直在用的设计，尤其是把代码分成 presentation、domain、data 三层的做法。
+作者的回答是换个视角。并不存在"React 应用"这种特殊的软件。React 是绘制 UI 的 library，计算和业务规则放在哪里，从一开始就不是它关心的事。架在它上面的，是一个普通的 JavaScript 应用。
+
+既然如此，就可以直接沿用从桌面 GUI 时代起一直在用的设计，尤其是把代码分成 presentation、domain、data 三层的做法。
 
 真实的前端应用里，除了 view 还有 router、local storage、多层缓存、网络请求、第三方服务集成与登录、安全、日志、性能调优。如果把这些全都塞进 component 和 hook，同一个文件里就会出现这样的情形：请求订单状态的那一行后面，紧跟着一行去掉字符串开头空格的代码，再后面又是一行跳转到别的页面的代码。读代码的人只能不断切换抽象层次，来回翻看。
 
@@ -27,7 +29,9 @@ sourceHash: a471069dd1f6949b51da4ba268781878b3bb9d94f9bf5e928521cd4799ecef3e
 
 ## 应用成长的五个阶段
 
-在进入重构之前，作者用五张图展示了应用在成长过程中结构如何变化。重要的是进入下一阶段的契机。推动下一阶段的不是某个固定的时间点，而是当前阶段产生的不便。五张图里颜色的含义都一样：浅绿是持有 state 的 container component，深绿是只负责绘制的 presentational component，紫色是 hook，蓝色是 domain object，橙色是网络之类的 infrastructure。
+在进入重构之前，作者用五张图展示了应用在成长过程中结构如何变化。进入下一阶段的契机不是某个固定的时间点，而是当前阶段产生的不便。
+
+五张图里颜色的含义都一样：浅绿是持有 state 的 container component，深绿是只负责绘制的 presentational component，紫色是 hook，蓝色是 domain object，橙色是网络之类的 infrastructure。
 
 最开始，一个 component 包揽网络请求、state、计算和 render。对小应用或一次性项目来说这就够了，而且代码长得像 HTML，反而更好读。当遍历列表生成条目的代码和配置外部 component 的代码混在一起，读懂到底发生了什么开始变得费时，就该进入下一阶段了。
 
@@ -196,7 +200,9 @@ export const useRoundUp = (amount: number) => {
 
 `toPrecision(10)` 是原文没有解释原因的地方。笔者在 Node 24 上试了一下，`20 - 19.8` 得到的是 `0.1999999999999993`。这是用来消除浮点误差的手段。
 
-作者把这样的 hook 看作"view 背后的 state machine"。UI 传来事件就生成新的 state，新的 state 又触发 render。hook 原本是为了让多个 component 共享 logic 而设计的，但作者的立场是，即使只有一处在用，它也能让 component 专注于 render，所以值得抽出来。在此补充一点：正如 React 官方文档的 [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks) 指出的，custom hook 共享的是处理 state 的 logic，而不是 state 本身。每个调用 hook 的 component 都会各自生成一个这样的 state machine。
+作者把这样的 hook 看作"view 背后的 state machine"。UI 传来事件就生成新的 state，新的 state 又触发 render。hook 原本是为了让多个 component 共享 logic 而设计的，但作者的立场是，即使只有一处在用，它也能让 component 专注于 render，所以值得抽出来。
+
+在此补充一点：正如 React 官方文档的 [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks) 指出的，custom hook 共享的是处理 state 的 logic，而不是 state 本身。每个调用 hook 的 component 都会各自生成一个这样的 state machine。
 
 整理完之后，支付 component 变成调用两个 hook、并排摆出两个子 component 和一个按钮的样子。功能多了一个，支付 component 的职责却没变。
 
@@ -223,7 +229,7 @@ const currencySign = countryCode === "JP" ? "¥" : "$";
 
 ![代表各国规则的彩色条散落在多个 component、hook 和 domain object 中的图](10.png?w=720)
 
-这个阶段和前三个阶段的不同之处在于，判断信号不是来自代码，而是来自**变更请求**。只看现在的代码，三个分支并不难读。要数一数每加一个国家得改几处，问题才会显现。那么，散落的分支该收拢到哪里呢？
+这个阶段与前三个阶段不同，判断信号不是来自代码，而是来自变更请求。只看现在的代码，三个分支并不难读。要数一数每加一个国家得改几处，问题才会显现。那么，散落的分支该收拢到哪里呢？
 
 ## 用 Strategy 收拢各国差异
 
@@ -278,7 +284,9 @@ export const usePaymentMethods = () => {
 };
 ```
 
-作者写道，这个函数的作用类似 Anti-Corruption Layer 或 Gateway。意思是即使服务器响应的结构变了，要改的地方也只限于这一个函数。不过这两个名字并不是一回事。Fowler 的 [Gateway](https://martinfowler.com/articles/gateway-pattern.html) 是把对外部系统的访问封装到一处的对象；Anti-Corruption Layer 则出自 Eric Evans 的 DDD，是一道边界，负责翻译语义体系不同的外部模型，防止它污染自己的模型。这个例子里的服务器响应只有 `{ name }` 一个字段，几乎没有需要翻译的语义差异，所以笔者认为 Gateway 是更准确的名字。当服务器是其他团队拥有的遗留系统、连支付方式的含义本身都不同时，同一个位置才会成为 Anti-Corruption Layer。
+作者写道，这个函数的作用类似 Anti-Corruption Layer 或 Gateway。意思是即使服务器响应的结构变了，要改的地方也只限于这一个函数。
+
+不过这两个名字并不是一回事。Fowler 的 [Gateway](https://martinfowler.com/articles/gateway-pattern.html) 是把对外部系统的访问封装到一处的对象；Anti-Corruption Layer 则出自 Eric Evans 的 DDD，是一道边界，负责翻译语义体系不同的外部模型，防止它污染自己的模型。这个例子里的服务器响应只有 `{ name }` 一个字段，几乎没有需要翻译的语义差异，所以笔者认为 Gateway 是更准确的名字。当服务器是其他团队拥有的遗留系统、连支付方式的含义本身都不同时，同一个位置才会成为 Anti-Corruption Layer。
 
 最终结构是这样的。render 在 component 里，state 在 hook 里，规则在 domain object 里，网络请求在函数里。
 
@@ -306,7 +314,9 @@ export const Payment = ({
 };
 ```
 
-JavaScript 的 default parameter [在每次调用时都会求值](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters)。而 `useMemo` 用 `Object.is` 比较 dependency。两者一碰上，每次 render 都会生成新实例，memo 每次都重新计算。笔者在 React 18 下把同样的结构 render 了四次，使用默认值时计算跑了 4 次，传入同一个实例时只跑了 1 次。仓库里的 `App.tsx` 写的是 `<Payment amount={19.9} />`，没有传 Strategy，所以应用的执行路径恰好走的就是默认值这一侧。
+JavaScript 的 default parameter [在每次调用时都会求值](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters)。而 `useMemo` 用 `Object.is` 比较 dependency。两者一碰上，每次 render 都会生成新实例，memo 每次都重新计算。
+
+笔者在 React 18 下把同样的结构 render 了四次，使用默认值时计算跑了 4 次，传入同一个实例时只跑了 1 次。仓库里的 `App.tsx` 写的是 `<Payment amount={19.9} />`，没有传 Strategy，所以应用的执行路径恰好走的就是默认值这一侧。
 
 这个例子的计算只是几次加法，没有什么开销。问题在于结构。由谁在哪里创建并传入 Strategy，文章和仓库里都没有定下来，只有测试创建了日本和丹麦的实例。换作笔者，会把实例放成 module 级常量，再按国家代码取出来传进去。
 
@@ -319,7 +329,7 @@ const strategies = {
 <Payment amount={amount} strategy={strategies[countryCode]} />
 ```
 
-### 仓库里的 fetch 没有 dependency 数组
+### 没有 dependency 数组的 fetch
 
 原文代码的 `useEffect` 里有 `[]`，但仓库中的 `usePaymentMethods` 从第一个提交到最后一个提交都没有 dependency 数组。没有数组的 effect 每次 render 都会重新执行。响应回来后用新数组更新 state，这又触发 render，effect 再次 fetch。由于 `convertPaymentMethods` 每次都返回新数组，这个循环停不下来。
 
@@ -347,11 +357,17 @@ useEffect(() => {
 
 Fowler 在同一篇 layering 文章中说，这种划分只适用于相对较小的单元。把 view、model、data 作为顶层文件夹，在小系统里没问题，但一旦其中某一个变得太大，就应该按领域划分顶层，再在其内部分层。如果把前面看到的 `components/`、`hooks/`、`models/` 文件夹原样搬成大型应用的顶层结构，就会变成 Fowler 叫人避免的样子。
 
-Dan Abramov 也有类似的经历。他在 2015 年提出把 component 分成 [presentational 和 container component](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0)，到了 2019 年又在文章开头加了一段更新，说现在不再推荐这样拆分。理由是 Hooks 不需要任意的划分就能做到同样的事；他还补充说，见过太多在没有必要的情况下被教条式强制推行的例子。原文的 hook 抽取更接近这段更新所说的方式。不单独设一个叫 container 的 component，由调用 hook 的 `Payment` 兼任这个角色。
+Dan Abramov 也有类似的经历。他在 2015 年提出把 component 分成 [presentational 和 container component](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0)，到了 2019 年又在文章开头加了一段更新，说现在不再推荐这样拆分。理由是 Hooks 不需要任意的划分就能做到同样的事；他还补充说，见过太多在没有必要的情况下被教条式强制推行的例子。
 
-关于 fetch，React 官方文档又往前走了一步。[You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) 一方面说把 fetch logic 抽到 custom hook 里，日后更容易迁移到更好的策略；另一方面首推的是 framework 内置的数据获取，或 TanStack Query 这样的 client cache。像原文最后一步那样把 fetch 抽成普通函数，就可以把这个函数直接传给 TanStack Query 的 `queryFn`，前一节的 race 和反复调用都交给 library 处理。笔者认为，这是原文只用一句话带过、却最实用的收益。key 和函数如何组合，另在 [queryKey](/260104) 一文中讨论过。
+原文的 hook 抽取更接近这段更新所说的方式。不单独设一个叫 container 的 component，由调用 hook 的 `Payment` 兼任这个角色。
 
-总结一下笔者的判断。原文的顺序（hook、pure component、domain object、Strategy、network client）值得照着走，因为每个阶段的不便都会成为进入下一阶段的理由。但并不是非走到底不可，看清自己眼下遇到的不便属于哪个阶段，在那里停下就好。与 render 无关的代码多，就做到 hook；同样的判断四处散落，就做到 domain object；一处变更要改好几个文件，就做到 Strategy。另外，如果要用 Strategy，先定好创建实例的位置；如果要把 fetch 放在 effect 里，先写好 cleanup 和 dependency。原文省略的这两点，正是实际移植时最先出问题的地方。
+关于 fetch，React 官方文档又往前走了一步。[You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) 一方面说把 fetch logic 抽到 custom hook 里，日后更容易迁移到更好的策略；另一方面首推的是 framework 内置的数据获取，或 TanStack Query 这样的 client cache。像原文最后一步那样把 fetch 抽成普通函数，就可以把这个函数直接传给 TanStack Query 的 `queryFn`，前一节的 race 和反复调用都交给 library 处理。
+
+笔者认为，这是原文只用一句话带过、却最实用的收益。key 和函数如何组合，另在 [queryKey](/260104) 一文中讨论过。
+
+总结一下笔者的判断。原文的顺序（hook、pure component、domain object、Strategy、network client）值得照着走，因为每个阶段的不便都会成为进入下一阶段的理由。但并不是非走到底不可，看清自己眼下遇到的不便属于哪个阶段，在那里停下就好。与 render 无关的代码多，就做到 hook；同样的判断四处散落，就做到 domain object；一处变更要改好几个文件，就做到 Strategy。
+
+另外，如果要用 Strategy，先定好创建实例的位置；如果要把 fetch 放在 effect 里，先写好 cleanup 和 dependency。原文省略的这两点，正是实际移植时最先出问题的地方。
 
 没有标准答案，但希望读到这篇文章的各位也能想一想，自己的代码眼下正遭遇的是第几个阶段的不便。
 
