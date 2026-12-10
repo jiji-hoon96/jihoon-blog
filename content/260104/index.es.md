@@ -1,29 +1,26 @@
 ---
 emoji: 🔑
 title: "queryKey"
-seoTitle: "queryKey en TanStack Query: fábricas y queryOptions"
+seoTitle: "queryKey en TanStack Query: guía de query key factory"
 date: "2026-01-04"
-updatedAt: "2026-10-08"
+updatedAt: "2026-12-10"
 categories: frontend React TanStack-Query queryKey
-description: "Cómo evolucionó la gestión de queryKey en TanStack Query: de arreglos en línea a fábricas de claves y queryOptions de v5, con DataTag e invalidación."
+description: "queryKey en TanStack Query: nombre de la caché y lista de dependencias. Por qué su gestión pasó de arreglos en línea a queryOptions y cuándo usar cada una."
 keywords: "queryKey, fábrica de claves de consulta, queryKey de TanStack Query, reglas para escribir queryKey, queryOptions, setQueryData, claves de consulta de TkDodo, query-key-factory, React Query v5, invalidación de consultas"
 locale: es
 translationOf: '260104'
-sourceHash: 17117d2b3e0941122e8a1bc6cefe3a1816f69ac4f4e1a8f7ef2d3e8f606081a8
+sourceHash: 1d747813023ed1e115ee0bb61dbbebb9b095d2f7d151e46c5714e2718ac6e460
 ---
 
-En esta publicación quiero hablar sobre queryKey de TanStack Query.
+Cuando usas TanStack Query un tiempo, acabas dudando dónde y cómo poner las queryKey. ¿Las escribes como arreglos directamente dentro del componente, las reúnes en constantes o en una query key factory, o las mueves a `queryOptions` de v5? Este artículo primero mira qué hace una queryKey y luego sigue, en orden, los problemas que fueron cambiando la forma de gestionarlas.
 
-Está dirigida a desarrolladores frontend que usan TanStack Query y dudan entre dejar las queryKey como arreglos en línea, reunirlas en un objeto de constantes o en una fábrica de claves, o pasarlas a `queryOptions` de v5. Al terminar sabrás qué problema vino a resolver cada enfoque y tendrás un criterio para juzgar qué etapa encaja hoy con tu código.
+Para adelantar la conclusión: cada enfoque surgió para resolver un problema que creó el anterior. Así que, en lugar de elegir el más nuevo, basta con mirar qué problema tiene tu código ahora y elegir según eso.
 
-Al usar TanStack Query en proyectos reales, he tenido que replantear varias veces la forma de gestionar queryKey. Al principio escribía directamente en los componentes arreglos como `['user', userId]`, pero, cada vez que tenía que invalidar una consulta, acababa repitiendo la misma clave en varios lugares y cometiendo errores tipográficos. Por eso las trasladé a un objeto de constantes como `QUERY_KEYS`. Más adelante, tras leer un artículo de TkDodo, adopté el patrón de fábrica de claves de consulta; bastante tiempo después incorporé la librería `@lukemorales/query-key-factory`; y, cuando apareció v5, volví a reorganizarlo todo en torno a `queryOptions`.
+Yo también rehíce varias veces mi forma de gestionar las queryKey. Al principio escribía arreglos como `['user', userId]` directamente dentro de los componentes. Como escribía la misma clave en varios sitios cada vez que invalidaba, empezaron a aparecer errores de tipeo, así que pasé a un objeto de constantes como `QUERY_KEYS`. Después leí el artículo de TkDodo y pasé a una query key factory, luego a la librería `@lukemorales/query-key-factory`, y cuando salió v5 cambié otra vez a `queryOptions`.
 
+## Antes de queryKey
 
-## Antes de que existiera queryKey
-
-Hoy usamos con total naturalidad librerías como `TanStack Query` y `SWR`, pero ¿cómo se gestionaban los datos asíncronos antes de que existieran?
-
-La forma más habitual probablemente consistía en combinar `useState`, `useEffect`, `fetch`, `axios` y herramientas similares.
+Antes de librerías como TanStack Query, obteníamos datos combinando `useState`, `useEffect` y `fetch`.
 
 ```tsx
 function UserProfile({ userId }: { userId: string }) {
@@ -56,18 +53,15 @@ function UserProfile({ userId }: { userId: string }) {
 }
 ```
 
-El problema de este código es evidente. Basta con que haya dos componentes en la página mostrando el mismo `userId` para que la misma petición se envíe dos veces. La razón es que no existe una caché. Además, si el usuario visita otra página y después regresa, los datos vuelven a solicitarse desde cero. Como no hay forma de distinguir si se obtuvieron hace un segundo o hace una hora, también resulta difícil reproducir comportamientos como «mostrar el valor almacenado en caché mientras se actualiza en segundo plano». (Podríamos implantar nuestro propio sistema de caché, pero considero que gestionarlo sería bastante complicado.)
+Este código no tiene caché. Por eso, si en una página hay dos componentes que miran el mismo `userId`, la misma petición sale dos veces. Si vas a otra página y vuelves, se vuelve a pedir todo desde cero. Como tampoco sabes cuándo se obtuvieron los datos, es difícil construir algo como "mostrar primero lo que ya tienes y volver a pedirlo por detrás".
 
-Para resolverlo apareció la combinación Redux + redux-thunk (o redux-saga). Al extraer la lógica de obtención de datos a un thunk y guardar el resultado en el almacén, otros componentes podían reutilizar los mismos datos. Sin embargo, había que definir tipos de acción, escribir reductores y gestionar manualmente los estados de carga, éxito y error en cada ocasión. La cantidad de código repetitivo necesaria para obtener un solo dato era enorme. (Empecé a trabajar profesionalmente en esa época y me preguntaba: «¿Por qué tengo que crear varios archivos para obtener un único dato?».)
+Lo siguiente que más se usó fue la combinación de Redux y redux-thunk. Si guardabas los datos en el store, otros componentes podían usar los mismos datos. A cambio, para obtener un solo dato tenías que escribir a mano cada vez los tipos de acción, el reducer y los estados de carga, éxito y error. Yo empecé a trabajar en esa época, y siempre me preguntaba por qué hacían falta varios archivos para obtener un solo dato.
 
-En el fondo, todo este recorrido se reduce a lo siguiente: **«Para evitar repetir una petición, debemos poder identificar de qué petición se trata»**. Y el identificador que responde a «de qué petición se trata» es precisamente queryKey.
+Los dos enfoques chocaban con el mismo problema. Para no repetir la misma petición, tienes que poder reconocer qué petición es. SWR y TanStack Query le ponen un identificador a cada petición y, si los identificadores coinciden, comparten la caché. Ese identificador es la queryKey.
 
-SWR y React Query (hoy TanStack Query) abordaron el problema de frente: «Toda petición asíncrona debe tener un identificador y, si el identificador es el mismo, debe compartir la caché». Este único y sencillo principio eliminó todo el código repetitivo anterior.
+## El papel de queryKey
 
-
-## La esencia de queryKey
-
-Entonces, ¿qué es exactamente queryKey? La documentación oficial de TanStack Query lo define así.
+La documentación oficial de TanStack Query describe queryKey así.
 
 ::::quote
 :::translation
@@ -79,9 +73,9 @@ At its core, TanStack Query manages query caching for you based on query keys. Q
 :::
 ::::
 
-**queryKey debe poder serializarse y debe ser exclusiva de esos datos.** Una misma clave representa los mismos datos, y datos distintos deben tener claves distintas. Esta sencilla regla determina el funcionamiento de todo el sistema de caché.
+Quiere decir que la misma clave significa los mismos datos, y que datos distintos deben tener claves distintas. La caché funciona con esta única regla.
 
-queryKey también actúa como arreglo de dependencias. Del mismo modo que en `useEffect` de React el efecto vuelve a ejecutarse cuando cambian sus dependencias, cuando cambia queryKey TanStack Query obtiene automáticamente los datos nuevos.
+La queryKey también cumple el papel del arreglo de dependencias de `useEffect`. Igual que un effect se vuelve a ejecutar cuando cambian sus dependencias, TanStack Query obtiene datos nuevos cuando cambia la queryKey.
 
 ```tsx
 const { data } = useQuery({
@@ -90,18 +84,17 @@ const { data } = useQuery({
 });
 ```
 
-Cuando `userId` es `'A'` y cuando es `'B'`, las queryKey son diferentes. Si son diferentes, se produce un fallo de caché; si hay un fallo de caché, se obtienen los datos. Todo ocurre automáticamente. Gracias a esta sencillez, no tenemos que escribir por nuestra cuenta la lógica de «como userId ha cambiado, hay que volver a obtener los datos».
+Si `userId` cambia de `'A'` a `'B'`, la clave cambia. Esa clave no está en la caché, así que se piden datos nuevos. No hace falta escribir tú mismo el código de "userId cambió, así que hay que volver a pedir".
 
-Entonces, ¿cómo reconoce TanStack Query como la misma clave un arreglo que se crea de nuevo en cada renderizado? No compara las referencias de los arreglos, sino que usa como clave de caché la cadena que resulta de serializar la queryKey con `hashKey` (`queryHash`). Esta función ordena las claves de los objetos planos mientras serializa con `JSON.stringify`, así que el orden de las claves dentro de un objeto no afecta al hash, pero el orden de los elementos de un arreglo sí. Una propiedad cuyo valor es `undefined` desaparece durante la serialización, de modo que `{ a: 1, b: undefined }` y `{ a: 1 }` resultan ser la misma clave. He recogido aparte este comportamiento, siguiendo el código de la implementación, en [Cómo se comparan las queryKey](/251230).
-
+Aunque en cada render se crea un arreglo nuevo, se reconoce como la misma clave. Es porque TanStack Query compara los arreglos por el texto en que los convierte. Cómo funciona esa comparación lo expliqué aparte en [cómo se comparan las queryKey](/251230).
 
 ## Reglas para escribir queryKey
 
-Una vez que se entiende que la queryKey es a la vez el identificador de la caché y un arreglo de dependencias, las reglas de escritura se deducen de forma natural. Las recomendaciones de la documentación oficial pueden resumirse así.
+Si sabes que la queryKey es a la vez el nombre de la caché y un arreglo de dependencias, las reglas salen solas. La documentación oficial recomienda tres.
 
-### Siempre un arreglo
+### Forma de arreglo
 
-Aunque pasar una cadena también funciona (internamente se convierte en un arreglo), conviene usar un arreglo desde el principio para mantener la coherencia.
+Si pasas un string, se convierte en arreglo internamente, así que funciona. Aun así, es más coherente escribir un arreglo desde el principio.
 
 ```tsx
 // 비권장
@@ -111,7 +104,7 @@ useQuery({ queryKey: 'todos', queryFn });
 useQuery({ queryKey: ['todos'], queryFn });
 ```
 
-### Todas las variables que usa queryFn
+### Variables que usa queryFn
 
 ```tsx
 // 잘못된 예: userId가 쿼리키에 없다
@@ -127,9 +120,9 @@ useQuery({
 });
 ```
 
-Es la misma forma de pensar que con las dependencias de `useEffect`. Todas las variables utilizadas dentro de la función deben formar parte de la clave (= dependencia). Si se incumple esta regla, pueden aparecer errores difíciles de rastrear, como que los datos del usuario anterior sigan mostrándose después de cambiar a otro usuario.
+Es igual que el arreglo de dependencias de `useEffect`. Toda variable que uses dentro de la función va en la clave. Si te olvidas de una, aparece un bug en el que, aunque el usuario cambie, se siguen viendo los datos del usuario anterior, y ese tipo de bug es difícil de encontrar.
 
-### De lo genérico a lo específico
+### De lo amplio a lo específico
 
 ```tsx
 // 좋다
@@ -140,7 +133,7 @@ Es la misma forma de pensar que con las dependencias de `useEffect`. Todas las v
 [{ filter: 'done' }, 'list', 'todos']
 ```
 
-Este orden es importante por la **invalidación (invalidation)**. De forma predeterminada, `invalidateQueries` de TanStack Query utiliza coincidencia por prefijo.
+Este orden importa por la invalidación. `invalidateQueries` invalida todas las consultas que empiezan con la clave que le pasas.
 
 ```tsx
 // 모든 todos 관련 쿼리 무효화
@@ -152,19 +145,15 @@ queryClient.invalidateQueries({ queryKey: ['todos', 'list'] });
 // → ['todos', 'list', ...]만 매치된다
 ```
 
-Si las claves se diseñan como una estructura de árbol, se puede expresar en una sola línea desde «vuelve a obtener todos los datos de este dominio» hasta «vuelve a obtener únicamente este elemento concreto». (A primera vista puede parecer poco importante, pero su valor se vuelve evidente después de diseñarlo mal una vez y comprobar que el alcance de la invalidación no se comporta como esperabas.)
+Si escribes primero lo amplio, puedes expresar en una sola línea desde "vuelve a pedir todos los datos de todos" hasta "vuelve a pedir solo este elemento". Al principio parece una regla menor, pero cuando una vez te equivocas de orden y ves que la invalidación cae sobre un rango equivocado, entiendes lo que vale.
 
+## Cómo cambió la gestión de queryKey
 
-## Evolución de la gestión de queryKey
-
-Hasta aquí hemos visto el funcionamiento y el uso de queryKey. Veamos ahora cómo ha ido cambiando su gestión.
-
-Voy a ordenar cronológicamente las etapas por las que he pasado en proyectos reales.
-
+A partir de aquí veremos, en orden cronológico, los enfoques por los que pasé en el trabajo.
 
 ### Arreglos en línea
 
-Es la forma más sencilla. Dentro del componente se combinan cadenas fijas con valores de las propiedades.
+Es el enfoque más simple. Combinas strings y valores de props dentro del componente.
 
 ```tsx
 function UserProfile({ userId }: { userId: string }) {
@@ -184,14 +173,13 @@ function PostList({ filter }: { filter: PostFilter }) {
 }
 ```
 
-Al comenzar, esto puede ser suficiente.
+Al principio con esto basta.
 
-El problema aparece cuando crece la base de código. Hay que invalidar desde una mutación que modifica la información del usuario, pero cada vez es necesario buscar «¿cuál era la clave de las consultas relacionadas con usuarios?». Unos lugares utilizan `['user', userId]` y otros `['users', userId]` (en plural). Como ocupan espacios de caché completamente distintos, la invalidación solo se aplica a uno de ellos.
-
+El problema aparece cuando el código crece. Para invalidar después de modificar los datos de un usuario, tienes que buscar cada vez cuál era la clave de la consulta de usuario. También pasa que en un sitio se escribe `['user', userId]` y en otro `['users', userId]`. Son cachés distintas, así que la invalidación solo alcanza a una.
 
 ### Objeto de constantes
 
-Para evitar errores tipográficos, las claves de consulta se agrupan como constantes.
+Para evitar errores de tipeo, reúnes en constantes los strings que se usan en las claves.
 
 ```tsx
 // queryKeys.ts
@@ -208,12 +196,11 @@ useQuery({
 });
 ```
 
-Los errores tipográficos desaparecen, pero la responsabilidad de componer la clave sigue recayendo en cada lugar de uso. Alguien escribe la combinación `[QUERY_KEYS.USER, userId]` como `[QUERY_KEYS.USER, userId, 'detail']`, mientras que otra persona usa `['user', 'detail', userId]`. Llega un momento en el que hay que memorizar por separado qué convención es la correcta.
+Los errores de tipeo desaparecen. Pero armar la clave sigue siendo tarea de cada lugar de uso. Alguien escribe `[QUERY_KEYS.USER, userId, 'detail']` y alguien más `['user', 'detail', userId]`. Al final hay que decidir aparte qué forma es la correcta y memorizarla.
 
+### Query Key Factory
 
-### Fábrica de claves de consulta
-
-Este patrón quedó concretado en el artículo [Claves eficaces para React Query](https://tkdodo.eu/blog/effective-react-query-keys), de TkDodo. Consiste en definir un objeto que crea las claves de cada dominio y expresar la jerarquía mediante funciones.
+Es el enfoque que TkDodo explicó en [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys). Cada dominio tiene un objeto que crea claves, y la relación que va de las claves amplias a las específicas se escribe con funciones.
 
 ```tsx
 // features/todos/queries.ts
@@ -235,9 +222,9 @@ queryClient.invalidateQueries({ queryKey: todoKeys.lists() });    // 모든 리�
 queryClient.invalidateQueries({ queryKey: todoKeys.detail(1) });  // 특정 항목
 ```
 
-Este patrón es potente porque **la jerarquía queda expresada de forma explícita en el código**. `todoKeys.all` apunta a todas las consultas relacionadas con tareas, `todoKeys.lists()` a todas las consultas de tipo lista y `todoKeys.detail(1)` a un elemento concreto. El alcance de la invalidación puede expresarse con precisión en una línea de código.
+Ahora las reglas para armar claves están en el código. El lugar de uso solo llama a `todoKeys.detail(1)`, y el rango de invalidación se elige entre `all`, `lists()` y `detail(1)`.
 
-Otra ventaja es la **colocación conjunta (co-location)**. TkDodo no recomienda reunir las claves en un archivo global. En su lugar, propone colocar `queries.ts` dentro del directorio de la funcionalidad y mantener allí tanto las claves como los hooks.
+TkDodo recomienda no reunir este objeto en un archivo global, sino dejarlo dentro de la carpeta de la funcionalidad. Las claves y los hooks que las usan van en el mismo `queries.ts`.
 
 ```
 src/
@@ -247,12 +234,11 @@ src/
         └── queries.ts   # 키와 훅을 모두 여기에
 ```
 
-Así se obtiene un modelo mental sencillo: «para modificar algo relacionado con tareas, basta con mirar la carpeta de tareas». Es una aplicación fiel del principio de mantener juntas las cosas que cambian juntas.
-
+Así, cuando cambias todos, solo tienes que mirar la carpeta todos. Se trata de poner juntas las cosas que cambian juntas.
 
 ### @lukemorales/query-key-factory
 
-Al escribir manualmente una y otra vez el tercer patrón, el código repetitivo se acumula. Además, cuando se quieren combinar y gestionar las claves de varios dominios, se echa en falta una interfaz normalizada. [@lukemorales/query-key-factory](https://github.com/lukemorales/query-key-factory) es el resultado de convertir este patrón en una librería.
+Cuando escribes una Query Key Factory a mano, se va acumulando código parecido. También es una pena que no haya una forma fija cuando quieres gestionar juntas las claves de varios dominios. [@lukemorales/query-key-factory](https://github.com/lukemorales/query-key-factory) convierte este enfoque en una librería.
 
 ```tsx
 import { createQueryKeys, mergeQueryKeys } from '@lukemorales/query-key-factory';
@@ -286,14 +272,13 @@ queryClient.invalidateQueries(queries.users._def);            // 모든 user 쿼
 queryClient.invalidateQueries(queries.users.detail('abc'));   // 특정 항목
 ```
 
-`createQueryKeys` añade automáticamente el prefijo, y `mergeQueryKeys` permite combinar dominios. Además, la propiedad convenida `_def` da acceso a la clave de todo el dominio. Desaparece así la necesidad de añadir `as const` en cada fábrica manual para restringir los tipos por cuenta propia.
+`createQueryKeys` antepone el nombre del dominio a las claves, y `mergeQueryKeys` une los dominios. La clave de todo un dominio se saca con `_def`. Tampoco hace falta el `as const` que añadías cada vez al escribirlo a mano.
 
-Durante un tiempo, esta librería se utilizó prácticamente como un estándar. (Yo también la usé con frecuencia durante bastante tiempo.) Sin embargo, la aparición de queryOptions cambió la situación.
+Durante un tiempo esta librería se usó casi como un estándar, y yo también la usé mucho tiempo. Con `queryOptions`, la situación cambió.
 
+### queryOptions
 
-### queryOptions (API oficial de v5)
-
-Uno de los cambios más importantes de TanStack Query v5 fue la introducción de la API `queryOptions`. Con el paso de v4 a v5, los argumentos de todos los hooks se unificaron en un único objeto. El verdadero propósito de ese cambio era permitir extraer ese objeto como unidad reutilizable.
+TanStack Query v5 presentó una función llamada `queryOptions`. En v5 todos los hooks reciben un único objeto como argumento, y `queryOptions` permite definir ese objeto aparte y usarlo en varios sitios.
 
 ```tsx
 import { queryOptions } from '@tanstack/react-query';
@@ -312,16 +297,11 @@ queryClient.prefetchQuery(userDetailOptions('abc'));
 queryClient.setQueryData(userDetailOptions('abc').queryKey, newUser);
 ```
 
-A primera vista puede surgir la duda: «¿Qué tiene esto de diferente? Parece simplemente un objeto envuelto en una función». TkDodo también lo reconoce en su artículo [La API Query Options](https://tkdodo.eu/blog/the-query-options-api). Durante la ejecución, se limita realmente a devolver el mismo objeto que recibe.
+Al verla por primera vez, te preguntas en qué se diferencia de envolver un objeto en una función. TkDodo también dice en [The Query Options API](https://tkdodo.eu/blog/the-query-options-api) que en tiempo de ejecución solo devuelve tal cual el objeto que recibe. La diferencia está en los tipos.
 
-El trabajo verdaderamente útil ocurre dentro del sistema de tipos. Veámoslo a continuación.
+## El DataTag de queryOptions
 
-
-## DataTag de queryOptions
-
-`queryOptions` no es una simple función auxiliar. Incorpora información sobre el tipo de los datos en la queryKey devuelta. Dentro de TanStack Query, este mecanismo se denomina `DataTag`.
-
-Su implementación aproximada es la siguiente.
+`queryOptions` le pone a la queryKey que devuelve una marca que dice "si buscas con esta clave, obtienes datos de este tipo". Dentro de TanStack Query, esa marca se llama `DataTag`. Tiene más o menos esta forma.
 
 ```typescript
 declare const dataTagSymbol: unique symbol;
@@ -333,29 +313,24 @@ export type DataTag<TType, TValue, TError = unknown> = TType & {
 };
 ```
 
-Se trata de un **tipo con marca (branded type)** basado en `unique symbol`. Es solo una marca sin ningún efecto durante la ejecución, pero para TypeScript contiene la información de que «este arreglo no es un simple arreglo, sino un arreglo asociado a datos del tipo `TValue`».
+En tiempo de ejecución no hay nada; es una marca que solo ve TypeScript. TypeScript trata este arreglo como uno ligado a datos del tipo `TValue`. Un `unique symbol` crea un nombre que no coincide con ninguna otra declaración, así que esta marca no choca con propiedades de otro código.
 
-Existe una razón concreta para utilizar `unique symbol`. El artículo de Zenn [El unique symbol que se oculta tras DataTag](https://zenn.dev/tsuboi/articles/tanstack-query-options-unique-symbol?locale=en) compara este recurso con «una plaza de aparcamiento exclusiva para la información de tipos». Si se utilizase una clave de cadena normal, podría colisionar con una clave de otra librería o del código del usuario; sin embargo, **cada declaración `unique symbol` crea por sí misma un tipo único**, por lo que nunca coincide con otra declaración. Se convierte así en un identificador que no puede colisionar.
-
-La diferencia que produce este único mecanismo es considerable.
+Gracias a esta marca, basta con pasar la clave para que venga el tipo de los datos.
 
 ```tsx
 const data = queryClient.getQueryData(['user', 'abc']); // unknown
 const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // User | undefined
 ```
 
-Aunque `getQueryData` y `setQueryData` solo reciben una queryKey, como esta ya lleva incorporado el tipo de datos, el tipo devuelto se infiere automáticamente. No es necesario proporcionar los genéricos a mano y, si se intenta introducir en `setQueryData` un valor de un tipo incorrecto, el compilador lo detecta de inmediato.
+`getQueryData` y `setQueryData` solo reciben una clave, pero como esa clave lleva un tipo, se infiere el tipo de retorno. No hace falta pasar un genérico a mano, y si metes un tipo incorrecto en `setQueryData`, el compilador lo detecta.
 
-Por supuesto, también existen limitaciones. En métodos como `getQueriesData`, que obtienen varias consultas a la vez, el resultado es un arreglo de tuplas heterogéneas y no se aplica la inferencia de tipos. Además, el uso de `unique symbol` puede provocar un error TS4023 al generar archivos `.d.ts` en un monorepositorio; se evita importando `dataTagSymbol` de forma explícita.
+**Esta inferencia solo funciona si queryKey y queryFn se declaran juntas en un mismo lugar.** Para pegarle a la queryKey el tipo que devuelve queryFn, las dos tienen que estar en el mismo sitio.
 
-**La inferencia de tipos de queryOptions depende por completo de que queryKey y queryFn se declaren juntas en un mismo lugar.** Para incorporar en queryKey el tipo que devuelve queryFn, ambas deben declararse juntas.
+Por eso v5 va en dirección contraria a los enfoques anteriores. Los anteriores ponían el peso en separar la queryKey y gestionarla aparte; v5 vuelve a atar queryKey y queryFn en una sola unidad. TkDodo llega a decir que "separar queryKey y queryFn fue un error". Su razón es que una clave, al final, es el conjunto de dependencias que usa la función, así que no se pueden separar.
 
-Esto también influye en cómo diseñar las fábricas de claves de consulta. Los patrones de la generación anterior se centraban en separar la gestión de queryKey como una unidad de abstracción independiente. Sin embargo, v5 recomienda lo contrario: volver a unir queryKey y queryFn en una sola unidad. TkDodo llega a afirmar que «separar queryKey y queryFn fue un error». Al fin y al cabo, la clave es el conjunto de dependencias que utiliza la función, y ambas mantienen una relación inseparable.
+## Combinar queryOptions con una factory
 
-
-## Patrón práctico de composición con queryOptions
-
-El verdadero potencial de `queryOptions` aparece al combinarla con una fábrica por dominio. La forma recomendada por la documentación oficial de v5 es la siguiente.
+`queryOptions` se vuelve más útil cuando se combina con una factory por dominio. Se puede escribir así.
 
 ```tsx
 import { queryOptions } from '@tanstack/react-query';
@@ -379,20 +354,29 @@ export const todoQueries = {
 };
 ```
 
-Veamos una por una las razones por las que este patrón resulta útil.
+### Arreglos para invalidar, opciones para consultar
 
-### Jerarquía e inferencia de tipos
-
-`todoQueries.all()` y `todoQueries.lists()` devuelven simples arreglos, mientras que `todoQueries.detail(1)` devuelve mediante `queryOptions` un objeto con una etiqueta de datos. Para invalidar se usa el arreglo; para invocar la consulta, el objeto de opciones.
+`todoQueries.all()` y `todoQueries.lists()` devuelven arreglos, y `todoQueries.detail(1)` devuelve un objeto de opciones creado con `queryOptions`. Para invalidar se usan los arreglos, y para consultar, los objetos de opciones.
 
 ```tsx
 useQuery(todoQueries.detail(1));                                // 옵션 객체
 queryClient.invalidateQueries({ queryKey: todoQueries.all() }); // 배열
 ```
 
-### Opciones sobrescritas por componente
+Si quieres invalidar exactamente esa única clave, pasa `exact: true`. Así no se tocan las otras consultas que empiezan con esa clave.
 
-Como el resultado de `queryOptions` sigue siendo un objeto, en el momento de la llamada pueden combinarse algunas opciones.
+```tsx
+queryClient.invalidateQueries({
+  queryKey: todoQueries.detail(1).queryKey,
+  exact: true,
+});
+```
+
+Si diseñas las claves así, el rango de invalidación coincide con lo que significa el código. Para actualizar todos los todos es `all()`, solo las listas `lists()`, un solo elemento `detail(id)`. Si las claves hubieran estado dispersas como `['todoList']` y `['todoDetail', 1]`, para invalidar todos los todos habrías tenido que escribir dos líneas por separado o crear una constante aparte. Y si al añadir una clave nueva olvidabas meterla en esa constante, quedaba fuera de la invalidación.
+
+### Sobrescribir opciones por componente
+
+Lo que devuelve `queryOptions` es un objeto, así que puedes añadir opciones donde lo usas.
 
 ```tsx
 const { data: title } = useQuery({
@@ -401,52 +385,17 @@ const { data: title } = useQuery({
 });
 ```
 
-Este patrón es especialmente potente porque el tipo devuelto por `select` se infiere automáticamente y el tipo de `data` se restringe a `string`. Desde el punto de vista del componente, es posible seleccionar solo la parte necesaria y mantener la definición del dominio intacta en un único lugar.
+El tipo que devuelve `select` también se infiere, así que `data` pasa a ser `string`. La definición del dominio queda en un solo lugar, y los componentes eligen solo la parte que necesitan.
 
-### Menos hooks personalizados sobre `useQuery`
+### queryOptions en vez de hooks personalizados
 
-Durante la época de v4, el patrón habitual consistía en crear hooks personalizados para cada dominio.
+En v4 era común crear un hook personalizado por dominio, como `useTodoDetail`. Pero los hooks no se pueden llamar fuera de los componentes. Así que, para precargar en el loader de un router o en un manejador de eventos, había que volver a escribir la clave y la función en `queryClient.prefetchQuery`.
 
-El problema era que, en cuanto se necesitaba una precarga, había que volver a escribir la misma definición. Como `useTodoDetail` no puede llamarse fuera de un componente, en el cargador del enrutador o en un manejador de eventos había que volver a escribir `queryClient.prefetchQuery({ queryKey: [...], queryFn: ... })`.
+Si lo defines con `queryOptions`, como en el ejemplo anterior de `userDetailOptions`, puedes pasar la misma definición tanto a `useQuery` como a `prefetchQuery`. Por eso TkDodo recomienda que en v5 se defina `queryOptions` antes que los hooks. Los hooks pasan a ser envoltorios finos que se añaden solo cuando hace falta.
 
-Con `queryOptions`, esa duplicación desaparece.
+## QueryFunctionContext y las dependencias
 
-Una sola definición funciona en cualquier lugar. Por eso TkDodo recomienda «en v5, define queryOptions en lugar de crear hooks». Estos hooks quedan como una capa ligera que solo se añade cuando es necesaria, mientras que la definición del dominio puede existir de manera autosuficiente sin ellos.
-
-
-## Invalidación tras una mutación
-
-El lugar en el que la jerarquía de queryKey brilla de verdad es la invalidación posterior a una mutación. Según la documentación de TanStack Query sobre [invalidación de consultas](https://tanstack.com/query/v5/docs/framework/react/guides/query-invalidation), `invalidateQueries` utiliza de forma predeterminada la **coincidencia por prefijo**.
-
-```tsx
-// 모든 todos 관련 쿼리 (list, detail, lists 모두)
-queryClient.invalidateQueries({ queryKey: todoQueries.all() });
-
-// 모든 list만 (detail은 건드리지 않음)
-queryClient.invalidateQueries({ queryKey: todoQueries.lists() });
-
-// 정확히 이 키만 (자식 키 매치 안 함)
-queryClient.invalidateQueries({
-  queryKey: todoQueries.detail(1).queryKey,
-  exact: true,
-});
-
-// 더 복잡한 조건은 predicate으로
-queryClient.invalidateQueries({
-  predicate: (query) =>
-    query.queryKey[0] === 'todos' &&
-    (query.queryKey[2] as any)?.version >= 10,
-});
-```
-
-Si las claves se diseñan de forma jerárquica, **el alcance de la invalidación coincide con el significado del código**. «Actualiza todas las tareas» se expresa con `all()`, «actualiza solo las listas» con `lists()` y «actualiza solo este elemento» con `detail(id)`.
-
-Si las claves estuvieran dispersas de forma plana, como `['todoList']` y `['todoDetail', 1]`, para invalidar «todo el dominio de tareas» habría que realizar dos llamadas separadas o crear y gestionar una constante de prefijo adicional. (Y, si al añadir una nueva clave al dominio se olvidase incorporarla a esa constante, se produciría un error que la dejaría fuera de la invalidación.)
-
-
-## Recuperar queryKey dentro de queryFn
-
-Por último, hay otro patrón que merece atención. En realidad, `queryFn` recibe como argumento un objeto llamado `QueryFunctionContext`, que contiene la queryKey del momento de la llamada.
+queryFn recibe como argumento un objeto llamado `QueryFunctionContext`, y dentro está la queryKey del momento de la llamada. Si lo usas, evitas el error de que las dependencias de la clave y de la función se desalineen.
 
 ```tsx
 queryOptions({
@@ -458,7 +407,7 @@ queryOptions({
 });
 ```
 
-¿Por qué resulta útil este patrón? Según [Cómo aprovechar el contexto de la función de consulta](https://tkdodo.eu/blog/leveraging-the-query-function-context), de TkDodo, permite forzar la sincronización entre las dependencias de queryKey y queryFn.
+Primero veamos código que comete ese error. Es un ejemplo del [artículo de TkDodo](https://tkdodo.eu/blog/leveraging-the-query-function-context).
 
 ```tsx
 const sortBy = 'name';
@@ -469,9 +418,9 @@ queryOptions({
 });
 ```
 
-Este código es peligroso porque queryFn depende de una variable externa. Además, aunque cambie `sortBy`, la caché no se actualiza porque esa dependencia no está incluida en la clave. Mientras `queryFn` tome variables de un cierre externo, siempre será posible cometer este error.
+queryFn usa la variable externa `sortBy`, pero la clave no la incluye. Por eso, aunque `sortBy` cambie, la caché no se actualiza. Mientras queryFn tome variables de fuera, este error puede ocurrir en cualquier momento.
 
-La solución es sencilla: hacer que `queryFn` no dependa de variables externas. Si todas las dependencias se extraen de queryKey, una variable que no figure en queryKey ni siquiera podrá utilizarse dentro de la función.
+Así que haz que queryFn no use variables externas. Si sacas de la queryKey todos los valores que necesitas, no hay forma de usar dentro de la función un valor que no pusiste en la clave.
 
 ```tsx
 queryOptions({
@@ -480,30 +429,19 @@ queryOptions({
 });
 ```
 
-Con esta estructura, cuando aparece una dependencia nueva no existe forma de usarla dentro de la función sin añadirla a queryKey. El compilador detectará que «esa clave no existe». La sincronización entre la clave y la función deja de depender de una convención y queda en manos del sistema de tipos.
+Si intentas usar una dependencia nueva sin meterla en la clave, el compilador avisa de que ese valor no existe. Es dejar la tarea de alinear clave y función en manos de la comprobación de tipos, en lugar de un acuerdo del equipo.
 
+## Para terminar
 
-## Hasta dónde separar
+La queryKey es la unidad con la que TanStack Query reconoce y guarda en caché los datos. Este pequeño arreglo hace a la vez de nombre de la caché, arreglo de dependencias y rango de invalidación, y desde v5 también lleva el tipo de los datos. Como hace tantas cosas, cómo la escribes y la gestionas puede hacer que todo el código sea más fácil o más difícil de leer.
 
-Después de leer todo lo anterior puede surgir una pregunta: «Entonces, ¿hay que extraer todas las consultas a `queryOptions`?».
+Cada etapa de la gestión fue la respuesta a un problema que alguien tuvo de verdad en su momento. Eso no significa que haya que sacar todas las consultas a `queryOptions`. Sacar a una factory de dominio una consulta que se usa una sola vez solo obliga a quien lee a ir y venir entre dos archivos. Basta con subir una etapa cada vez cuando haga falta.
 
-Mi respuesta, como casi siempre, es: «depende de la situación».
-
-**Una abstracción no siempre es beneficiosa.** Si una consulta solo se utiliza una vez, extraerla innecesariamente a una fábrica de dominio solo obliga a quien lee el código a desplazarse entre dos archivos. La evolución de los patrones de gestión de queryKey no significa «hay que usar siempre la herramienta más sofisticada», sino que «existe la posibilidad de subir un peldaño cuando resulte necesario».
-
-
-## Conclusión
-
-En resumen, queryKey es la unidad fundamental con la que TanStack Query identifica y almacena en caché los datos asíncronos. En ese pequeño arreglo se concentran el identificador del espacio de caché, el arreglo de dependencias, el alcance de la invalidación y, desde v5, incluso la información sobre el tipo de los datos. Precisamente porque tantas responsabilidades convergen en un único punto, la forma de escribirlo y gestionarlo influye directamente en la carga cognitiva de toda la base de código.
-
-Cada etapa fue la respuesta a un problema real que alguien encontró en su momento. Por eso, la conclusión no debe ser simplemente «como ahora estamos en v5, hay que usar exclusivamente `queryOptions`», sino «primero hay que identificar qué clase de problema está experimentando actualmente mi base de código». Introducir una fábrica de dominio en un proyecto donde bastan los arreglos en línea puede constituir por sí mismo un exceso de diseño.
-
-Espero que quienes lean este artículo revisen también sus propios proyectos: cómo se distribuyen las queryKey por toda la base de código, cómo se realizan las invalidaciones y si esa estructura se ajusta al tamaño actual del equipo y a la complejidad del dominio.
-
+Vale la pena echarle un vistazo a tu propio proyecto. Cómo están repartidas las queryKey por el código, cómo haces la invalidación y si esa estructura encaja con el tamaño actual del equipo y con el dominio.
 
 :::ref
-- [documentación] [TanStack Query, claves de consulta](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
-- [documentación] [TanStack Query, opciones de consulta](https://tanstack.com/query/v5/docs/framework/react/guides/query-options)
-- [documentación] [TanStack Query, TypeScript](https://tanstack.com/query/v5/docs/framework/react/typescript)
-- [artículo] [TanStack, presentación de TanStack Query v5](https://tanstack.com/blog/announcing-tanstack-query-v5)
+- [docs] [TanStack Query, Query Keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
+- [docs] [TanStack Query, Query Options](https://tanstack.com/query/v5/docs/framework/react/guides/query-options)
+- [docs] [TanStack Query, TypeScript](https://tanstack.com/query/v5/docs/framework/react/typescript)
+- [article] [TanStack, Announcing TanStack Query v5](https://tanstack.com/blog/announcing-tanstack-query-v5)
 :::

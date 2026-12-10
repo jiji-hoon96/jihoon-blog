@@ -1,131 +1,88 @@
 ---
 emoji: 🧭
 title: 'コンテキストファイル'
-seoTitle: "CLAUDE.md・AGENTS.md・SKILL.mdの違い: AIコーディングエージェントのコンテキストファイル"
+seoTitle: "CLAUDE.md・AGENTS.md・SKILL.mdの違い: AIエージェントのcontext file"
 date: '2026-05-29'
-updatedAt: "2026-10-08"
+updatedAt: '2026-12-10'
 locale: ja
 translationOf: '260529'
-sourceHash: db3f494f151e36bbfe81a4afdb96e2da30edf33d44e11eba8740fdaf786547c3
+sourceHash: 5c06489820d85e4131fc7f8080e598a07ebd53f91dead15d506eb9e83bbe794c
 categories: AI 開発ツール Claude MCP CodeGraph
-description: "CLAUDE.md・AGENTS.md・SKILL.md・Cursor rulesがいつ、どのようにエージェントに読み込まれるのかを整理する。CLAUDE.mdがuser messageとして注入される仕組みとコンテキストの忘却、ETH Zurichの研究をもとに、何を書くべきかの基準を示す。"
+description: "CLAUDE.md、AGENTS.md、SKILL.md、Cursor rulesが、それぞれいつどのようにエージェントに読まれるのかを整理した。これらのファイルは守られる保証がなく、長いほどコストが増えるだけなので、モデルが自分では知り得ないことだけを書くほうがいい。"
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, Cursor rules, copilot-instructions.md, コンテキストファイル, AIコーディングエージェント, Claude Code, ETH Zurich AGENTS.md 研究"
 ---
 
-今回の記事では、AIコーディングエージェントが読み込むコンテキストファイルについて話してみたい。
+AIコーディングエージェントは、セッションが終わると何も覚えていない。だから、セッションを始めるたびに自動で読むファイルをプロジェクトに置く。`CLAUDE.md`、`AGENTS.md`、`SKILL.md`、`.cursor/rules`のようなファイルで、この記事ではこれらをcontext fileと呼ぶ。
 
-一つのプロジェクトに`CLAUDE.md`、`AGENTS.md`、`SKILL.md`、`.cursor/rules`が積み重なっていて、それぞれがいつ読まれ、何を書くべきなのかがわからなくなっている開発者に向けた記事だ。最後まで読めば、ファイルごとの違いと、エージェントがそのファイルを読み込む仕組み、そしてETH Zurichの研究にもとづく「推論できない情報だけを書く」という判断基準が得られる。
+この記事では、ファイルごとにいつ読まれるのか、エージェントがその内容をどう受け取るのかを整理する。結論から言うと、これらのファイルは守られる保証のない参考資料だ。長く書くほどコストは増え、効果はあまりないので、モデルが自分では知り得ないことだけを書くほうがいい。
 
-筆者はフロントエンド開発者として働きながら、日常的にClaudeを活用している。そうしているうちに、いつの間にかプロジェクトルートに`CLAUDE.md`ができ、その隣には誰かが作った`AGENTS.md`があり、`.cursorrules`も片隅に残り、どこかで読んだ記事に倣って`.claude/skills/`フォルダまで作るようになった。（気がつけば、似たような内容を書いたファイルが5つほどできていた。）
+筆者は仕事で毎日Claudeを使っているが、いつの間にかプロジェクトのルートに`CLAUDE.md`と、誰かが作った`AGENTS.md`、昔の`.cursorrules`が並んでいた。気づいたら、似たような内容を書いたファイルが5つほどになっていた。
 
+## ツールごとに違うファイル
 
-## 永続メモリを持たないエージェント
-
-AIコーディングエージェントには、永続的な記憶がないという根本的な制約がある。すべてのセッションは空の状態から始まり、昨日合意した規約や1時間前に伝えたフォルダ構成を、次の会話では覚えていない。コンテキストファイルは、この問題を解決する最も単純な仕組みだ。セッションの開始時に毎回自動で読み込まれるファイルをプロジェクトに置けば、同じ説明を何度も繰り返さずに済む。
-
-問題は、同じ発想から生まれたファイルがツールごとに別々に作られたことだ。Claude Codeは`CLAUDE.md`を、Cursorは`.cursorrules`を、GitHub Copilotは`.github/copilot-instructions.md`を、OpenAI Codexは`AGENTS.md`を読む。Cursorの`.cursorrules`は現在deprecatedとなり、`.cursor/rules`の使用が推奨されている。チームで複数のツールを使えば、同じ内容を4か所にコピーしなければならない。
-
-
-## ツール別のコンテキストファイル
-
-ファイルごとに、読み込まれるタイミングと範囲が異なる。一つずつ見ていく。
+セッションごとに読むファイルを置くという考えは同じなのに、ツールごとに別々のファイルを作った。Claude Codeは`CLAUDE.md`、Cursorは`.cursor/rules`、GitHub Copilotは`.github/copilot-instructions.md`、OpenAI Codexは`AGENTS.md`を読む。一つのチームが複数のツールを使うと、同じ内容を4か所にコピーしておく必要がある。
 
 ### CLAUDE.md
 
-`CLAUDE.md`は、Claude Codeがセッション開始時に自動で読み込むファイルだ。Anthropicの公式ドキュメント（`code.claude.com/docs/en/memory`）によると、Claude Codeは次の3階層から`CLAUDE.md`を探す。
+`CLAUDE.md`は、Claude Codeがセッションを始めるときに読むファイルだ。[公式ドキュメント](https://code.claude.com/docs/en/memory)によると、3つの場所でこのファイルを探す。
 
-- **ユーザーメモリ**（`~/.claude/CLAUDE.md`）：マシン上のすべてのプロジェクトに適用されるグローバルなデフォルト
-- **プロジェクトメモリ**（プロジェクトルートの`CLAUDE.md`）：Gitにコミットされ、チーム全体で共有
-- **ローカルメモリ**（サブディレクトリの`CLAUDE.md`）：そのディレクトリで作業するときだけ追加で読み込まれる
+- **ユーザー**: `~/.claude/CLAUDE.md`。自分のマシンのすべてのプロジェクトに適用される
+- **プロジェクト**: プロジェクトルートの`CLAUDE.md`。gitに上げてチームで共有する
+- **サブフォルダ**: そのフォルダで作業するときだけ追加で読む
 
-3階層がすべて存在する場合、Claudeはすべてを読み込んで連結（concatenate）する。優先順位に従って1つだけ選ばれる方式ではなく、CSSのcascadeのように、より具体的なものが追加で重なる構造だ。したがって、同じテーマのルールを複数の階層に分散させると競合する可能性がある。（Anthropicの公式ドキュメントも、競合時の動作は保証されないと明記している。）
+3か所すべてにあると、一つを選ぶのではなく、全部をつなげて読む。だから同じテーマのルールを複数の場所に散らばらせると互いにぶつかることがあり、そのときどちらに従うかは保証されない。
 
-見落とされがちな点もある。Claude Codeは、現在の作業ディレクトリからリポジトリルートまで遡り、途中にあるすべての`CLAUDE.md`を読む。そのため、モノレポの`packages/ui/`に入って作業すると、ルートの`CLAUDE.md`と`packages/ui/CLAUDE.md`が両方読み込まれる。（これは強力だが、同時にコンテキストが気づかないうちに膨らむ可能性も意味する。）
-
+Claude Codeは、今作業しているフォルダからリポジトリのルートまでさかのぼりながら、出会った`CLAUDE.md`をすべて読む。モノレポの`packages/ui/`で作業すると、ルートのファイルと`packages/ui/CLAUDE.md`の両方を読むということだ。便利だが、知らないうちにcontextが膨らむことがある。
 
 ### AGENTS.md
 
-`AGENTS.md`は、前述したツール別ファイルの乱立を解消するために作られた標準だ。2025年12月、OpenAIはこの標準をLinux Foundation傘下の**Agentic AI Foundation**（AAIF）へ寄贈した。[Linux Foundationの発表](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation)によると、AAIFはAnthropic、Block、OpenAIが共同で創設した。創設プロジェクトはAnthropicのMCP（エージェントを外部システムにつなぐプロトコル）、Blockのgoose、OpenAIの`AGENTS.md`の3つだ。公式サイト（`agents.md`）は、6万以上のオープンソースリポジトリがこのファイルを採用したと記している。
+`AGENTS.md`は、ツールごとにファイルが違うという問題を解くために作られた共通フォーマットだ。OpenAIが2025年12月に、このフォーマットをLinux Foundation傘下の[Agentic AI Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation)に寄贈した。公式サイトは、6万を超えるオープンソースリポジトリがこのファイルを使っていると書いている。
 
-対応ツールの一覧を見れば、さらに明確だ。`AGENTS.md`に対応するツールはOpenAI Codex、Google Jules、VS Code、GitHub Copilot、Cursor、JetBrains Junie、Aider、Devin、Zed、Factory、Warp、goose、opencode、Amp、RooCode、Gemini CLI、Kilo Code、Phoenix、Semgrep、Ona、Windsurf、Augment Codeなど数が多い。GitHub Copilotは2025年8月から`AGENTS.md`をネイティブサポートし始めた。ただ、Claude Codeによる`AGENTS.md`のネイティブサポートはいまだactive feature requestの状態で、Claude Codeは今も`CLAUDE.md`を第一のファイルとして扱う。
+Codex、GitHub Copilot、Cursor、Aider、Gemini CLIをはじめ、多くのツールが`AGENTS.md`を読む。Claude Codeもv2.1.277から`AGENTS.md`を直接読む。ただし初期設定では、同じフォルダかその上に`CLAUDE.md`があれば`CLAUDE.md`だけを読む。Next.jsのリポジトリもルートに`AGENTS.md`を置いて実際に使っている。
 
-標準とはいっても、本当に採用が進んでいるのか疑わしく思えるかもしれない。最も強力な証拠は、**dogfooding**（自分たちが作った標準を自ら使うこと）だ。
-
-- **Vercel/Next.js**：canaryブランチのルートにある`AGENTS.md`は`CLAUDE.md`を指すシンボリックリンクで、その中にはモノレポ構成、`pnpm --filter=next dev`による1〜2秒単位の反復、TurbopackとWebpack双方のテストガイド、`pr-status`スクリプト、環境変数やシークレットの扱いに関するルールまで含まれている。`create-next-app`が新規プロジェクトに`AGENTS.md`と`CLAUDE.md`を一緒に生成するようになったのも、同じ流れだ
-- **OpenAI/codex**：リポジトリ自体が、独自の`AGENTS.md`を運用している
-
-運用の仕方も一つに固まりつつある。`AGENTS.md`を単一の情報源（single source of truth）とし、`CLAUDE.md`は最小限に抑え、`AGENTS.md`を参照する1行とClaude Code固有の指示だけを書く方法だ。これなら重複がなくなり、Claude Codeは両方のファイルを読むため、失うものもない。
-
+そこでよく使われる方法は、`AGENTS.md`に内容をまとめておき、`CLAUDE.md`には`@AGENTS.md`の1行と、Claude Codeにだけ必要な指示だけを書くことだ。`CLAUDE.md`に`@파일경로`（@の後にファイルパス）を書くと、その場所にそのファイルの内容が展開されて一緒に読まれる。こうすれば内容は一か所にだけあり、Claude Codeも`AGENTS.md`を読むことになる。
 
 ### SKILL.md
 
-`SKILL.md`は、前の2つとは用途が異なる。`CLAUDE.md`と`AGENTS.md`が常にコンテキストに存在する永続的な指示であるのに対し、スキル（Skill）は必要なときだけ呼び出されるオンデマンドの能力だ。
+`SKILL.md`は、前の2つのファイルとは使いどころが違う。`CLAUDE.md`と`AGENTS.md`がセッションの間ずっとcontextに入っている指示だとすれば、スキルは必要なときだけ取り出して使う作業マニュアルだ。
 
-スキルはフォルダ単位で構成される。フォルダの中には、1つの`SKILL.md`と、そのスキルが実行するスクリプト、追加のMarkdownドキュメントが入る。Claudeは、現在のタスクがスキルの`description`と一致するときだけ、そのフォルダを読み込む。これを**progressive disclosure**（段階的開示）と呼ぶ。
+スキルはフォルダ一つだ。中に`SKILL.md`と、そのスキルが使うスクリプトやドキュメントが入っている。Claudeは、今やっていることがスキルの`description`と合うときだけ、そのフォルダの内容を読む。
 
-1995年にUX分野のJakob Nielsenが確立した概念だ。高度な機能や使用頻度の低い機能を補助画面に移し、ユーザーが一度に一つの作業だけに集中できるようにして、認知負荷とエラーを減らす手法だ。Claude Skillsの文脈では、「必要なときだけ、そのスキルの本文をコンテキストへ取り込む」仕組みを指す。その結果、コンテキストウィンドウのコストを節約できる。
+必要なときに必要な分だけ見せるという意味で、これをprogressive disclosureと呼ぶ。おかげでスキルが多くてもcontextをあまり使わない。
 
-`SKILL.md`のfrontmatterには、いくつか固有のフィールドがある。
+`SKILL.md`のいちばん上には、こうした設定を書く。
 
-- **`description`**：どのような状況でこのスキルが必要かを説明する。モデルが呼び出すかどうかを判断するトリガーになる
-- **`allowed-tools`**：スキル内で利用できるツールを制限する（例：`"Read, Glob, Grep, Bash(python:*)"`）
-- **`disable-model-invocation: true`**：モデルからは呼び出せず、ユーザーだけがスラッシュコマンドでトリガーできる。副作用のある作業（デプロイ、コミットなど）に使う
-- **`user-invocable: false`**：ユーザーのスラッシュメニューには表示されず、Claudeだけが自律的に呼び出し、背景知識として利用する
-
-Claude Skillsは2025年10月16日、Claude.ai、Claude Code、API、Agent SDKで同時にリリースされた。そして2025年12月18日、AnthropicはSkillsの仕様そのものをオープン標準（`agentskills.io`）として公開した。Simon Willisonは「Skills are awesome, maybe a bigger deal than MCP」と評価している。彼は、形式がMCPよりはるかに単純で、コンテキストウィンドウのコストをprogressive disclosureで解決する点を理由に挙げた。
-
-ここでSkillsと比較されたMCP（Model Context Protocol）は、エージェントがSlack、GitHub、DBのような外部システムを呼び出せるようにつなぐ標準プロトコルだ。コンテキストファイルがエージェントに何を知らせるかの問題なら、MCPは何をできるようにするかの問題だ。MCPがfunction callingと何が違うのかは、[MCPとfunction calling](/260524)に別途まとめておいた。
-
-エージェントが関連コードを探すコストを減らすツール（Repomix、Aider、CodeGraph、Serena）は、コードをどこまで深く理解するかによって、減らせるコストが異なる。その比較は[コードインテリジェンスの4つの階層](/260526)に別途まとめておいた。
-
+- **`description`**: どんな状況でこのスキルが必要かを書く。モデルはこの文を見てスキルを使うかどうかを決める
+- **`allowed-tools`**: スキルの中で使えるツールを制限する
+- **`disable-model-invocation: true`**: モデルは呼べず、ユーザーだけがスラッシュコマンドで呼ぶ。デプロイやコミットのように元に戻しにくい作業に使う
+- **`user-invocable: false`**: スラッシュメニューに表示されず、Claudeだけが自分の判断で呼ぶ。背景知識用だ
 
 ### ほかのツールのファイル
 
-Cursorの`.cursorrules`は、バージョン0.43からdeprecatedとなった。現在、公式には`.cursor/rules/`ディレクトリ内に複数の`.mdc`ファイルを置く方法が推奨されている。各`.mdc`ファイルはYAML frontmatterを持つ。
+Cursorは昔の`.cursorrules`をもう勧めておらず、`.cursor/rules/`フォルダにルールファイルを複数置くようにしている。ファイルごとにいちばん上に、説明（`description`）、どのファイルを扱うときに付けるか（`globs`）、常に付けるか（`alwaysApply`）を書く。GitHub Copilotも似ている。リポジトリ全体の指示は`.github/copilot-instructions.md`に、パスごとの指示は`.github/instructions/`の下のファイルに置く。
 
-- **`description`**：エージェントがこのルールの関連性を判断するときに参照する
-- **`globs`**：一致するファイルが会話に含まれたとき、自動で添付（auto-attach）される
-- **`alwaysApply`**：`true`なら、すべての会話に必ず含まれる（この場合、`globs`は無視される）
+ほかのツールも、似たような形に集まりつつある。
 
-GitHub Copilotも同じような方向へ進化した。リポジトリ全体への指示は`.github/copilot-instructions.md`に置き、パスごとのスコープが必要な指示は`.github/instructions/*.instructions.md`ファイルを作成して、frontmatterの`applyTo:`キーでglobを指定する。（Copilot code reviewは2025年9月からpath-scoped instructionsを正式にサポートしている。）
+| ツール | ファイル | 特徴 |
+|------|------|------|
+| Claude Code | `CLAUDE.md` | フォルダをさかのぼりながら全部読む |
+| Cursor | `.cursor/rules/*.mdc` | ファイルパターンで範囲を決める |
+| GitHub Copilot | `.github/copilot-instructions.md` | パスごとの指示ファイルを別に置く |
+| Cline | `.clinerules/` | フォルダ内のファイルをすべてまとめる |
+| Aider | `CONVENTIONS.md` | 毎回のリクエストに入れるので200行以内を勧める |
+| 共通フォーマット | `AGENTS.md` | 複数のツールが読む |
 
-CursorとCopilot以外のツールも、すべて似たパターンへ収束している。表にまとめると次のようになる。
-
-| ツール | ファイル／ディレクトリ | 特徴 |
-|------|--------------|------|
-| **Claude Code** | `CLAUDE.md`（3階層） | ディレクトリツリーに沿ってマージ |
-| **Cursor** | `.cursor/rules/*.mdc` | `globs`でファイルパターンをスコープ化 |
-| **GitHub Copilot** | `.github/copilot-instructions.md` + `.github/instructions/*.instructions.md` | `applyTo` globをサポート |
-| **Cline** | `.clinerules/`ディレクトリ | すべての`.md`／`.txt`を統合し、`paths` globで条件付き有効化 |
-| **Continue.dev** | `.continue/rules/*.md` | `name`／`globs`／`alwaysApply` frontmatter |
-| **Aider** | `CONVENTIONS.md` + `.aider.conf.yml` | リクエストごとに含まれ、**200行以内を推奨** |
-| **Windsurf** | `.windsurfrules` + `global_rules.md` | グローバルとプロジェクトの2段階 |
-| **標準** | `AGENTS.md`（AAIF） | 60,000以上のリポジトリが採用 |
-
-Aiderの公式ドキュメントは、リクエストのたびに`CONVENTIONS.md`を丸ごとコンテキストへ含めるため、「200行以内に保つこと」と明記している。（Aiderは、この制約を早くから認識し、ユーザーへ明示的に伝えているわけだ。）
-
+Aiderのドキュメントが200行以内を勧める理由は、このファイルをリクエストのたびに丸ごと入れるからだ。長ければ、その分毎回コストがかかる。
 
 ### MEMORY.md
 
-これまでのファイルとは別に、`MEMORY.md`も最近よく見かけるようになった。公式標準ではないが、コミュニティから自然発生した慣習であり、時間の経過に伴う意思決定と失敗を記録するために使われる。
+`MEMORY.md`もよく見かける。公式のフォーマットではなく、みんなが使ううちに生まれた慣習だ。日付ごとに、何を決めて、どんなミスをしたかを書く。`CLAUDE.md`や`AGENTS.md`が今のルールを書く場所だとすれば、`MEMORY.md`はそのルールがなぜ生まれたのかを書く場所だ。
 
-```markdown
-## 2026-04-10
-Pages Router에서 App Router로 이전. 신규 라우트는 App Router 컨벤션 사용.
+## ファイルが読まれる仕組み
 
-## 2026-04-22
-Prisma 쿼리 결과에 optional chaining 쓰지 말 것 — null은 if-check로 명시적 처리.
-(이전에 옵셔널 체이닝으로 null을 흘려보내 프로덕션 이슈 발생.)
-```
+どんなファイルがあるかを見たので、次はエージェントがその内容をどう受け取るかを見る番だ。これがわかると、後で見る研究でcontext fileがなぜあまり守られなかったのかが理解できる。
 
-`CLAUDE.md`や`AGENTS.md`が現時点のルールを書く場所なら、`MEMORY.md`はそのルールがなぜ作られたのかという歴史を書く場所だ。（両者は互いに補完し合う。）
-
-
-## エージェントはこれらのファイルをどう読むのか
-
-ここまで、どのようなファイルがあるのかを整理してきた。では、エージェントはこれらのファイルを正確にどこへ、どのように読み込むのだろうか。この仕組みを知れば、後に続くETH Zurichの結果（コンテキストファイルがあまり従われないという結果）がなぜ出たのかが理解できる。
-
-**`CLAUDE.md`はsystem promptではなく、user messageとして注入される。** Anthropicの公式ドキュメントには、次のように明記されている。
+**`CLAUDE.md`はシステムプロンプトではなく、ユーザーメッセージとして入る**。公式ドキュメントはこう書いている。
 
 ::::quote
 :::translation
@@ -137,78 +94,52 @@ CLAUDE.md content is delivered as a user message after the system prompt, not as
 :::
 ::::
 
-つまり、強制ルールではなく「参考用コンテキスト」というわけだ。正確に特定の動作を強制したいなら、`PreToolUse`フックのような別の仕組みを使うべきだと、公式ガイドでも推奨されている。
+モデルには参考資料として読まれるということだ。ある動作を必ず止めたり、させたりしたいなら、ツールの実行直前にチェックする`PreToolUse`フックのような別の仕組みを使うよう、公式ガイドも勧めている。
 
-読み込み順は、broad → specificの順で積み重なる。具体的には、managed policy（組織レベルの設定）→ ユーザーグローバル（`~/.claude/CLAUDE.md`）→ プロジェクト（`./CLAUDE.md`）→ ローカル（`./CLAUDE.local.md`）の順だ。同じディレクトリでは、`CLAUDE.md`の後に`CLAUDE.local.md`が続く。最も近い場所の指示が最後に読まれることを利用すれば、LLMのrecency biasによって、より具体的なルールが強く働く効果を期待できる。
+読む順番は、広い範囲から狭い範囲へ進む。組織の設定、ユーザーのファイル、プロジェクトのファイル、ローカルのファイル（`CLAUDE.local.md`）の順なので、いちばん近いフォルダの指示がいちばん最後に入る。
 
-`@import`構文を使うと、CLAUDE.mdの本文のどこに`@path/to/file`と書いても、その位置にファイルがそのまま展開され、一緒に読み込まれる。再帰の最大深度は4 hopsまで許可され、相対パスはimport文が書かれたファイルを基準に解決される。そのため、公式ドキュメントでは`@AGENTS.md`で橋渡しする方法を推奨している。`CLAUDE.md`をほぼ空にして`@AGENTS.md`の1行だけを書けば、Claude Codeも自然にAGENTS.mdを読む。（CLAUDE.mdがまだAGENTS.mdをネイティブサポートしていない現状では、最もすっきりした回避策だ。）
+ファイルの長さに決まった上限はないので、あれば全部読む。ただし公式ドキュメントは、ファイルごとに200行以内を勧めている。長いほどcontextを多く使い、指示に従いにくくなることがあると書いている。
 
-トークンの観点では、CLAUDE.md自体には明示的なトークン上限がなく、存在する内容はすべて読み込まれる。ただし、公式の推奨は1ファイル200行以内だ。200行を超えると「consume more context and may reduce adherence」と明記されている。Claude 4.xではtool useを有効にするだけでspecial system promptが自動的に346トークン（`tool_choice: auto`の場合）追加される。その分コンテキストが目立たないうちに増えていく。
+ほかのツールは、読み方がまた違う。Cursorのルールは、常に付くか、エージェントが説明を見て選んで付けるか、特定のファイルを扱うときだけ付くか、ユーザーが`@규칙이름`（@の後にルール名）で呼んだときに付く。
 
-Cursorは別の方法を採る。`.cursor/rules/*.mdc`のルールは、次の4タイプで動作する。
+Codexは、リポジトリのルートから今のフォルダまでの`AGENTS.md`を集めて、ユーザープロンプトの直前に入れる。Copilotは指示ファイルをcontextの真ん中あたりに入れる。同じ`AGENTS.md`でもツールごとに読むタイミングと位置が違うので、同じ効果が出る保証はない。
 
-- **Always Apply**：すべてのチャットに必ず含まれる。globs／descriptionは無視される
-- **Apply Intelligently**（Agent Requested）：エージェントが`description`を読み、関連性を判断して利用する
-- **Apply to Specific Files**（Auto Attached）：globパターンに一致するファイルがコンテキストに入ったときに有効化される
-- **Apply Manually**：`@rule-name`でユーザーが明示的に呼び出す
+## 真ん中に埋もれた指示
 
-ほかのツールは、さらに異なる。OpenAI CodexはGitリポジトリのルートからcwdへ向かってwalkし、すべての`AGENTS.md`を収集してユーザープロンプトの直前に注入する。GitHub Copilotは`.github/copilot-instructions.md`をコンテキストウィンドウの中間的な優先位置に挿入する。その位置は「edit contextとexplicit referencesの後、loosely related open filesより前」だ。
+contextにはっきり入っている指示を、モデルが一部しか守らないのには理由がある。[Stanfordの研究チーム（Liu et al.）](https://arxiv.org/abs/2307.03172)は、必要な情報が入力のいちばん前かいちばん後ろにあるときにモデルがいちばんうまく使い、真ん中に埋もれていると性能が大きく落ちることを実験で示した。
 
-同じ`AGENTS.md`ファイルでも、読み込み時点、優先順位、マージルールはツールごとに異なるため、3つのツールが正確に同じ方法でそのファイルを見る保証はない。
+context fileは、まさにこの位置に置かれる。`CLAUDE.md`はシステムプロンプトの後に入るが、会話が長くなるほどその後ろにメッセージが積み重なり、ファイルの指示はだんだん真ん中へ押しやられる。
 
-では、なぜモデルはコンテキストにある指示の一部しか守らないのだろうか。「指示が長いから」という説明だけでは不十分で、この現象の根底にはLLMの構造的な限界がある。
-
-## ハルシネーションとコンテキスト忘却
-
-AIエージェントが会話の文脈を混同したり、前に明確に話した内容を後になって忘れたりする経験があるなら、それはまさに**ハルシネーション**（Hallucination）の一種だ。一般にハルシネーションといえば「存在しない事実を作り出すこと」がまず思い浮かぶが、学術的には3つに分類される。Yue Zhangらの研究チームによる2023年のサーベイ「Siren's Song in the AI Ocean」では、これを**入力競合型**（ユーザーが明示した内容と異なる生成）、**文脈競合型**（以前に自ら生成した内容との矛盾）、**事実競合型**（世界知識との不一致）に分けている。
-
-コンテキストファイルの指示を無視する現象は、事実競合型ではなく、このうち1番目の入力競合型だ。モデルが入力を処理するとき、その中の一部の情報を「存在しなかったかのように」扱うのである。
-
-そして、このハルシネーションは原理的に排除できない。シンガポール国立大学の研究チームは、学習理論を用いてこれを数学的に証明した。どのLLMもすべての計算可能関数を学習することはできず、したがって汎用問題解決器として使う限り、どこかで必ずハルシネーションが生じるという。
-
-位置効果も重要だ。Stanfordの研究チームは、関連情報がコンテキストウィンドウの先頭または末尾にあるとき、モデルが最もよく参照し、中央に埋もれたときに性能が大きく低下することを実験で示した。これはコンテキストファイルに直接関係する。`CLAUDE.md`は読み込み順の中ほどに挿入され、会話が長くなるほど、その指示はコンテキストの「中央」へ押し込まれていく。先ほど触れたrecency bias（新しい情報ほどよく従う傾向）の反対側、つまりprimacy-recency効果において中央部分が最も弱いという事実ともつながっている。
-
-**コンテキストファイルは、LLMの最初のuserターンより前に、システムの外から差し込まれるテキストにすぎない**。モデルの決定を強制する仕組みがないので、コンテキストウィンドウに入ったほかのトークンと同じように扱われる。長いほど、そして会話が長引くほど、指示は「中央」へ押し込まれ、参照率が下がる。ETH Zurichの結果は、この構造的な限界を定量的に確認したわけだ。
-
+**context fileは、モデルに入るほかのテキストとまったく同じように扱われる**。指示に従わせるための別の仕組みはない。だからファイルが長いほど、会話が長いほど、指示は守られなくなる。
 
 ## ETH Zurichの研究
 
-多くの人は、「それなら、このファイルにできるだけ多く書いておけばよいのでは」と考えただろう。先ほどから何度か触れたETH Zurichの研究は、この直感とは逆の結果を出した。
+では、ファイルにできるだけたくさん書いておけばいいのだろうか。ETH Zurichの研究チームが2026年2月に出した[論文](https://arxiv.org/abs/2602.11988)は、その逆を示した。研究チームはClaude Code、Codex、Qwen Codeなど4つのエージェントに、実際のPythonの作業から作った課題を解かせ、context fileがある場合とない場合を比べた。
 
-ETH Zurichの研究チームは、2026年2月に発表した論文「Evaluating AGENTS.md: Are Repository-Level Context Files Helpful for Coding Agents?」で、138件の実際のPythonソフトウェアエンジニアリングタスクのベンチマーク（AGENTBENCH）とSWE-bench Liteで、Claude Code（Sonnet-4.5）、Codex（GPT-5.2／GPT-5.1 mini）、Qwen Codeの4つのエージェントで測定したところ、結果は意外なものだった。
+結果はこうだ。
 
-- LLMが自動生成したコンテキストファイルは、SWE-bench Liteで約0.5%、AGENTBENCHで約2%、タスク成功率をむしろ低下させた
-- 人間が直接書いたファイルでさえ、平均約4%のわずかな改善にとどまった
-- コンテキストファイルを追加すると、推論コストがインスタンス当たり20%以上増加した
-- より強力なモデル（GPT-5.2）では、コンテキストファイルの効果がさらに小さかった（強力なモデルほどパラメトリック知識が十分で、追加コンテキストがノイズとして働く）
+- LLMが自動生成したcontext fileは、課題の成功率をむしろ少し下げた
+- 人が自分で書いたファイルでも、平均4%ほどの改善にとどまった
+- context fileを入れると、コストが20%以上増えた
+- 強いモデルほど効果が小さかった。モデルがすでに多くを知っているので、付け加えた内容が役に立たなかった
 
-例外は、非標準ツールを明記した場合だった。Pythonのパッケージマネージャーである`uv`をコンテキストに明記すると、エージェントが`uv`を使う頻度がインスタンス当たり0.01回から1.6回へと、約160倍に増えた。
+例外は、標準ではないツールを書いたときだった。Pythonのパッケージマネージャー`uv`を使うよう書くと、ほとんど使っていなかった`uv`を課題ごとに1回以上使うようになった。モデルが自分では知り得ない情報だったからだ。
 
-先ほど扱ったAiderの「200行推奨」「毎回コンテキストに入るため短く保つこと」という推奨は、実用的な指針だった。それに対して、ETH Zurichの研究は「長いコンテキストファイルが統計的に性能を下げる」ことを定量的に示した。筆者が考える、この研究の実践的な示唆は次のとおりだ。
+筆者はこの結果から3つのことを持ち帰る。
 
-- 自動生成された巨大なコンテキストファイルは、役立つより害になる可能性がある。300行の`CLAUDE.md`にコーディング規約、アーキテクチャ、ワークフローをすべて詰め込むと、エージェントは一部だけに従って残りを無視し、その不整合は、コンテキストがない場合より悪い結果につながり得る。
-- **必ず書くべきなのは「推論できない情報」だ。** 非標準ツール、プロジェクト固有の規約、過去の失敗事例がここに該当し、一般的なコーディングのベストプラクティスは、モデルがすでに知っている。
-- AGENTS.mdを単一の情報源とし、CLAUDE.mdにはツール固有の短い指示だけを残し、詳細なワークフローはSkillへ分離する。
-
+- **自動生成した長いファイルは避ける**: 300行の`CLAUDE.md`にコーディング規約も構造も手順も全部入れると、エージェントは一部だけ守って残りは無視する
+- **推論できないことだけを書く**: 標準ではないツール、このプロジェクトだけのルール、過去のミスだ。一般的なコーディングの原則は、モデルがすでに知っている
+- **ファイルを分ける**: `AGENTS.md`に内容をまとめ、`CLAUDE.md`にはツール専用の指示だけを置き、長い作業手順はスキルに切り出す
 
 ## まとめ
 
-コンテキストファイルは、ツールごとに名前も、置き場所も、読み込まれるタイミングも異なる。この記事で見たものだけでも、CLAUDE.md、AGENTS.md、SKILL.md、Cursor rules、copilot-instructions.md、MEMORY.mdがある。どのツールがどのファイルに対応しているかも変わり続けている。ファイルの一覧を覚えておくだけでは、すぐに古くなる。
+context fileは、ツールごとに名前も、場所も、読まれるタイミングも違う。どのツールがどのファイルを読むかも変わり続けるので、ファイルの一覧を覚えておいてもすぐ古くなる。それより、ファイルがどう読まれるかを知っておくほうが長持ちする。`CLAUDE.md`はユーザーメッセージとして入るので守られる保証がなく、会話が長くなると真ん中へ押しやられて、さらに守られにくくなる。
 
-そこで筆者がこの記事でしようとしたのは、特定のファイル形式を薦めることよりも、ファイルがエージェントにどう読まれるのかを見る目を養うことだった。CLAUDE.mdがなぜuser messageとして注入されるのか、同じAGENTS.mdをツールごとになぜ異なる形で読むのか、指示がなぜコンテキストの中間で弱まるのかを理解すれば、新しいコンテキストファイルの形式が登場したときにも、「これはいつロードされ、どれくらい強く作用するのか」を素早く読み解ける。
+だから、ファイルを長く書くことと、うまく書くことは違う。モデルはすでに多くを知っている。プロジェクトだけのルール、標準ではないツール、過去のミスのように、モデルが知り得ないことだけを残して、残りは取り除くほうがいい。`CLAUDE.md`を増やす前に、今使っているツールがそのファイルをいつ、どこに読み込むのかをまず確認してみてほしい。
 
-**モデルはすでに多くのことを知っている。** ETH Zurichの研究から筆者が得た直観だ。コンテキストファイルへ何もかも詰め込んだからといって、エージェントがよりよく従うわけではない。モデルが知らない可能性の高いもの、つまりプロジェクト固有の規約、非標準ツール、過去の失敗だけを残し、それ以外を取り除くほうがよい。コンテキストファイルを長く書くことと、うまく書くことは別の問題なのだ。
-
-この記事を読んだ方にも、今すぐCLAUDE.mdを数百行へ増やすのではなく、いま使っているツールがそのファイルをいつ、どこに、どれくらい強く読み込むのか、一度掘り下げてみることを勧めたい。それが、ファイル形式がどう変わっても揺らがない土台になると考えている。
-
+context fileがエージェントに何を伝えるかの問題だとすれば、何をさせられるかは[MCPとfunction calling](/260524)で、コードを探すコストは[コードインテリジェンスの4つの階層](/260526)で扱う。
 
 :::ref
-- [docs] [Claude Code Memory, Anthropic](https://code.claude.com/docs/en/memory)
-- [docs] [Anthropic Tool Use Overview](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
 - [docs] [Cursor Rules Documentation](https://cursor.com/docs/context/rules)
-- [paper] [ETH Zurich, "Evaluating AGENTS.md" (2602.11988)](https://arxiv.org/abs/2602.11988)
-- [paper] [Yue Zhang et al., "Siren's Song" (2309.01219)](https://arxiv.org/abs/2309.01219)
-- [paper] [Ziwei Xu et al., "Hallucination is Inevitable" (2401.11817)](https://arxiv.org/abs/2401.11817)
-- [paper] [Nelson F. Liu et al., "Lost in the Middle" (2307.03172)](https://arxiv.org/abs/2307.03172)
 - [article] [Simon Willison, "Claude Skills are awesome"](https://simonwillison.net/2025/Oct/16/claude-skills/)
 :::

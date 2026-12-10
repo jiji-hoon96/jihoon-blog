@@ -1,85 +1,72 @@
 ---
 emoji: 🧠
 title: "Gestión del estado"
-seoTitle: "Estado en frontend: 7 categorías y diseño en React"
+seoTitle: "Gestión del estado en frontend: 7 tipos de estado en React"
 date: "2026-05-18"
+updatedAt: '2026-12-10'
 categories: frontend gestión-del-estado React arquitectura
-description: "Gestión del estado en frontend en siete categorías (local, global, servidor, formulario, URL, externo y guards) y cuatro preguntas antes de crear estado."
-keywords: "gestión del estado frontend, gestión del estado React, TanStack Query, Server State Client State, State Colocation, Single Source of Truth"
+description: "El estado en frontend en siete tipos: local, global, servidor, formulario, URL, externo y guards. Dónde va cada uno, qué vigilar y cuatro preguntas clave."
+keywords: "gestión del estado frontend, gestión del estado React, TanStack Query, estado del servidor vs estado del cliente, estado en la URL, estado de formularios, State Colocation, fuente única de verdad"
 locale: es
 translationOf: '260518'
-sourceHash: 527724cd303769bc264fa492755911553afaf7cc6a20aed64519d2f17cd2946a
+sourceHash: 884ee3e85e44c59a6fdf0fe5ca7c6213f376694073bccb7f65cec281fb029b63
 ---
 
-En esta publicación quiero hablar sobre la **gestión del estado (State Management)**. No es una comparativa de librerías. Más que decidir qué herramienta es mejor, el objetivo es ordenar el criterio con el que entendemos el estado y determinamos dónde trazar sus límites.
+Este artículo divide el estado del frontend en siete tipos y explica, para cada uno, dónde debe vivir y qué hay que vigilar. No compara qué librería es mejor. Al final lo resume todo en cuatro preguntas que conviene hacerse antes de crear un estado.
 
-Hoy las herramientas de IA (Claude, ChatGPT, Cursor, Gemini, Copilot) ya forman parte integral de nuestro trabajo. La velocidad de desarrollo ha crecido exponencialmente, pero, para ser franco, tengo la impresión de que la calidad final de los servicios no ha avanzado al mismo ritmo. Cada vez es más habitual encontrarnos con tantos errores nuevos como funcionalidades añadidas, y también escuchar: «No sé por qué esto terminó así».
+Elegí este tema por una razón sencilla. Cada vez que preguntaba a compañeros de frontend y de otros roles «¿qué es lo más complicado del trabajo en frontend?», la respuesta que más escuchaba era «gestionar el flujo del estado».
 
-Cuando desarrollamos con tanta rapidez, dejamos de examinar el código línea por línea con el mismo detenimiento. Precisamente por eso, considero aún más necesario contar con los fundamentos necesarios para orientar a la IA en la dirección correcta. Para mantener la calidad del resultado, debemos ser capaces de detectar los problemas del código generado por la IA y volver a guiarla hacia el objetivo deseado. Entre esos fundamentos se encuentran el desarrollo desde la perspectiva del dominio, la abstracción, el TDD (Test-Driven Development, desarrollo guiado por pruebas), el uso adecuado de librerías y la optimización del rendimiento.
+Hoy la IA escribe código por nosotros, así que pasamos menos tiempo mirando el código línea por línea. Por eso creo que hace más falta un buen ojo para notar cuándo el código generado por la IA deja un estado en el lugar equivocado.
 
-Sin embargo, cada vez que pregunto a colegas de frontend y de otras áreas de TI «¿cuál es la tarea más difícil del desarrollo frontend?», la respuesta más frecuente es siempre la misma: «Gestionar el flujo del estado».
+## Qué es el estado
 
-En este artículo trataré de explicar por qué gestionar el flujo del estado resulta tan difícil y qué criterio e intuición conviene desarrollar para hacerlo bien.
+El estado es un valor que afecta a la pantalla y cambia con el tiempo.
 
+Un artículo de [hoseung.me](https://blog.hoseung.me/2021-12-05-state-management) describe el estado como «todos los datos que pueden afectar a la UI». El número de «me gusta», los productos del carrito, si un modal está abierto, los valores de entrada, el usuario con sesión iniciada, la pestaña seleccionada, si algo está cargando: todo eso es estado.
 
-## ¿Qué es el estado (State)?
+La documentación oficial de React llama al estado [«la memoria de un componente»](https://react.dev/learn/state-a-components-memory). Es decir, un mecanismo que recuerda un valor aunque el componente se vuelva a renderizar y que avisa a React para que vuelva a renderizar cuando el valor cambia. Si el mismo componente aparece diez veces en una página, se crean diez copias separadas de su estado.
 
-Antes de entrar de lleno en el tema, empecemos por la pregunta más básica: ¿qué es exactamente eso que llamamos «estado»?
+Por eso una constante que no cambia no es estado. Un design token que se fija al compilar no es estado, pero el modo oscuro que el usuario activa y desactiva sí lo es.
 
-Mientras estudiaba desarrollo frontend, solía leer artículos de [hoseung.me](https://blog.hoseung.me/2021-12-05-state-management). Allí se define el estado como «todos los datos que pueden afectar a la UI». El número de «me gusta», los productos del carrito, si un modal está abierto, los valores introducidos, la información del usuario autenticado, la pestaña seleccionada, los resultados de búsqueda o el estado de carga: todo eso es estado.
+Tampoco hace falta que el estado viva dentro de un componente. Los valores de las cookies, de localStorage y de la URL también son estado, y los datos que recibiste del servidor y estás guardando también lo son.
 
-La documentación oficial de React ofrece una definición algo más formal. El propio título de la página es ["State: A Component's Memory"](https://react.dev/learn/state-a-components-memory), que podríamos desarrollar como «el mecanismo mediante el cual un componente retiene datos entre renderizados y hace que React dispare un nuevo renderizado cuando esos datos se actualizan». Es decir, son datos que no desaparecen con el paso del tiempo, que se actualizan a raíz de algún evento y que, al hacerlo, provocan que la UI vuelva a dibujarse.
+## Por qué el estado es complicado
 
-Hay otro punto importante: el estado está aislado en cada instancia del componente. Aunque haya diez instancias del mismo componente en una página, cada una conserva su propio estado independiente. Este hecho se relaciona directamente con la cuestión que veremos más adelante: «¿dónde debe residir el estado?».
+El estado es complicado porque no se puede ver de un vistazo dónde se crean todos esos estados, quién los cambia y cuándo desaparecen.
 
-Ambas definiciones apuntan a lo mismo: el estado es **«un valor que cambia con el tiempo y afecta al renderizado»**. Una constante que no cambia no es estado. Un token de diseño primitivo fijado en build time no es estado, mientras que el modo oscuro que activa o desactiva el usuario sí lo es. (En rigor, el valor se resuelve según el estado del tema oscuro o claro; por tanto, es más preciso considerar que la «selección del tema» es el estado y que el token es el espejo en el que ese estado se refleja).
+Piensa en una sola página del servicio en el que trabajas: tiene de decenas a cientos de componentes. Algunos tienen su propio estado, otros comparten estado con sus hermanos y otros lo reciben del padre. Hay estado que debe sobrevivir a una recarga y estado que debe desaparecer al cerrar la pestaña.
 
-No todo el estado vive en los componentes. Parte vive en cookies; otra, en localStorage, sessionStorage o IndexedDB; y otra, en la URL. Cuando traemos al cliente datos que residen en el servidor y los almacenamos en caché, también se convierten en una forma de estado. Incluso la posición de scroll o el stack del historial que mantiene el navegador deben tratarse a veces como estado, porque determinan el comportamiento de nuestra aplicación.
+Así aparecen cadenas invisibles. Al hacer clic en A se vuelven a pedir los datos de B, eso cierra C, y al cerrarse C se pierde lo que estabas escribiendo en el formulario. Si esta cadena no está escrita en ningún lugar del código, tienes que volver a dibujarla en tu cabeza cada vez que corriges un bug.
 
+Creo que el primer paso para ordenar estas cadenas es saber que el estado tiene tipos.
 
-## ¿Por qué es tan difícil?
+## Los siete tipos de estado
 
-Pensemos primero en términos sencillos por qué cuesta tanto manejar el estado. ¿No bastaría con crear el estado necesario, llevarlo hasta donde haga falta y gestionar bien sus actualizaciones y su reinicialización?
+Lo primero que hay que separar es el estado del servidor y el estado del cliente.
 
-Con esta pregunta en mente, abramos una página del servicio en el que estamos trabajando.
+[Kent C. Dodds](https://kentcdodds.com/blog/application-state-management-with-react) divide el estado en lo que guardas para usar rápido la información del servidor (Server Cache) y lo que existe solo en pantalla para que la interfaz funcione (UI State). La [documentación de TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/does-this-replace-client-state) también se presenta como una librería de estado del servidor y clasifica a Redux, MobX y Zustand como librerías de estado del cliente.
 
-¿Cuántos componentes contiene? Incluso una página sencilla puede tener desde decenas hasta cientos de componentes organizados en forma de árbol. Cada componente puede mantener su propio estado, compartirlo con componentes hermanos o recibirlo de su padre. El estado también se transfiere entre páginas; parte debe sobrevivir a una recarga y parte debe desaparecer al cerrar la pestaña.
+Los dos se comportan de forma distinta.
 
-Gestionar el estado es difícil porque **no podemos ver de un vistazo dónde se declaran todos esos estados, cómo se actualizan ni cuándo desaparecen**. Cuantos más componentes con funciones similares aparecen, más difícil resulta nombrar el estado y rastrear el código que lo modifica.
+El estado del servidor llega de forma asíncrona, otros usuarios pueden cambiarlo y se queda desactualizado con el tiempo. El estado del cliente cambia al instante, lo controlamos nosotros y vuelve a su valor inicial al recargar.
 
-Así se forma una telaraña invisible. Un clic en el componente A invalida los datos de B; esa invalidación cierra la UI de C; y al cerrarse C desaparece el contenido de un formulario. Si esta cadena no está expresada explícitamente en ninguna parte del código, cuando depuramos un error tenemos que reconstruir la telaraña en nuestra cabeza.
+Si manejas los dos con la misma herramienta, acabas escribiendo tú mismo todo el código para cosas como cuándo descartar la caché o cuándo volver a pedir los datos en segundo plano.
 
-Entonces, ¿cómo podemos ordenar esa telaraña? A mi juicio, el primer paso consiste en reconocer que «existen distintos tipos de estado».
+Yo los divido aún más, en siete tipos. Estos siete no siguen un único criterio, así que un mismo estado puede caer en dos tipos. Más que una clasificación perfecta, tómalos como preguntas que te haces al decidir cómo manejar un estado.
 
+- **Estado local (Local State)**: estado que solo se usa dentro de un componente o de un árbol pequeño
+- **Estado global (Global State)**: estado que comparte toda la app
+- **Estado del servidor (Server State)**: estado cuyo original está en el servidor y del que el cliente guarda una copia
+- **Estado de formulario (Form State)**: estado que solo existe mientras el usuario escribe
+- **Estado en la URL (URL State)**: estado que está en la barra de direcciones, así que se puede compartir y sobrevive a una recarga
+- **Estado externo (External State)**: estado que está fuera de React, como cookies, localStorage, sessionStorage e IndexedDB
+- **Guard de estado (State Guard)**: no es estado en sí, sino la lógica que mira el estado para bloquear o permitir el acceso
 
-## Tipos de estado
+También existen flujos complejos que conviene manejar con una máquina de estados y estado de colaboración en tiempo real, pero este artículo no los trata.
 
-[Kent C. Dodds](https://kentcdodds.com/blog/application-state-management-with-react) divide el estado entre **Server Cache** (información que reside en el servidor y que el cliente conserva para acceder a ella rápidamente) y **UI State** (estado que solo existe en la UI para controlar el comportamiento de la interfaz). A menudo cometemos errores al agrupar ambos.
+## Estado local
 
-La [documentación oficial de TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/does-this-replace-client-state) lo define como una librería de server-state que gestiona operaciones asíncronas entre el servidor y el cliente, mientras que herramientas como Redux, MobX y Zustand son librerías de client-state. (Aunque pueden almacenar datos asíncronos, hacerlo resulta ineficiente).
-
-**Server State y Client State son problemas distintos**. Server State es asíncrono, puede ser modificado por otros usuarios y, con el tiempo, pasa a estar stale. Client State es síncrono, está bajo nuestro control y desaparece al recargar la página. (Para ser exactos, cuando la página se descarga, el runtime de JavaScript se reinicia y tanto el árbol de componentes como el estado alojado en la memoria heap son liberados. Por eso, al montarse de nuevo, `useState` vuelve a comenzar desde su valor inicial).
-
-Si intentamos gestionar ambos con la misma herramienta, tendremos que implementar por nuestra cuenta patrones como la invalidación de caché, la actualización en background o las actualizaciones optimistas.
-
-Doy un paso más y clasifico el estado del frontend en siete categorías. Conviene aclarar de antemano que estas siete categorías no se separan limpiamente sobre un único eje. Mezclan ubicación de almacenamiento, origen, ciclo de vida y función, por lo que un mismo estado puede pertenecer a varias categorías a la vez. No pretenden ser una taxonomía perfecta, sino preguntas que debemos plantearnos al decidir cómo gestionar el estado.
-
-- **Estado local (Local State)**: Estado usado solo dentro de un componente o de un subárbol reducido
-- **Estado global (Global State)**: Estado que debe compartirse en toda la aplicación
-- **Estado del servidor (Server State)**: Estado cuya fuente de verdad es el servidor y cuya copia en el cliente es una caché
-- **Estado del formulario (Form State)**: Estado temporal que existe mientras el usuario introduce datos
-- **Estado de la URL (URL State)**: Estado compartible que vive en la barra de direcciones y sobrevive a una recarga
-- **Estado externo (External State)**: Estado fuera de React, como cookies, localStorage, sessionStorage e IndexedDB
-- **Guard de estado (State Guard)**: Lógica que bloquea, permite o valida accesos y acciones según combinaciones de estado, en lugar de ser estado por sí misma
-
-Además, existen estados de flujo que conviene modelar con una máquina de estados y estados colaborativos en tiempo real basados en WebSocket o CRDT.
-
-Veamos, una por una, por qué cada categoría requiere herramientas diferentes y con qué criterio debemos abordarla.
-
-
-## Estado local (Local State)
-
-Es el tipo de estado más sencillo. Solo se utiliza dentro de un componente y, desde fuera, no hay necesidad ni motivo para conocerlo. Algunos ejemplos son si un modal está abierto, el estado on/off de un botón toggle, el estado de hover o el término de búsqueda que se está escribiendo.
+El estado local se usa solo dentro de un componente, y desde fuera nadie necesita ni tiene derecho a conocerlo. Cosas como si un modal está abierto, si un toggle está activado o el término de búsqueda que se está escribiendo.
 
 ```tsx
 function SearchBox() {
@@ -88,69 +75,61 @@ function SearchBox() {
 }
 ```
 
-Hasta aquí, probablemente todo resulte familiar. Sin embargo, la verdadera dificultad del estado local reside en decidir «dónde debe ubicarse este estado».
+Lo difícil del estado local es decidir en qué componente ponerlo.
 
-En su artículo sobre [State Colocation, Kent C. Dodds](https://kentcdodds.com/blog/state-colocation-will-make-your-react-app-faster) señala que la gente está acostumbrada a «elevar» el estado (lift up), pero rara vez vuelve a «colocarlo cerca» (colocate) cuando el código cambia.
+Si dos componentes hermanos necesitan ver el mismo valor, subes el estado a su padre común y lo pasas hacia abajo como props. Hasta aquí, todo el mundo lo hace con naturalidad.
 
-Elevar el estado es algo que hacemos de forma natural cuando varios componentes hermanos necesitan compartirlo. Como ambos deben ver los mismos datos, trasladamos el estado al padre común y lo pasamos hacia abajo mediante props.
+Pero cuando más adelante el código cambia y solo un hijo usa ese estado, casi nadie lo vuelve a bajar a ese hijo. Ese es el problema que señala el artículo [State Colocation de Kent C. Dodds](https://kentcdodds.com/blog/state-colocation-will-make-your-react-app-faster).
 
-El problema aparece cuando esos componentes hermanos dejan de necesitarlo. No solemos volver a bajar el estado hacia los hijos. Como resultado, el componente padre termina acumulando estados que en realidad no le conciernen y, cada vez que vuelve a renderizarse, todo el árbol de hijos se renderiza con él.
+Entonces el padre acumula estado que no tiene nada que ver con él, y cada vez que ese estado cambia, se vuelven a renderizar todos los hijos que tiene debajo.
 
-Por eso, el primer criterio para el estado local es: **para ganar velocidad y simplicidad, coloca el estado tan cerca como sea posible del código que lo utiliza**. Si un estado solo se usa en uno de los hijos de un componente, no hay razón para que lo mantenga el padre. Movámoslo al interior de ese hijo. El padre será más ligero.
+**Por eso el estado se coloca lo más cerca posible del código que lo usa.** Si solo un hijo usa un estado, muévelo dentro de ese hijo. El padre se aligera en la misma medida.
 
+## Estado global
 
-## Estado global (Global State)
+El estado global es el que tiene que poder leerse desde cualquier parte de la app. Los datos de sesión, el tema, el idioma y las notificaciones son candidatos.
 
-El estado global debe ser accesible desde cualquier parte de la aplicación. La información de autenticación, el tema, el idioma o las notificaciones (toasts) son posibles candidatos.
+Crear un estado global equivale a prometer que cualquier parte de la app puede leer este valor con este nombre. El código no muestra qué componentes dependen de ese valor, así que la app gana una conexión invisible más. Por eso, antes de crear un estado global, vuelvo a dudar una vez más de si de verdad toda la app lo necesita.
 
-La diferencia entre el estado local y el global no se queda en «dónde viven». Difieren en **el contrato de acceso**. El estado local establece el contrato de que «solo tiene sentido dentro de este componente»; el global, en cambio, publica en todo el código el contrato de que «este valor puede consultarse con este nombre desde cualquier lugar de la aplicación». El contrato del estado global resulta costoso.
+## Estado del servidor
 
-Crear un estado global equivale, en realidad, a añadir **una dependencia implícita en toda la aplicación**.
+Lo que hace complicado al estado del servidor es la naturaleza de los datos.
 
+Si metes los datos de la API en `useState` y gestionas tú mismo la carga y los errores con booleanos, acabas escribiendo el mismo código una y otra vez en cada pantalla. Tanner Linsley, creador de TanStack, dice que el estado del cliente es síncrono y predecible. En cambio, el estado del servidor llega de forma asíncrona y lo comparten varios componentes, así que la caché, las nuevas peticiones y los errores deben manejarse con cuidado. Por eso no se manejan los dos con la misma herramienta.
 
-## Estado del servidor (Server State)
+Los datos del servidor que guarda el cliente son una foto tomada en un momento dado. Con el tiempo se alejan del valor real del servidor. Además, las peticiones pueden fallar, así que se añaden estados aparte como esperando, fallido y correcto.
 
-Guardamos en el estado del cliente los datos recibidos mediante una API, gestionamos manualmente la carga y los errores con valores boolean y terminamos preguntándonos: «¿por qué escribo siempre el mismo boilerplate?».
+Sobre todo, no hay garantía de que las respuestas vuelvan en el orden en que se enviaron las peticiones. Si escribes «react» rápido en un buscador, salen una tras otra las peticiones de r, re, rea, reac y react. Pero si la respuesta de «react» llega primero y la de «rea» llega después, en pantalla se quedan los resultados de «rea». Para evitarlo, hay que escribir cada vez código que cancele la petición anterior o que numere cada petición.
 
-Tanner Linsley, principal responsable de TanStack, afirma: «Client State es síncrono y predecible. Server State es asíncrono, se comparte entre varios componentes y exige gestionar con cuidado el caching, las actualizaciones en background y los estados de error». Es decir, Server State es una especie esencialmente distinta de Client State. No deben tratarse con la misma herramienta.
+## Estado de formulario
 
-La complejidad de Server State no se debe a las herramientas, sino a la propia naturaleza de los datos.
+El estado de formulario cambia muchísimo mientras se escribe y, normalmente, desaparece al enviarlo. No se comparte con ningún otro lugar y, la mayoría de las veces, tampoco hay dónde guardarlo.
 
-Los datos que ve el cliente pertenecen al servidor. Lo que conserva el cliente no es más que un snapshot de un momento concreto. Con el paso del tiempo, esos datos acumulan staleness. Además, son asíncronos, pueden fallar y atraviesan estados como pending, error y success.
+El problema es que cambia mucho. Si vuelves a renderizar en cada pulsación, en un formulario grande se nota que la escritura se ralentiza. Además, un formulario no tiene solo valores. La validación, si se ha editado, si se está enviando, los mensajes de error y en qué paso va el usuario conviven dentro de un mismo formulario.
 
-Sobre todo, **nada garantiza que las respuestas regresen en el mismo orden en que se enviaron las solicitudes**. Imaginemos que escribimos rápidamente «react» en un campo de búsqueda. Las solicitudes r → re → rea → reac → react se envían en ese orden, pero si la respuesta de «react» llega primero y después llega la de «rea», la pantalla mostrará los resultados de «rea». Para evitar este problema hay que ocuparse de los **riesgos de concurrencia (race conditions)**, implementando cada vez a mano un AbortController o el seguimiento de los ID de solicitud.
+En un formulario de pago dividido en varios pasos, el usuario espera que los pasos completados sigan ahí aunque recargue a mitad. Si lo guardas solo en `useState`, una recarga lo borra todo. Por eso, los valores que solo deben durar dentro de la pestaña van en sessionStorage, y los pasos que hay que compartir van en la URL. Así, el estado de formulario se usa junto con el estado externo o el estado en la URL según cuánto tiempo deba durar.
 
+## Estado en la URL
 
-## Estado de formulario (Form State)
+Imagina que en una página de búsqueda eliges una categoría, un orden y un número de página. Si guardas esos valores en `useState`, aparecen tres problemas.
 
-Los formularios albergan un tipo de estado peculiar. Mientras el usuario escribe, cambia intensamente; pero, una vez enviado, normalmente desaparece. No se comparte con ningún otro lugar y, en la mayoría de los casos, tampoco tiene otro destino en el que almacenarse.
+- Al recargar, los filtros vuelven al principio
+- Si envías la dirección a un amigo, ve la página sin filtros
+- Al pulsar atrás no vuelves a los filtros anteriores
 
-El problema es que ese «cambio intenso» resulta costoso. Si cada pulsación provoca un nuevo renderizado de React, en los formularios grandes el retraso al escribir puede llegar a ser perceptible. Además, un formulario no se limita a «guardar valores». Dentro de él conviven y cambian al mismo tiempo muchos tipos de estado: validación, dirty check, estado de envío, mensajes de error y flujos de varios pasos.
-
-En un formulario de varios pasos, como un proceso de pago en tres etapas, se espera que «el progreso sobreviva incluso a una recarga a mitad del proceso». Si mantenemos los valores del formulario únicamente con useState, la recarga los eliminará todos. Lo natural es almacenarlos en sessionStorage (persistencia temporal por pestaña) o en la URL (para pasos que puedan compartirse). Es decir, según los requisitos de su ciclo de vida, Form State se combina con External State o URL State.
-
-
-## Estado de URL (URL State)
-
-Supongamos que en una página de búsqueda estamos filtrando por categoría, orden y número de página. Si mantenemos esos estados con useState, aparecen tres problemas a la vez.
-
-- Al recargar, todos los filtros se reinician
-- Aunque compartamos la URL con otra persona, esta verá la página sin los filtros aplicados
-- Al pulsar «Atrás», no regresaremos a los filtros anteriores
-
-Para resolver estos problemas, **resulta natural colocar el estado en la URL**. La URL es, por sí misma, un almacenamiento persistente gratuito que ya admite recargas, uso compartido e historial.
+**Este tipo de valores van en la URL.** La URL se encarga de la recarga, de compartir y del botón atrás sin que tengas que escribir código aparte.
 
 ```
 /products?category=shoes&sort=price-desc&page=2
 ```
 
-Esa única línea contiene el estado completo de «la segunda página de la categoría de zapatos, ordenada por precio descendente». No hace falta mantenerlo por separado con useState.
+Esta sola línea de dirección contiene «la página 2 de la categoría de zapatos, ordenada por precio de mayor a menor».
 
-Entonces, ¿cuándo conviene gestionar el estado en la URL? La URL es una interfaz pública. No debemos incluir en ella contraseñas, tokens de autenticación ni notas temporales que el usuario no quiera mostrar a otras personas.
+Eso sí, la URL está a la vista de todos. No pongas en ella valores que otros no deban ver, como contraseñas o tokens de autenticación.
 
-Tampoco conviene insertar directamente valores que cambian con demasiada frecuencia —como un término de búsqueda que se actualiza con cada pulsación—, porque el stack del historial se llenará de basura. En esos casos debemos aplicar el cambio después de un debounce y reservar `push` para cuando corresponda, usando `replace` en las actualizaciones que no deban añadir una entrada al historial.
+Si metes en la URL tal cual un término de búsqueda que cambia con cada pulsación, el historial acumula una entrada por cada carácter. En ese caso, aplícalo cuando el usuario deje de escribir o, en lugar de `push`, que añade una nueva entrada al historial, usa `replace`, que reemplaza la actual.
 
-Los valores de la URL son siempre strings. Los números, valores boolean, arrays y objetos deben pasar por un proceso de serialización y deserialización. Además, la URL debe seguir las reglas de [percent-encoding](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams), por lo que caracteres como `&`, `=`, el coreano o los espacios reciben un tratamiento especial. Implementarlo manualmente una y otra vez pronto se convierte en una fuente de errores.
+Los valores de la URL siempre son cadenas. Para guardar números o arrays necesitas código que los convierta en cadenas y luego los devuelva a su forma original, y caracteres como el coreano o `&` deben [reescribirse según unas reglas establecidas](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams). Escribir esto a mano cada vez hace que sea fácil introducir bugs.
 
 ```tsx
 const params = new URLSearchParams(location.search);
@@ -161,25 +140,22 @@ navigate(`?${params.toString()}`);
 const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(1));
 ```
 
-Librerías como [nuqs](https://nuqs.dev/) resuelven ambos problemas mediante el concepto de **parser**. Parsers como `parseAsInteger`, `parseAsBoolean` y `parseAsJson` se encargan a la vez de la serialización, la deserialización y los tipos. Son compatibles con la mayoría de los entornos, incluidos Next.js (tanto App Router como Pages Router), React Router v6/v7, TanStack Router y Remix.
+Las cuatro líneas de arriba son código escrito a mano, y la última línea usa [nuqs](https://nuqs.dev/). En nuqs, parsers como `parseAsInteger` se encargan de la conversión de cadenas y de los tipos. Funciona en la mayoría de entornos, como Next.js, React Router, TanStack Router y Remix.
 
+Las URL también tienen límite de longitud. Los servidores, los navegadores y los servicios que generan vistas previas para compartir aceptan longitudes distintas, y algunos las cortan antes de lo que esperarías. Por eso, en la URL deja solo los filtros clave que hay que compartir y confía el resto a sessionStorage o al servidor.
 
-¿Significa eso que podemos insertar en la URL todo el estado que queramos? Al margen de los problemas de serialización y tipos, queda una última restricción. [RFC 7230](https://datatracker.ietf.org/doc/html/rfc7230) no fija un límite exacto, pero recomienda que «los servidores admitan al menos 8.000 octetos» (unidad que designa inequívocamente un byte formado por ocho bits en redes y comunicaciones de datos). Los límites también varían entre navegadores: los navegadores modernos suelen admitir desde 8 KB hasta decenas de miles de caracteres, pero el procesamiento de OG y enlaces compartidos de buscadores y redes sociales, así como algunos gateways, puede truncarlos alrededor de los 2 KB.
+## Estado externo
 
-Por tanto, no introduzcamos datos ilimitados en la URL. Lo seguro es conservar allí únicamente los filtros esenciales que deban poder compartirse y delegar el resto en sessionStorage o en almacenamiento del lado del servidor.
+El estado externo es el que está fuera de React, como las cookies, localStorage, sessionStorage e IndexedDB. Aunque React elimine un componente y lo vuelva a renderizar, estos valores se quedan como estaban.
 
+Qué almacenamiento usar depende de cuánto tiempo deba durar el valor, de su tamaño, de si hay que leerlo al instante y de si necesita seguridad.
 
-## Estado externo (External State)
+- **Tokens de autenticación**: [OWASP](https://owasp.org/www-community/HttpOnly) recomienda primero las cookies HttpOnly y Secure, que JavaScript no puede leer. localStorage se puede leer desde JavaScript, así que si entra un script malicioso, se lleva el token tal cual
+- **Valores que deben durar y no son sensibles**: van en localStorage
+- **Valores que pueden desaparecer al cerrar la pestaña**: van en sessionStorage
+- **Caché offline, datos grandes, archivos**: van en IndexedDB
 
-React solo conoce el estado que hay en su interior. Sin embargo, nuestra aplicación se comunica sin cesar con el mundo exterior a React. Los estados que viven en ese mundo sobreviven y cambian con independencia del ciclo de vida de React. Aquí, External State se refiere a Cookie, localStorage,sessionStorage,IndexedDB.
-
-¿Cómo elegir el almacenamiento apropiado? Suelo evaluarlo desde cuatro perspectivas: duración, capacidad, sincronía y seguridad.
-
-Para los tokens de autenticación, la [recomendación de OWASP](https://owasp.org/www-community/HttpOnly) prioriza las cookies HttpOnly + Secure. Como JavaScript puede acceder a localStorage, en cuanto se produce una vulnerabilidad XSS, el token queda directamente expuesto. Algunas guías de seguridad recomiendan un patrón híbrido: guardar el access token en memoria y el refresh token en una cookie HttpOnly.
-
-Para datos persistentes, no sensibles y que cambian con poca frecuencia se utiliza localStorage; para datos que deben desaparecer junto con la pestaña, sessionStorage. IndexedDB suele emplearse para caché offline, grandes volúmenes de datos y archivos.
-
-Cookie y Web Storage (local/session) solo almacenan strings. Para guardar un objeto hay que pasar por `JSON.stringify`/`JSON.parse`. Pero JSON tiene limitaciones.
+Las cookies, localStorage y sessionStorage solo guardan cadenas. Para guardar un objeto hay que convertirlo con `JSON.stringify` y devolverlo con `JSON.parse`, y en ese proceso hay valores que cambian o se pierden.
 
 ```ts
 JSON.stringify({ when: new Date() });
@@ -192,22 +168,19 @@ JSON.stringify({ value: undefined });
 // → "{}" — the undefined field is omitted
 ```
 
-`Date` se convierte en string al hacer un round trip por JSON, mientras que `Map`, `Set` y `undefined` pueden perder datos. Con el comportamiento predeterminado, `BigInt` hace que `JSON.stringify` lance un `TypeError`, por lo que la serialización falla por completo. Al guardar objetos en almacenamiento externo, debemos tener siempre presente qué tipos pueden desaparecer, transformarse o hacer fallar la serialización y añadir un adaptador cuando sea necesario.
+`Date` se convierte en cadena, y `Map`, `Set` y `undefined` desaparecen. `BigInt` directamente lanza un error. Por eso, al guardar objetos en un almacenamiento externo hay que saber qué valores se rompen y, si hace falta, añadir una capa de conversión.
 
-Ante todo, React no detecta automáticamente los cambios de External State. Aunque escribamos un valor en localStorage, los componentes de React no vuelven a renderizarse. Normalmente existen tres patrones para resolverlo.
+El problema mayor es que React no se entera de los cambios del estado externo. Escribir un valor en localStorage no vuelve a renderizar el componente. Normalmente hay tres formas de resolverlo.
 
-- Envolverlo en un custom hook (useLocalStorage) y sincronizar el estado externo con el estado de React. Es una solución ligera, pero si la implementamos nosotros mismos debemos cubrir todos los casos límite: múltiples pestañas, SSR, tearing, etc.
-- Usar el hook `useSyncExternalStore`, incorporado en React 18, para «sincronizarnos con un estado externo a React». Esto permite garantizar que no se produzca tearing durante el renderizado concurrente. Es la herramienta estándar para conectar localStorage, las API del navegador y los stores externos.
-- Aprovechar librerías existentes, ya que las librerías de estado ofrecen como funcionalidad de primera clase la integración con almacenamiento externo, como el middleware `persist` de Zustand o `atomWithStorage` de Jotai.
+- **Hook personalizado**: envolverlo en un hook como `useLocalStorage` para mantenerlo sincronizado con el estado de React. Es ligero, pero casos como varias pestañas o el renderizado en servidor tienes que resolverlos tú
+- **`useSyncExternalStore`**: un hook que llegó con React 18 y que, al leer valores de fuera de React, evita que solo una parte de la pantalla muestre un valor antiguo
+- **Funciones de la librería**: librerías de estado como Zustand con `persist` y Jotai con `atomWithStorage` ofrecen de serie la integración con el almacenamiento
 
-Añadamos otro criterio: **en el momento en que llevamos External State a React, la responsabilidad de sincronizarlo recae sobre nosotros**. ¿Qué ocurre si se actualiza desde otra pestaña? ¿Si el servidor modifica una cookie? ¿Si el usuario manipula localStorage directamente desde las herramientas de desarrollo del navegador? Estas situaciones suelen convertirse en algunas de las mayores fuentes de errores.
+**Cuando traes estado externo a React, mantener los dos sincronizados pasa a ser responsabilidad nuestra.** Otra pestaña puede cambiar el valor, el servidor puede cambiar una cookie o el usuario puede editar localStorage directamente desde las herramientas de desarrollo. En casos así suelen aparecer bugs graves.
 
+## Guards de estado
 
-## Guard del estado (State Guard)
-
-La última categoría es algo diferente. No es estado en sí mismo, sino la lógica que bloquea, permite o valida un flujo a partir de una combinación de estados.
-
-El ejemplo más habitual es el **Auth Guard**.
+Un guard de estado es la lógica que mira el estado para bloquear o permitir una navegación o una acción. El ejemplo más común es el guard de autenticación, que bloquea a los usuarios que no han iniciado sesión.
 
 ```tsx
 function ProtectedRoute({ children }) {
@@ -219,11 +192,11 @@ function ProtectedRoute({ children }) {
 }
 ```
 
-Aquí, el estado `isAuthenticated` controla el flujo de routing. Eso es precisamente la lógica de un guard. Existen varios tipos: Auth Guard (autenticación), guards de autorización (roles o permisos específicos), guards de flujo (ramificación al entrar) y guards de validación (activación de etapas), entre otros.
+También hay guards de permisos que solo dejan pasar a ciertos roles, guards de flujo que separan las rutas de entrada y guards de validación que abren el paso siguiente solo cuando se ha completado el anterior.
 
-La lógica de guards tiende a concentrarse en un único lugar. Es habitual que un componente reúna condiciones como «si no ha iniciado sesión, ir a la página de login; si no tiene permisos, mostrar un 403; si el carrito está vacío, ir a la página de productos; si el usuario está suspendido, mostrar el aviso de suspensión». Cuanto más crece el guard, más difícil resulta depurar qué condición bloqueó el flujo y dónde.
+Los guards tienden a acumularse en un solo lugar. Un único componente acaba conteniendo «si no ha iniciado sesión, a la página de login; si no tiene permiso, al 403; si el carrito está vacío, a la página de productos; si el usuario está suspendido, a una página de aviso». Cuando crece así, cuesta encontrar qué condición te bloqueó.
 
-Un buen guard **solo comprueba una cosa**. La combinación se realiza mediante Composition.
+**Por eso cada guard comprueba una sola cosa, y varios guards se combinan envolviéndolos.** Se escribe así.
 
 ```tsx
 <AuthGuard>
@@ -235,11 +208,11 @@ Un buen guard **solo comprueba una cosa**. La combinación se realiza mediante C
 </AuthGuard>
 ```
 
-Cada guard toma una única decisión y la composición queda a cargo de la estructura del árbol. Añadir un guard nuevo no requiere modificar los existentes.
+Así, para añadir un guard nuevo no hace falta modificar los existentes.
 
-Al diseñar guards, debemos pensar más que en el bloqueo en adónde enviar al usuario y qué hacer después. Un guard que solo bloquea y no ofrece fallback termina en una pantalla en blanco o un spinner infinito.
+Al escribir un guard hay que pensar más en adónde enviar al usuario después de bloquearlo que en el bloqueo en sí. Si solo bloqueas y no hay adónde enviarlo, el usuario ve una pantalla en blanco o una carga que nunca termina.
 
-El error más común consiste en que «el contenido protegido parpadea brevemente antes de que termine la comprobación asíncrona del guard». La validación del token de autenticación y la consulta de permisos suelen ser asíncronas; durante ese intervalo, `isAuthenticated` puede adoptar temporalmente el valor `undefined` o `false`. Si no tratamos explícitamente el estado de carga, el contenido protegido puede quedar expuesto durante ese instante o el usuario puede ser redirigido erróneamente a la página de login.
+El bug más común es que la pantalla protegida se vea un instante antes de que termine la comprobación. Comprobar la sesión casi siempre exige preguntar al servidor, lo que lleva tiempo, y mientras tanto `isAuthenticated` es `false` por un momento. Si no manejas aparte el caso de carga, en ese hueco se ve la pantalla protegida o un usuario con sesión iniciada acaba enviado por error a la página de login.
 
 ```tsx
 // Ignores loading and handles only missing data => incorrect
@@ -251,37 +224,30 @@ if (!user) return <Navigate to="/login" replace />;
 return children;
 ```
 
-Al implementar guards de autorización se utilizan habitualmente dos modelos.
+En los guards de permisos se suelen usar dos enfoques.
 
-- **RBAC (Role-Based Access Control)**: asigna permisos por rol. Por ejemplo: «admin puede ver la información de todos los usuarios». Es sencillo y rápido, pero el número de roles se dispara a medida que aumenta la granularidad
-- **ABAC (Attribute-Based Access Control)**: determina los permisos mediante una combinación de atributos. Por ejemplo: «si el usuario es autor de la publicación, pertenece al mismo equipo o es admin». Tiene una gran capacidad expresiva, pero es difícil de implementar y depurar
+- **RBAC**: concede permisos por rol. Es simple, pero cuanto más finos haces los roles, más crece su número
+- **ABAC**: decide los permisos combinando atributos, como «si es el autor, del mismo equipo o admin». Es flexible para expresar reglas, pero difícil de construir y de modificar
 
-Como muestra la [guía de RBAC de TanStack Router](https://tanstack.com/router/v1/docs/framework/react/how-to/setup-rbac), se recomienda el patrón de colocar los guards en `beforeLoad`, en el nivel del router. Las comprobaciones de autorización no deben dispersarse por el código, sino poder expresarse como datos (listas de roles y permisos). Así, un cambio en la política de permisos se limita a un cambio de datos.
+Recomiendo comprobar los permisos en el router antes de entrar en una pantalla, como en la [guía de RBAC de TanStack Router](https://tanstack.com/router/v1/docs/framework/react/how-to/setup-rbac). Si en lugar de dispersar las comprobaciones de permisos por todo el código las guardas como datos, una lista de roles y permisos, cuando cambie la política solo tendrás que modificar los datos.
 
+## Para terminar
 
-## Conclusión
+La gestión del estado es difícil porque a menudo olvidamos que el estado tiene tipos y que cada tipo necesita herramientas distintas y una forma distinta de pensar.
 
-La gestión del estado no es difícil porque las librerías lo sean. Es difícil porque **a menudo olvidamos que existen distintos tipos de estado** y porque resulta fácil pasar por alto que cada tipo exige herramientas y formas de pensar diferentes.
+Mantén el estado local cerca de donde se usa, y duda una vez más de si el estado global de verdad tiene que ser global. Trata el estado del servidor como una copia de los datos del servidor, y pon los formularios en el lugar que corresponda a cuánto tiempo deben durar. Pon en la URL los valores que hay que compartir, y recuerda que mantener sincronizado el almacenamiento externo es responsabilidad nuestra. Divide los guards en piezas pequeñas y combínalos.
 
-Mantenemos el estado local lo más cerca posible; cuestionamos una vez más si el estado global es realmente global; tratamos Server State como caché; separamos los formularios del dominio; aprovechamos la URL de forma más activa; somos conscientes de la responsabilidad que implica el almacenamiento externo; y dividimos los guards en unidades pequeñas que puedan componerse. Esos son los fundamentos para trabajar con las siete categorías.
+Resumido en cuatro preguntas, queda así.
 
-El criterio que hace falta por encima de ellos puede reducirse a cuatro preguntas.
+- ¿Dónde está el original de estos datos?
+- ¿Se puede calcular este valor, o de verdad hay que guardarlo?
+- Entre las combinaciones de estos estados, ¿hay alguna que no debería poder darse?
+- ¿De verdad este estado debe estar en este lugar?
 
-- ¿Dónde está la Single Source of Truth de estos datos?
-- ¿Es un valor que puede calcularse o un valor que realmente debemos almacenar?
-- ¿Hay alguna combinación imposible entre estos estados?
-- ¿Este estado debe estar realmente en esta ubicación?
-
-Plantearnos estas preguntas cada vez que construimos una pantalla nueva, revisamos una PR o recibimos código generado por la IA es, a mi juicio, la forma más segura de desarrollar criterio e intuición.
-
-Como decía al principio, la IA permanecerá a nuestro lado durante mucho tiempo. Cada vez dedicaremos menos tiempo a revisar el código línea por línea. Pero, precisamente por eso, será más valiosa la capacidad de responder a pequeñas preguntas como «¿dónde debe residir este estado?». Pedirle a la IA «añade aquí otro useState» es fácil. Sin embargo, comprender qué hilo añade esa línea a la telaraña de nuestra aplicación depende únicamente del criterio de quien lee el código.
-
-No existe una única respuesta correcta. Pero hay una diferencia evidente entre «crear estado sin saber qué es el estado» y «crearlo siendo conscientes de su tipo y ubicación». Espero que, la próxima vez que los lectores de este artículo vayan a escribir una línea de `useState`, se detengan un instante y se pregunten: «¿a qué categoría de estado pertenece esto?».
-
+Es fácil pedirle a la IA «créame un `useState` más aquí». Pero qué añade esa línea a las cadenas invisibles de la app solo lo sabe quien lee el código. La próxima vez que vayas a escribir un `useState`, espero que te detengas un momento y te preguntes: «¿Qué tipo de estado es este?».
 
 :::ref
 - [docs] [React, Choosing the State Structure](https://react.dev/learn/choosing-the-state-structure)
 - [docs] [React, You Probably Don't Need Derived State](https://legacy.reactjs.org/blog/2018/06/07/you-probably-dont-need-derived-state.html)
 - [docs] [XState](https://xstate.js.org/)
-- [article] [Top 5 React State Management Tools in 2026](https://www.syncfusion.com/blogs/post/react-state-management-libraries)
 :::

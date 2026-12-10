@@ -1,47 +1,39 @@
 ---
 emoji: ⚛️
 title: 'React Fiber完全攻略'
-seoTitle: 'React Fiber完全攻略: アーキテクチャとConcurrent Renderingの仕組みを徹底分析'
+seoTitle: 'React Fiber完全攻略: アーキテクチャとConcurrent Renderingの仕組み'
 date: '2025-05-20'
-updatedAt: "2026-10-08"
+updatedAt: '2026-12-10'
 categories: フロントエンド React
-description: "React Fiberアーキテクチャを、Stack ReconcilerからFiberノードの構造、ダブルバッファリング、Lane優先度、Work Loop、レンダーフェーズとコミットフェーズ、Concurrent Featuresまで、Reactのソースコードを基に深く分析する。"
+description: "React Fiberがなぜ登場し、Fiberノードがどんな形をしているからレンダリングを止めて再開できるのかを整理する。二つのツリーを交互に使う方式、Lane優先度、RenderとCommitの二段階まで、Reactのソースコードで追いかける。"
 keywords: "React Fiber, React Fiberアーキテクチャ, Stack Reconciler, Concurrent Mode, React 18 concurrency, useTransition, useDeferredValue, Suspense, Reactレンダリングの仕組み, Reactソースコード解析, Virtual DOM, Reconciliation, Lane優先度, フロントエンド面接"
 locale: ja
 translationOf: '250520'
-sourceHash: 1039e3abf03bd95d1a4c92769a8d943ec322654e829b103bedb8c5a911f64a40
+sourceHash: 9a6857635a923c99cb623b6747ab4619fa8e1e0566aef7c76765ba9bada82f0c
 ---
 
-今回は、Reactの心臓部ともいえるFiberアーキテクチャについて話したい。
+最近 React に触れた開発者なら、ほとんどが一度は「Fiber」という言葉を聞いたことがあるはずだ。面接でよく出るテーマなので、「作業単位を分けて処理する」という説明には馴染みがあるかもしれない。けれども、Fiber がなぜ導入されたのか、それ以前の React はどう動いていたのか、Fiber がどう設計されているのかは、よく知らないことが多い。
 
-「作業単位に分けて処理する」という一行の定義は知っていても、それがReactの内部でどう実装されているのかを説明するのは難しいフロントエンド開発者に向けた記事である。最後まで読めば、Fiberがなぜ登場し、Fiberノードがどんな形をしていて、ダブルバッファリングとLane、Work Loopがどう噛み合ってConcurrent Featuresを可能にしているのかを、Reactのソースコードを根拠に説明できるようになる。
+この記事は、その三つを React のソースコードを追いながら整理したものだ。一言で言えば、Fiber は再帰で行っていたレンダリングをループに変え、どこまで進んだかを Fiber ノードというオブジェクトに書き留めておくことで、レンダリングを止めて再開できるようにした構造だ。
 
-筆者が初めてReactに触れた頃、「Fiber」という言葉は、面接の定番質問くらいにしか認識していなかった。「Reactのレンダリング処理を作業単位に分割して実行する」という一行の定義を覚え、それがすべてだと思っていた。しかし実際にReactのソースコードを読み始めると、Fiberは単なる概念ではなく、Reactレンダリングのすべてを司る実行アーキテクチャだと気づいた。
+筆者も最初は Fiber を面接の定番質問くらいにしか思っておらず、一行の定義がすべてだと思っていた。ソースコードを覗いてみて初めて、Fiber が React のレンダリング全体を動かす構造だと分かった。
 
+## Fiber 以前の Stack Reconciler
 
-## なぜFiberは登場したのか？
+React 15 までは Stack Reconciler がレンダリングを担っていた。名前のとおり再帰呼び出しでコンポーネントツリーを上から下へなめていく方式なので、一度レンダリングを始めると、ツリーの最後まで処理しないと止まれなかった。
 
-この問いに答えるには、まずFiber以前の世界、つまりReact 15まで使われていた**Stack Reconciler**がどのような問題を抱えていたのかを理解する必要がある。
+そのため、次のような限界があった。
 
-Stack Reconcilerは、その名のとおり再帰呼び出しベースの差分調整エンジンだった。コンポーネントツリーを上から下へ再帰的に走査し、一度レンダリングを開始すると、ツリー全体を最後まで処理しなければ停止できなかった。これは、電話中に相手が話し終わるまで絶対に切れないような状況だ。（相手が3時間にわたる人生相談を始めたのに、途中で切れないと考えてみてほしい。恐ろしい。）
+- **レンダリング中に中断できない**: ツリー全体を一度に処理しなければならず、複雑な画面ではその間ブラウザが他のことをできなかった
+- **優先度がない**: ボタンのクリックでもバックグラウンドのデータ更新でも、すべての更新を同じように処理した
+- **アニメーションへの対応が難しい**: 画面が滑らかに動くには一フレームの中で作業が終わる必要があるが、再帰レンダリングはそれを保証できなかった
+- **エラーが起きるとアプリ全体が止まる**: ツリーのどこかでエラーが起きると、アプリ全体が止まった
 
-Stack Reconcilerには、具体的に次のような限界があった。
+React チームは、作業を分け、優先度を付け、必要なら止めてまた再開できる新しい実行方式を考えた。そうして生まれたのが Fiber だ。設計の出発点は Andrew Clark が書いた [react-fiber-architecture](https://github.com/acdlite/react-fiber-architecture) というドキュメントだ。(このドキュメントを書いてまもなく React チームに加わったようだ。)
 
-- **レンダリング中に中断できない**：ツリー全体を一度に処理する必要があるため、複雑なUIではメインスレッドが数十〜数百ミリ秒にわたって占有された
-- **優先度という概念がない**：ユーザーがボタンをクリックしても、バックグラウンドデータが更新されても、すべての更新が同じ方法で処理された
-- **アニメーションやジェスチャーへの対応が難しい**：60fpsを維持するには1フレームあたり約16ms以内にすべての作業を終える必要があるが、再帰的レンダリングではそれを保証できなかった
-- **エラー発生時にアプリ全体が停止する**：コンポーネントツリーのどこかでエラーが発生すると、アプリ全体が止まる問題があった
+## Stack と Fiber の違い
 
-こうした限界を克服するため、Reactチームは作業を分割し、優先度を付け、必要に応じて中断・再開できる新しい実行モデルを検討した。その成果が、まさにReact Fiberである。
-
-Andrew Clarkが執筆した[react-fiber-architecture](https://github.com/acdlite/react-fiber-architecture)には、この設計の核心となる思想がまとめられており、Fiberを理解するうえで最も重要な参考資料だ。（この文書を書いて間もなくReactチームに加わったようだ。）
-
-
-## Stack vs Fiber
-
-では、Stack ReconcilerとFiber Reconcilerは、コードレベルでどのように異なるのだろうか？
-
-### 再帰ベースのStack Reconciler
+Stack 方式は、子コンポーネントに出会うとすぐに再帰呼び出しで入っていく。
 
 ```jsx
 function renderComponent(component) {
@@ -50,20 +42,13 @@ function renderComponent(component) {
 }
 ```
 
-Stack方式では、子コンポーネントに出会うと即座に再帰呼び出しへ入る。この方式の問題は、JavaScriptのコールスタックに直接依存している点だ。再帰呼び出しが深くなるほどコールスタックにフレームが積まれ、そのすべてが解消されるまで、ブラウザーのメインスレッドはほかの処理を実行できない。
-
-簡単にいえば、コールスタックが空になるまでブラウザーは身動きすら取れない状態になる。
+再帰呼び出しは JavaScript のコールスタックに積まれる。ツリーが深ければコールスタックも深くなり、その呼び出しがすべて終わるまで、ブラウザのメインスレッドは他のことができない。レンダリングが深くなると画面が固まるのはこのためだ。下の動画でその様子を見られる。
 
 <video width="640" height="480" controls>
   <source src="/content/250520/stack.mov" type="video/mp4">
 </video>
 
-上の動画では、Stack Reconcilerがレンダリングしている間、メインスレッドが完全にブロックされる様子を確認できる。
-
-
-### 反復ベースのFiber Reconciler
-
-Fiberは再帰を反復処理に置き換えた。コールスタックの代わりに、独自の仮想スタックをメモリ上に実装したのである。各Fiberノードが一つの「スタックフレーム」となり、これらのノードはJavaScriptオブジェクト（ヒープメモリ）として存在するため、いつでも中断し、後から続きを再開できる。
+Fiber は再帰をループに変えた。コールスタックに任せていた「今どこまで進んだか」を、Fiber ノードという普通のオブジェクトに書き留めておく。オブジェクトは関数呼び出しが終わっても残るので、いつでも止めて、そのノードからまた再開できる。
 
 ```jsx
 function performWork(deadline) {
@@ -74,41 +59,33 @@ function performWork(deadline) {
 }
 ```
 
-上のコードは、Fiber初期の概念モデルを示している。`while` ループ内で一度に一つの作業単位だけを処理し、時間が足りなくなればループを抜けてブラウザーに制御を返す。
-
-ただし、この例は概念を示すために`requestIdleCallback`を使ったにすぎず、実際のReactはこれを使っていない。このAPIはブラウザーが決めたアイドル期間にしか呼ばれないため、メインスレッドが忙しいページではReactの作業が後回しにされ続けうると筆者は見ている。そこでReactのSchedulerパッケージは、`MessageChannel`で次のマクロタスクを予約して作業を続け、その合間にメインスレッドへ制御を返す。`setTimeout`ではなく`MessageChannel`を選んだ理由は、[ReactがMessageChannelを使う理由](/250515)に別途まとめておいた。
+`while` 文で一度に作業を一つずつ処理し、時間が足りなくなるとループを抜けてブラウザに順番を譲る。だからレンダリング中でも、ボタンのクリックのようなユーザー入力に反応できる。
 
 <video width="640" height="480" controls>
   <source src="/content/250520/fiber.mov" type="video/mp4">
 </video>
 
-Fiber方式では、レンダリング中でもユーザーイベント（ボタンクリック、入力など）にすぐ反応できる。作業を細かく分割して実行するため、ブラウザーが息をつく余地が生まれる。
+このコードは概念を見せるために `requestIdleCallback` を使ったが、実際の React はこの関数を使わない。この関数はブラウザが暇なときにしか呼ばれないので、メインスレッドが忙しいページでは React の作業がずっと後回しにされうる、と筆者は見ている。実際には React の Scheduler パッケージが `MessageChannel` で次の作業を予約する。理由は [React が MessageChannel を使う理由](/250515) に別途まとめておいた。
 
-二つの方式の違いを直接体験したければ、<a href="https://animated-lollipop-2b6cbb.netlify.app/" target="_blank" rel="noopener noreferrer">こちら</a> をクリックしてほしい。Stack ReconcilerとFiber Reconcilerの動作の違いを目で確認できる。
+二つの方式の動きを自分で比べてみたいなら、<a href="https://animated-lollipop-2b6cbb.netlify.app/" target="_blank" rel="noopener noreferrer">ここを</a>クリックすればいい。
 
-これこそ、Andrew Clarkが文書で強調したFiberの主要な目標だ。
+Andrew Clark のドキュメントは、Fiber の目標をこうまとめている。
 
-- 作業を一時停止し、後から戻ってこられる
-- 異なる種類の作業に優先度を付けられる
-- 以前に完了した作業を再利用できる
-- 不要になった作業を中止できる
+- 作業を止めて、後でまた再開できる
+- 作業ごとに異なる優先度を付けられる
+- すでに終えた作業を再利用できる
+- もう必要なくなった作業は捨てられる
 
+## Fiber ノードの構造
 
-## Fiberノードの内部構造
+Fiber ノードは、コンポーネント一つについて「何を、どこまで、どれくらい急いで」処理すべきかを書き留めたオブジェクトだ。React チームは内部構造を公式ドキュメントにまとめていないので、Andrew Clark のドキュメントと React のソースコード (`ReactFiber.js`) を見ながら、主なフィールドだけを見ていく。
 
-ここまで読むと、一つの疑問が自然に浮かぶ。「では、Fiberノードの内部はどうなっているのか？」
+### ReactElement と FiberNode
 
-Reactチームは、Fiberの内部実装に関する公式文書を別途提供していない。しかし、Andrew Clarkのreact-fiber-architecture文書と、実際のReactソースコード（`ReactFiber.js`）からその構造を把握できる。
-
-筆者はFiberノードを作業指示書にたとえたい。工場で製品を組み立てるとき、各作業指示書には「この部品はどの種類か」「どの材料を使うか」「次にどの作業を行うか」「優先度はどれくらいか」が書かれている。Fiberノードも同じだ。
-
-
-### ReactElementとFiberNode
-
-Fiberを理解するには、まず**ReactElement**と**FiberNode**を区別しなければならない。この二つはよく混同されるが、まったく別のものだ。
+まず ReactElement と FiberNode を区別する必要がある。この二つはよく混同されるが、役割が違う。
 
 ```ts
-// ReactElement — React.createElement()가 반환하는 가벼운 객체
+// ReactElement: React.createElement()가 반환하는 가벼운 객체
 export interface ReactElement {
   type: string | Function; // 문자열(HTML 태그) 또는 함수(컴포넌트)
   props: {
@@ -121,31 +98,22 @@ export interface ReactElement {
 }
 ```
 
-ReactElementはUIの設計図にすぎない。「このコンポーネントをこのpropsでレンダリングしてほしい」という依頼書であり、実際のレンダリング処理やstateは含まれていない。
+ReactElement は「このコンポーネントをこの props で描いてほしい」という設計図にすぎない。状態やレンダリングの進み具合は持っていない。
 
-一方、FiberNodeは、この設計図を基にReactが内部で生成する実行時の作業単位だ。ReactElementにはない`tag`、`stateNode`、`child/sibling/return`、`memoizedState`、`updateQueue`、`lanes`といったフィールドがここに存在する。
+FiberNode は、React がこの設計図を見て作る作業単位だ。状態、子と親とのつながり、優先度のように、レンダリングを進めるのに必要な情報がここにある。コンポーネントが関数なのか、クラスなのか、`div` のような HTML タグなのかも `tag` という数値で記録しておき、React はこの値を見てどんな処理をするかを選ぶ。
 
-ReactがReactElementの`type`を見てFiberNodeを生成するとき、tagの値が決まる。
+### type と key
 
-- `type`がfunctionで`prototype.isReactComponent`を持つ場合 → `tag = ClassComponent(1)`
-- `type`がfunctionの場合 → `tag = FunctionComponent(0)`
-- `type`がstring（`"div"`など）の場合 → `tag = HostComponent(5)`
+`type` は、前回のレンダリングと比べるときに React が最初に見る値だ。
 
+- 前回も `div` で今回も `div` なら、React はその Fiber ノードを再利用して props だけを変える
+- 前回は `div` だったのに今回は `span` なら、既存の Fiber を捨てて新しく作る
 
-**tag**はFiberNodeの種類を表す数値定数だ。`ReactWorkTags.js`で定義されており、`FunctionComponent(0)`、`ClassComponent(1)`、`HostRoot(3)`、`HostComponent(5)`、`HostText(6)`など、25種類以上のtagが存在する。Reactはこのtag値を基に、`beginWork`でどの処理を実行するかを決定する。
+`key` は主にリストをレンダリングするときに使う。key がないと、アイテムの順序が変わったときに、どのアイテムがどこへ移ったのかを React が知ることができない。すると DOM を必要以上にたくさん書き換えたり、コンポーネントの状態が違うアイテムに残ったり消えたりすることがある。
 
+### child、sibling、return
 
-**type**は差分調整で中心的な役割を果たす。Reactが前回のレンダリングのFiberと新しい要素を比較するとき、最初に確認するものがtypeだ。（この値はReactElementからFiberNodeへそのまま渡される。）
-
-- 前回も`div`で今回も`div`なら、ReactはそのFiberノードを再利用し、propsだけを更新する
-- 前回は`div`だったものが今回は`span`に変わったなら、Reactは既存のFiberを破棄し、新しいFiberを生成する
-
-**key**もReactElementからFiberNodeへ渡される値で、主にリスト（配列）のレンダリング時に使われる。keyがないと、リスト項目の順序が変わったときに、どの項目がどこへ移動したのかをReactが正確に判断できない。その結果、不要なDOM操作が発生したり、コンポーネントの内部stateが意図せず維持または失われたりする可能性がある。
-
-
-### child, sibling, return
-
-React Fiberが再帰ではなく反復を使える秘密が、ここにある。
+Fiber が再帰なしにツリーを巡れる理由が、この三つのフィールドにある。
 
 ```js
 function 부모() {
@@ -153,51 +121,38 @@ function 부모() {
 }
 ```
 
-**child**は、コンポーネントのrenderが返した最初の子要素を指す。上の例では`<자식1/>`だ。**sibling**は、同じ親を持つ次の兄弟要素を意味する。`<자식1/>`のsiblingは`<자식2/>`である。**return**は、現在のFiberノードの処理が終わった後に戻る親Fiberを指す。`<자식1/>`と`<자식2/>`のreturnは、どちらも`부모`だ。
+- **child**: 最初の子を指す。上の例では `부모` の child は `<자식1/>` だ
+- **sibling**: 同じ親を持つ次の兄弟を指す。`<자식1/>` の sibling は `<자식2/>` だ
+- **return**: 処理が終わった後に戻る親を指す。`<자식1/>` と `<자식2/>` の return はどちらも `부모` だ
 
-この三つのフィールドが作る構造は、単方向連結リスト形式のツリーだ。一般的なツリー構造では子の配列（`children[]`）を持たせるほうが直感的だが、Fiberは意図的にそれを避けた。
+普通のツリーなら子を配列 (`children[]`) で持つところだが、Fiber はあえてこうして一方向につながる連結リストにした。配列だと、止めてから再開するときに何番目の子まで処理したかを別に覚えておく必要がある。連結リストなら、今のノード一つを覚えておくだけで、そこから続けて巡れる。
 
-なぜだろうか。配列ベースの子構造では、走査のためにインデックスを管理する必要があり、途中で中断して再開するときには「どこまで処理したか」を別途追跡しなければならない。一方、連結リスト構造では、現在のノードへの参照さえ覚えておけば、いつでも続きから走査できる。これがFiberの中断と再開を自然に支える構造的基盤である。
+React はこの構造でツリーを深さ優先で巡る。child をたどって下り、それ以上下りる場所がなければ sibling へ移り、兄弟もいなければ return をたどって親へ上がる。
 
-Reactはこの構造を基に、深さ優先探索（DFS）の順序でノードを走査する。`child`に沿って下り（beginWork）、葉ノードに到達したら`sibling`を確認し、兄弟がなければ`return`に沿って上る（completeWork）方式だ。
+### pendingProps と memoizedProps
 
+`pendingProps` は今回のレンダリングに入ってきた新しい props で、`memoizedProps` は前回のレンダリングで使った props だ。
 
-### pendingPropsとmemoizedProps
+二つの値が同じなら、React はこのコンポーネントに変わったものはないとみなし、前回の結果をそのまま使う。このようにスキップすることを bailout と呼ぶ。
 
-**pendingProps**は、そのFiberが処理を開始する時点で渡された新しいpropsを意味し、**memoizedProps**は、前回のレンダリングで処理が完了した以前のpropsを表す。
+同じように、`memoizedState` にはフックの状態が、`updateQueue` にはまだ処理していない `setState` の呼び出しが入っている。`stateNode` は実際の対象を指す。`div` のようなタグなら実際の DOM ノード、クラスコンポーネントならそのインスタンスだ。
 
-この二つの値が同じなら、Reactは「このコンポーネントには変更がない」と判断し、前回のレンダリング結果をそのまま再利用できる。これが**bailout最適化**の中心的な仕組みだ。
+## current ツリーと workInProgress ツリー
 
-同様に、memoizedStateはそのFiberのフックのstateを保存し、updateQueueはまだ処理されていないstate更新（setState呼び出し）を連結リストとして管理する。
+React は Fiber ツリーを二つ持っている。今画面に描かれている current ツリーと、次の画面を準備する workInProgress ツリーだ。
 
+ビデオゲームで画面のちらつきを防ぐ方法と同じだ。今見えている画面に直接描くと、描きかけの画面がユーザーに見えてしまう。そこで見えない場所で次の画面を描き終えてから、一度に差し替える。この方法をダブルバッファリングと呼ぶ。
 
-### stateNode
+React もすべての変更を workInProgress ツリーで行う。作業が終わると、`root.current = finishedWork` の一行で二つのツリーを入れ替える。だからレンダリングを途中で止めても、ユーザーが見ている画面は壊れない。
 
-**stateNode**は、Fiberノードが指す実際のインスタンスを参照する。
-
-- **HostComponent**（div、spanなど）の場合：実際のDOMノード
-- **ClassComponent**の場合：クラスインスタンス
-- **HostRoot**の場合：FiberRootオブジェクト
-
-このフィールドは、Fiberの仮想世界とブラウザーの実際のDOMをつなぐ橋の役割を果たす。
-
-
-## ダブルバッファリング：currentツリーとworkInProgressツリー
-
-Fiberを理解するうえで欠かせない重要な概念が、**ダブルバッファリング**（Double Buffering）だ。
-
-この概念を理解するために、ゲームグラフィックスを思い浮かべてみよう。ゲームで画面を描くとき、現在の画面にピクセルを直接描くと、描画途中のフレームがユーザーに見えてしまうちらつき（flicker）が発生する。これを防ぐため、ゲームエンジンは二つのバッファを使う。一方のバッファに次のフレームを完全に描き、完成した時点で画面に表示するバッファを一度に切り替えるのだ。
-
-React Fiberもまったく同じ戦略を使う。
+二つのツリーの同じ位置にあるノードは、`alternate` フィールドで互いを指している。
 
 ```js
 currentFiber.alternate === workInProgressFiber;
 workInProgressFiber.alternate === currentFiber;
 ```
 
-**currentツリー**は、現在画面に反映されているFiberツリーである。ユーザーが見ているUIの状態を表し、**workInProgressツリー**は次のレンダリングに向けてバックグラウンドで準備中のFiberツリーを表す。
-
-二つのツリーは`alternate` プロパティで相互に参照する。すべての変更作業はworkInProgressツリーで行われ、作業が完了すると`root.current = finishedWork`という一行でツリーが切り替わる。以前のworkInProgressが新しいcurrentになり、以前のcurrentは次のレンダリングでworkInProgressとして再利用される。
+React はレンダリングのたびに Fiber オブジェクトを新しく作るのではなく、`alternate` でつながった前回のオブジェクトを再利用する。
 
 ```js
 function createWorkInProgress(current, pendingProps) {
@@ -222,28 +177,17 @@ function createWorkInProgress(current, pendingProps) {
 }
 ```
 
-ここで重要な点を押さえよう。`stateNode`（実際のDOMノード）はcurrentとworkInProgressの間で共有される。毎回Fiberオブジェクトを新しく作るのではなく、既存のalternateを再利用し、変更されたフィールドだけを更新する。これにより、レンダリングのたびにガベージコレクション（GC）の負荷を増やすことなく、効率よくツリーを構築できる。
+最初のレンダリングのときだけ新しく作り、それ以降は既存のオブジェクトに変わった値だけを入れる。実際の DOM ノード (`stateNode`) は二つのツリーで共有する。オブジェクトを毎回新しく作らないので、メモリの後片付けの負担が減る。
 
-propsやstateに変更がなければどうなるだろうか。そのサブツリー全体を飛ばすbailout最適化が可能になる。ゲームのダブルバッファリングがフレーム単位の最適化なら、Fiberのダブルバッファリングはコンポーネント単位の最適化まで可能にする。
+## Lane 優先度
 
+Fiber は更新ごとに優先度を付けて、急ぐものから処理する。その優先度を表す方式が Lane だ。
 
-## pendingWorkPriority => Lanes
+初期の Fiber は優先度を一つの数値で表していた。数値一つでは、「この更新だけを選んで先に処理する」といったことが難しかった。そこで Andrew Clark が [PR #18796](https://github.com/facebook/react/pull/18796) で Lane を導入した。
 
-ではFiberは、どのようにして「この作業のほうが重要だ」と判断するのだろうか？
+Lane は高速道路の車線に似ている。追い越し車線、走行車線のように車線ごとに用途があり、車両 (更新) は性質に合った車線に入る。管理システム (スケジューラー) は、どの車線の車を先に通すかを決める。
 
-### expirationTimeの限界
-
-初期のFiberは`pendingWorkPriority`という数値ベースの優先度を使い、その後、`expirationTime`という単一の数値へ発展した。期限が近いほど優先度が高いことを意味したが、この方式には根本的な限界があった。
-
-単一の数値では、「この更新はAグループに属し、あの更新はBグループに属する」といった柔軟な分類ができなかったからだ。たとえばユーザー入力とTransitionの更新が同時に発生した場合、expirationTimeベースでは範囲の比較でしか分類できず、特定の更新だけを選択的に処理することに限界があった。
-
-### Lane
-
-この問題を解決するため、Andrew Clarkが[PR #18796](https://github.com/facebook/react/pull/18796)で導入したのが**Laneシステム**だ。
-
-Laneを理解するために、高速道路を思い浮かべてみよう。高速道路には複数の車線があり、それぞれ用途が異なる。第1車線は追い越し用（緊急）、第2車線は通常走行用、路肩は非常用だ。各車両（更新）は性質に合った車線へ割り当てられ、高速道路の管理システム（スケジューラー）が、どの車線の車両を先に通すかを決定する。
-
-ReactのLaneも同じだ。各更新に一つのビット（Lane）を割り当て、ビット演算でグループを作成し比較する。
+React はこの車線を数値のビット一つで表す。
 
 ```js
 // 각 업데이트는 하나의 lane(단일 비트)을 가진다
@@ -260,33 +204,28 @@ const SyncUpdateLanes = SyncLane | InputContinuousLane | DefaultLane;
 const isIncluded = (lane & lanes) !== 0;
 ```
 
-合計31個のLaneが31ビット整数に収まるよう設計されている。これはV8エンジンのSMI（Small Integer）最適化を活用するためだ。31ビット以下の整数はV8でポインタータグ付き整数として処理され、ヒープ割り当てなしにスタック上で直接演算できる。主要なLaneの優先度は、ビットが低いほど高い。
+右のビットほど急ぐ。複数の更新を一まとまりとして扱いたければビットを OR で合わせ、ある更新がそのまとまりに含まれているかは AND 一回で確かめる。だから次に何を処理するかを素早く選べる。
 
-この構造により、Reactは一度のビット演算で、どの作業を先に処理するかを判断できるようになった。`getNextLanes()` 関数は`pendingLanes`から最も優先度の高いLaneグループを選び、中断中のLaneを飛ばし、データを受信した再試行可能なLaneを優先するなど、高度なスケジューリングを可能にしている。
+優先度が低いからといって、永遠に後回しにされるわけではない。Lane ごとに待てる時間が決まっていて、その時間が過ぎると、それ以上先送りせずにすぐ処理する。
 
-さらに、**飢餓状態の防止**のため、各Laneには有効期限が設定される。Sync/InputContinuousは250ms、Transitionは5,000msが経過すると`expiredLanes`へ追加され、同期的に強制処理される。どれだけ優先度が低くても、永遠に無視されることはない。（優先度が低いというだけで永遠に無視されるなら、それは優先度システムではなく差別システムだ。）
+## Fiber の output
 
+この節の output は、Andrew Clark のドキュメントが Fiber を説明するために使った概念だ。今の React のソースに `output` というフィールドがあるわけではないが、レンダリング結果が下から上へ集まる流れを見るにはこの説明が分かりやすい。
 
-## Fiberの出力
-
-ここまでFiberの構造を見てきたところで、新たな疑問が生まれる。これらのFiberノードは、どのように実際のDOMへ変換されるのだろうか？
-
-出力とは、実際のDOMへ適用できる具体的なDOMノード情報を指す。ここには重要な区別がある。
+output は、実際の DOM に付けられる DOM ノードの情報だ。この output を作るのは、`div`、`img` のような HTML タグ、つまりホストコンポーネントだけだ。
 
 ```jsx
-// 사용자 정의 컴포넌트 — output 없음
+// 사용자 정의 컴포넌트: output 없음
 function 아바타() {
   return <img src="profile.jpg" />;
 }
 
-// 호스트 컴포넌트 — output 생성
+// 호스트 컴포넌트: output 생성
 <img src="profile.jpg" />
 <div className="프로필" />
 ```
 
-実際のDOMノードを生成するのは、**ホストコンポーネント**（div、span、imgなど）だけだ。ブラウザーは`<아바타/>`が何なのか理解できない。ユーザー定義コンポーネントは抽象化された概念なので、最終的にホストコンポーネントへ分解されて初めてブラウザーが理解できる。
-
-この過程をもう少し具体的に見てみよう。
+ブラウザは `<아바타/>` が何なのかを知らない。ユーザーが作ったコンポーネントは、最終的に HTML タグに展開されないとブラウザには理解できない。下のコンポーネントで見てみよう。
 
 ```jsx
 function 프로필() {
@@ -312,7 +251,7 @@ function 유저정보() {
 }
 ```
 
-これらのコンポーネントが作るFiberツリーと出力の関係は、次のとおりだ。
+これらのコンポーネントが作る Fiber ツリーと output はこうなる。
 
 ```
 프로필 (출력: 없음, 컴포넌트 함수)
@@ -332,36 +271,7 @@ function 유저정보() {
                  └─► p (출력: <p>개발자</p>)
 ```
 
-出力の収集は下から上へ進む。まず葉にあたるホストノードでDOMが生成される。
-
-```js
-// 호스트 컴포넌트들이 실제 DOM 정보 생성
-img_fiber.output = createDOMElement('img', {
-  src: 'profile.jpg',
-  alt: '프로필'
-});
-
-h2_fiber.output = createDOMElement('h2', {}, '홍길동');
-p_fiber.output = createDOMElement('p', {}, '개발자');
-```
-
-次に、親のホストコンポーネントが子の出力を収集する。
-
-```js
-// div 노드가 자식들의 출력을 수집
-유저정보_div_fiber.output = createDOMElement('div', {}, [
-  h2_fiber.output,  // <h2>홍길동</h2>
-  p_fiber.output    // <p>개발자</p>
-]);
-
-// 최상위 div가 모든 자식 출력을 수집
-프로필_div_fiber.output = createDOMElement('div', {className: '프로필'}, [
-  img_fiber.output,           // <img src="profile.jpg" alt="프로필">
-  유저정보_div_fiber.output   // <div><h2>홍길동</h2><p>개발자</p></div>
-]);
-```
-
-最後に、ユーザー定義コンポーネントは子の出力をそのまま上へ渡す。
+output は下から上へ集まる。いちばん下の `img`、`h2`、`p` が先に DOM 情報を作り、その上の `div` が子の output を集める。ユーザーコンポーネントは自分の output を持たないので、子のものをそのまま上へ渡す。
 
 ```js
 // 사용자 정의 컴포넌트는 자식의 출력을 위로 전달
@@ -370,14 +280,9 @@ p_fiber.output = createDOMElement('p', {}, '개발자');
 프로필_fiber.output = 프로필_div_fiber.output;
 ```
 
+## Work Loop
 
-## Fiberのスケジューリング
-
-Fiberの主要な価値が「作業を分割できること」なら、実際にその「分割」を行う場所はどこだろうか。それが**Work Loop**だ。
-
-### Work Loop：Fiber走査の心臓部
-
-Reactのレンダリングは、`ReactFiberWorkLoop.js`で定義されたWork Loopから始まる。Reactは状況に応じて二種類のWork Loopを使う。
+作業を実際に分けるのは、`ReactFiberWorkLoop.js` の Work Loop だ。React は状況に応じて二種類のループを使う。
 
 ```js
 // 동기 렌더링: 중단 없이 모든 Fiber를 처리
@@ -395,14 +300,11 @@ function workLoopConcurrentByScheduler() {
 }
 ```
 
-二つの関数の違いに注目してほしい。`workLoopSync`は`workInProgress`が`null`になるまで無条件に回り続ける。一方、`workLoopConcurrentByScheduler`はFiberを一つ処理するたびに`shouldYield()`を尋ね、Schedulerが譲るよう答えるとループを抜ける。
+`workLoopSync` は残りの Fiber がなくなるまで止まらない。`workLoopConcurrentByScheduler` は Fiber を一つ処理するたびに `shouldYield()` で Scheduler に尋ね、譲れと言われたらループを抜ける。Scheduler は、今回の作業を始めてから 5ms が過ぎたかどうかを見て答える。
 
-Schedulerは、今回のタスクが始まってから 5ms が過ぎたかどうかを見て答える。5msは作業の断片の大きさではなく譲るかどうかを確かめる基準なので、Fiberを一つ処理するのにそれより長くかかれば、その作業は分割されない。同じファイルには、Transitionのような非アイドル作業を25msごとに譲らせる`workLoopConcurrent`もある。しかしこの関数は`enableThrottledScheduling`フラグの後ろにあり、v19.3.0のすべてのビルドでこのフラグはオフになっている。
+ここで止まれるのは、次に処理する Fiber が `workInProgress` 変数に残っているからだ。次にループがまた回るとき、そのノードから続けて処理する。
 
-
-### performUnitOfWork
-
-`performUnitOfWork`は、一つのFiberノードを処理する関数だ。Fiber走査の核心が、この関数に含まれている。
+Fiber を一つ処理する関数が `performUnitOfWork` だ。
 
 ```js
 function performUnitOfWork(unitOfWork) {
@@ -418,12 +320,24 @@ function performUnitOfWork(unitOfWork) {
 }
 ```
 
-`beginWork`は現在のノードを処理し、最初の子を返す。そして`pendingProps`を`memoizedProps`として確定し、子があればその子へ、なければ`completeUnitOfWork`を呼び出す。
+`beginWork` が今のノードを処理し、最初の子を返す。子があれば次の番はその子で、なければ `completeUnitOfWork` でこのノードを仕上げる。仕上げた後は、兄弟がいれば兄弟へ、いなければ親へ上がる。先ほど見た child、sibling、return をたどって巡る順序が、このコードだ。
 
+## Render Phase と Commit Phase
 
-### beginWork
+Fiber のレンダリングは二段階に分かれる。Render Phase で何を変えるべきかを計算し、Commit Phase でその結果を実際の DOM に一度に反映する。計算は止められ、反映は止まらない。
 
-`beginWork`はFiberノードを上から下へ走査し、各ノードで必要な計算を行う関数だ。`ReactFiberBeginWork.js`で定義され、内部ではFiberの`tag`に応じた巨大なswitch文で分岐する。
+Fiber がどんな順序で動くかは、下の画像をクリックすると自分で見られる。
+
+[![React Fiber の動作順序を段階ごとに見せる可視化デモ](/content/250520/2.png)](https://storied-centaur-55230f.netlify.app/)
+
+### Render Phase
+
+Render Phase は、画面にどんな変更が必要かを計算するだけで、DOM には触れない。だからいつ止めて再開しても、ユーザーに中途半端に変わった画面が見えることはない。
+
+先ほど見た `beginWork` と `completeWork` がこの段階を担う。
+
+- **beginWork**: 下りながら、Fiber の種類に合った処理をし、子の Fiber を作ってつなぐ。props と context が前回と同じなら、その下のツリーを丸ごとスキップする
+- **completeWork**: 上がりながら仕上げる。HTML タグなら DOM ノードを作り、コミットのときにやることを親のほうへ集めておく
 
 ```js
 function beginWork(current, workInProgress, renderLanes) {
@@ -450,213 +364,47 @@ function beginWork(current, workInProgress, renderLanes) {
 }
 ```
 
-最初に見るのは、最上部のbailout判定だ。propsとcontextが以前と同じなら、`bailoutOnAlreadyFinishedWork`でそのサブツリー全体を飛ばす。これはReactのパフォーマンス最適化において最も重要な経路の一つだ。
+`completeWork` がやることを集めておくおかげで、Commit Phase は変わったもののない部分を丸ごとスキップできる。
 
-`beginWork`の返り値は、最初の子Fiberである。子があればその子が次の`workInProgress`になり、なければ（`null`）`completeUnitOfWork`へ入る。
+### Commit Phase
 
+Commit Phase は、計算された変更を実際の DOM に反映する。中途半端に変わった画面をユーザーが見ないように、一度始めたら最後まで止まらない。順序はこうだ。
 
-### completeWork
+1. **DOM を変える前**: 変わる前のスクロール位置のような値を読む。`getSnapshotBeforeUpdate` がここで実行される
+2. **DOM の変更**: ノードを入れ、直し、消す。`componentWillUnmount` もこのときに実行される
+3. **ツリーの入れ替え**: `root.current = finishedWork` で workInProgress ツリーが current ツリーになる
+4. **Layout**: 変わった DOM を基準に `componentDidMount`、`componentDidUpdate`、`useLayoutEffect` が実行される
+5. **Passive**: `useEffect` は別に予約されて後で実行される。だからブラウザが先に画面を描ける
 
-`completeWork`は葉ノードから始まり、親方向へ上りながら作業を完了する関数だ。
+ツリーの入れ替えが 2 と 4 の間にあるのには理由がある。`componentWillUnmount` は前のツリーを読む必要があり、`componentDidMount` は新しいツリーを読む必要があるからだ。
 
-```js
-function completeUnitOfWork(unitOfWork) {
-  let completedWork = unitOfWork;
-  do {
-    // 1. completeWork로 현재 노드의 작업 마무리 (DOM 생성 등)
-    completeWork(current, completedWork, renderLanes);
+## Fiber の上に載った機能
 
-    // 2. 형제가 있으면 형제로 이동 (다시 beginWork 시작)
-    const siblingFiber = completedWork.sibling;
-    if (siblingFiber !== null) {
-      workInProgress = siblingFiber;
-      return;
-    }
+React 18 以降の並行機能は、どれもここまで見てきた構造の上で動いている。
 
-    // 3. 형제가 없으면 부모로 올라감
-    completedWork = completedWork.return;
-    workInProgress = completedWork;
-  } while (completedWork !== null);
-}
-```
+`startTransition(() => setState(...))` で包んだ更新には、優先度の低い Transition Lane が付く。そのレンダリングの途中でユーザー入力のような急ぎの更新が入ってくると、React はやっていたレンダリングを止めて、急ぎのものから処理する。止めた作業は workInProgress ツリーにしかなかったので、ユーザーが見ている画面はそのままだ。`isPending` でまだ終わっていないことが分かるので、ローディング表示を出せる。
 
-`completeWork`で実行される主な作業は次のとおりだ。
+`useDeferredValue` も同じ原理だ。違うのは、更新を送る側ではなく、値を受け取る側で使う点だ。検索ボックスの文字はすぐに変え、検索結果のリストは後で描く、といった使い方だ。
 
-- **HostComponentの場合**：実際のDOMノードを生成（`createInstance`）し、子DOMを追加する。すでにDOMが存在する場合は、変更されたpropsを収集して`updateQueue`へ保存する。
-- **`bubbleProperties()`**：子のflagsを`subtreeFlags`へ集約する。この情報は、コミットフェーズでサブツリーをスキップする最適化に使われる。
-
-走査をまとめると、次のようになる。**childに沿って下り（beginWork）→ 葉で完了した後siblingへ移動 → 兄弟がなければreturnに沿って上る（completeWork）**。これがFiberの深さ優先探索の順序である。
-
-
-### Schedulerのタスクキュー
-
-ReactのSchedulerパッケージは、内部で二つの最小ヒープを管理する。
-
-```
-timerQueue (대기실)                    taskQueue (실행 대기열)
-┌──────────────────┐                  ┌──────────────────┐
-│ 아직 시작 시간이     │   startTime      │ 지금 실행 가능한     │
-│ 안 된 태스크들       │ ──경과 시──→      │ 태스크들           │
-│                  │                  │                  │
-│ 정렬: startTime   │                  │ 정렬: expiration  │
-│ (빠른 순)          │                  │ Time (임박한 순)   │
-└──────────────────┘                  └──────────────────┘
-```
-
-**taskQueue**は「今すぐ実行できる」タスクのキューだ。`expirationTime`（= startTime + timeout）が小さいほど、つまり期限が近いほど先に実行される。**timerQueue**は「まだ実行時刻になっていない」タスクの待合室だ。現在時刻がstartTimeを超えた瞬間、taskQueueへ移動する。
-
-では、expirationTimeを決めるタイムアウトはどのように定まるのだろうか。各更新には、優先度レベルに応じて固有のタイムアウトが設定される。
-
-```
-우선순위          timeout        만료까지         예시
-─────────────────────────────────────────────────────────
-Immediate        -1ms          즉시 만료         flushSync
-UserBlocking     250ms         0.25초           클릭, 입력
-Normal           5,000ms       5초              일반 setState
-Low              10,000ms      10초             startTransition
-Idle             ~1,073,741,823ms  ~12.4일      오프스크린 렌더링
-```
-
-Immediateは生成された瞬間に期限切れになる。taskQueueへ入ると同時に最優先で実行されるのだ。（生まれた瞬間に期限切れとは、少し物悲しい運命ではある。）UserBlockingの250msは、人が「反応が遅い」と感じる閾値（100〜300ms）に合わせた値だ。クリックして0.25秒以内に反応がなければ、ユーザーは不快に感じる。Normalの5秒は余裕があるように見えるが、これは「最悪の場合でも必ず処理する」という保証だ。実際には、先行する作業が終わればすぐに実行される。Idleの約12.4日は、事実上無限である。ほかのすべての作業が終わって初めて実行される。（ブラウザーを閉じずに12日間使い続けることはほぼないので、無限と考えて差し支えない。）
-
-これらのタイムアウト値は、同時に飢餓状態を防ぐ仕組みでもある。どれほど優先度が低くても、タイムアウトを過ぎれば期限切れ状態となり、強制的に実行される。高優先度の作業が絶えず入ってきても、低優先度の作業が永遠に無視されることはない。
-
-
-
-## レンダーフェーズとコミットフェーズ
-
-ここまでFiberの構造とスケジューリングを見てきた。ここで、これらすべてがどのように組み合わさり、実際のUI更新が行われるのか、全体の流れを整理しよう。
-
-Fiberは内部で、**レンダーフェーズ**と**コミットフェーズ**という二つの段階を経る。この分離は、Reactの並行処理モデルを可能にする中心的な設計だ。Fiberの動作フローを直接確認したければ、下の画像をクリックしてほしい。
-
-[![React Fiber の動作順序を段階的に見せる可視化デモ。レンダー段階からレイアウト段階までをコンポーネントツリーと作業スタックで追う](/content/250520/2.png)](https://storied-centaur-55230f.netlify.app/)
-
-
-### レンダーフェーズ
-
-レンダーフェーズは、UIにどのような変更が必要かを計算する段階だ。この段階では、実際のDOMには何の影響も与えない。そして最も重要な特徴は、非同期的に中断・再開できることだ。
-
-この段階は、先ほど見た`beginWork`と`completeWork`を中心に動作する。
-
-beginWork(fiber) では、各Fiberのtype（FunctionComponent、ClassComponent、HostComponentなど）に応じて適切な処理を実行する。そして子Fiberノードを生成し、接続する。propsが以前と同じなら、メモ化によってスキップできる（bailout）。
-
-completeWork(fiber) では、DOM生成処理やエフェクト情報を準備する。そして`bubbleProperties()`を通じて子のflagsを`subtreeFlags`へ集約し、親方向へ上りながら情報を補完する。
-
-この段階ではDOMを直接変更しないため、いつでも作業を中断し、後から再開しても、不完全なUIがユーザーに表示されることはない。これがConcurrent Modeの基盤である。
-
-
-### subtreeFlags
-
-レンダーフェーズでは、各Fiberに必要な副作用がビットフラグとして記録される。`ReactFiberFlags.js`で定義されている主なフラグを見てみよう。
-
-- `Placement`：新しいノードをDOMへ挿入
-- `Update`：DOMプロパティの更新が必要
-- `ChildDeletion`：子ノードの削除が必要
-- `Ref`：refの接続・解除が必要
-- `Passive`：useEffectのコールバック実行が必要
-- `Snapshot`：getSnapshotBeforeUpdateを実行
-- `Callback`：ライフサイクルのコールバックを実行
-
-以前のReact（およそ16まで）では、`firstEffect` → `nextEffect` → `lastEffect`でつながる連結リストを使い、副作用を持つFiberだけを集めていた。しかしこの方式には、アンマウントされたFiberへの参照が残ってメモリリークを起こす問題があり、Suspenseのような新しいパターンを効率的に処理することも難しかった。
-
-React 17からは、このエフェクトリストを削除し、subtreeFlags方式へ移行した（[PR #19381](https://github.com/facebook/react/pull/19381)）。`completeWork`の段階で`bubbleProperties()`が子のflagsを親へ集約する。
-
-```js
-function bubbleProperties(completedWork) {
-  let subtreeFlags = NoFlags;
-  let child = completedWork.child;
-  while (child !== null) {
-    subtreeFlags |= child.subtreeFlags;
-    subtreeFlags |= child.flags;
-    child = child.sibling;
-  }
-  completedWork.subtreeFlags |= subtreeFlags;
-}
-```
-
-この構造の最大の利点は、コミットフェーズでサブツリー全体をスキップできることだ。あるFiberが`subtreeFlags & MutationMask === NoFlags`なら、そのサブツリーにはDOM変更が必要なノードが一つもないため、全体を飛ばせる。以前の連結リスト方式では不可能だった最適化である。
-
-
-### コミットフェーズ
-
-コミットフェーズは、レンダーフェーズで計算した変更内容を実際のDOMへ反映する段階だ。この段階は常に同期的に実行され、一度始まると最後まで中断されない。ユーザーが更新途中のUIを見ることを防ぐためである。
-
-コミットフェーズは内部で、次のような詳細な順序で動作する。
-
-1. **変更前フェーズ**：`commitBeforeMutationEffects()`
-   - DOMが変更される前に、現在のDOMの状態を読み取り、`getSnapshotBeforeUpdate`のライフサイクルはここで実行される。この時点では`current`ツリーがまだ画面の状態を表しているため、DOMのスクロール位置やサイズなどの情報を安全に取得できる。
-2. **変更フェーズ**：`commitMutationEffects()`
-   - 実際のDOM操作が行われる段階で、新しいノードの挿入、既存ノードの変更、不要なノードの削除がすべてここで発生する。`componentWillUnmount`もこの時点で実行される。まだ`current`が以前のツリーを指しているため、以前の状態を読めるからだ。
-3. **ツリーの切り替え**：`root.current = finishedWork`
-   - ダブルバッファリングでworkInProgressツリーがcurrentツリーへ昇格する瞬間だ。この切り替えが変更フェーズ後、レイアウトフェーズ前に行われるのは、`componentWillUnmount`は以前のツリーを読む必要があるため変更フェーズで、`componentDidMount`/`componentDidUpdate`は新しいツリーを読む必要があるためレイアウトフェーズで実行しなければならないからだ。
-4. **レイアウトフェーズ**：`commitLayoutEffects()`
-
-   DOMの変更が完了した後、新しいDOMの状態を基にする処理が実行される。
-
-   - `componentDidMount`、`componentDidUpdate`を実行
-   - `useLayoutEffect`のコールバックを実行
-   - この時点では`current`がすでに新しいツリーを指しているため、DOMを読むと更新後の値を取得できる
-5. **パッシブエフェクト**（非同期）
-   - `useEffect`のクリーンアップとセットアップは別途スケジュールされ、非同期的に実行される。DOM変更に依存しない副作用（データ取得、イベント購読など）を処理するので同期的に実行する必要がなく、非同期で処理するおかげでブラウザーが先に画面を描画できる。
-
-
-## Concurrent FeaturesとFiber
-
-ここまで見てきたFiberのすべての設計（ダブルバッファリング、Laneベースの優先度、中断可能なWork Loop）が、実際にどのようなユーザー体験を可能にするのか、React 18以降のConcurrent Featuresを通じて確認してみよう。
-
-### useTransition
-
-`startTransition(() => setState(...))`を呼び出すと、その更新には`TransitionLane`が割り当てられる。14個のTransitionLaneがラウンドロビン（順番に一つずつ割り当てる方式）で割り当てられ、衝突を防ぐ。
-
-TransitionLaneはSyncLaneやDefaultLaneより優先度が低いため、ユーザー入力のような緊急の更新が入ると、トランジションのレンダリングを中断して緊急の更新を先に処理できる。その間、画面には`current`ツリー（以前の状態）が維持され、トランジションはworkInProgressツリーでバックグラウンド処理される。
-
-ここでダブルバッファリングの価値が光る。中断されたトランジションのレンダリングはworkInProgressツリーにしか影響せず、ユーザーが見る画面（currentツリー）はまったく損なわれない。
-
-`isPending` フラグは、このトランジションがまだ完了していないことを示し、ローディング表示などの処理を可能にする。
-
-
-### useDeferredValue
-
-`useDeferredValue(value)`は、初回レンダリングでは渡された`value`をそのまま返す。それ以降のレンダリングで現在のレンダリングが緊急の場合、以前に記憶した値を返し、TransitionLaneで新しいレンダリングをスケジュールする。遅延されたレンダリングは、Transitionと同じく中断できる。
-
-概念的には`startTransition`と似ているが、更新をディスパッチする側ではなく、値を受け取る側で適用する点が異なる。検索入力欄の文字はすぐ反映しつつ、検索結果リストのレンダリングを遅らせるのが代表的な利用例だ。
-
-
-### Suspense
-
-コンポーネントが`<Suspense>`内でPromiseをthrowすると、`throwException`がそれをcatchし、そのFiberを`Incomplete`としてマークする。そして`return`チェーンを上りながら最も近いSuspense境界を探し、その境界がフォールバックUIを表示するよう切り替える。Promiseがresolveすると、`markRootPinged`で該当Laneに再試行の印を付け、Reactが中断中のサブツリーを再びレンダリングする。
-
-Concurrent Modeでは、中断中のコンポーネントの兄弟ノードを続けてレンダリングできるため、一つのデータ要求がツリー全体のレンダリングをブロックしない。これが可能なのは、Fiberの連結リスト構造によりsiblingへ自由に移動できるからだ。
-
-
-### Streaming SSRとSelective Hydration
-
-React 18の`renderToPipeableStream`はSuspense境界を活用する。
-
-- **サーバー**：Suspense境界が中断すると、フォールバックHTMLを先に送信し、データの準備ができたら後から`<script>` タグで実際の内容をストリーミングする
-- **クライアント（Selective Hydration）**：各Suspense境界を独立してハイドレーションできる。ユーザーがまだハイドレーションされていない領域をクリックすると、`SelectiveHydrationLane`を通じてその境界のハイドレーションを優先的に処理してからイベントをディスパッチする
-
-これらすべてが可能なのは、各Suspense境界が独立してスケジュール可能なFiberノードだからだ。結局のところ、Fiberアーキテクチャの「作業を分割し、優先度を付け、中断・再開できる」という中心的な設計が、こうした機能の土台となっている。
-
+`<Suspense>` の中のコンポーネントがデータを待つと、React は return をたどって上がり、いちばん近い Suspense 境界を見つけて、そこに fallback を表示する。その間、兄弟ノードはレンダリングを続けられる。sibling へすぐに移れる連結リスト構造のおかげだ。
 
 ## おわりに
 
-この記事の内容を一文でまとめると、**React Fiberは、再帰を反復へ変え、コールスタックをヒープへ移すことで、レンダリングを中断・再開できるようにしたアーキテクチャ**である。
+React Fiber は、再帰をループに変え、どこまで進んだかを Fiber ノードというオブジェクトに書き留めておくことで、レンダリングを止めて再開できるようにした構造だ。
 
-そのために、連結リストベースのツリー構造、ダブルバッファリング、Laneベースの優先度システム、MessageChannelベースのスケジューラーなど、数多くの精巧な設計が組み合わされている。そしてこれらすべては、最終的にユーザーが感じるUIの応答性を最大化することという目標へ向かっている。
+その上に、連結リストでつないだツリー、二つのツリーを交互に使う方式、Lane 優先度、止められる Render と止まらない Commit が順に載っている。どれもユーザー入力により速く反応するためのものだ。
 
-もちろん、Fiberの内部実装はReactのバージョンが上がるたびに変化を続けており、この記事で扱った内容も、ある時点のスナップショットにすぎない。しかし、「作業を分割し、優先度を付け、中断し、再開できる」というFiberの中心的な思想は、今後も変わらないと考えている。
+Fiber の内部実装は React のバージョンが上がるたびに変わっているので、この記事のコードもある時点の姿だ。それでも、作業を分け、優先度を付け、止めてまた再開するという考え方は、これからも変わらないだろうと筆者は考えている。
 
-この記事を通じて、React Fiberが単なる面接用キーワードではなく、Reactのすべての機能を支える実行アーキテクチャだということが伝われば幸いだ。唯一の正解はないが、読者の皆さんにもソースコードを直接読み、それぞれの理解を築いていってほしい。
-
+Fiber が面接で覚える一行の定義よりずっと大きく、React の機能を支える構造だということが伝わっていればうれしい。この記事を読んだ皆さんも、ソースコードを自分で覗きながら、それぞれの理解を積み上げていってほしい。
 
 :::ref
-- [repo] [Reactソースコード, ReactFiberWorkLoop.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberWorkLoop.js)
-- [repo] [Reactソースコード, ReactFiberBeginWork.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberBeginWork.js)
-- [repo] [Reactソースコード, ReactFiberCompleteWork.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberCompleteWork.js)
-- [repo] [Reactソースコード, ReactFiberLane.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberLane.js)
-- [repo] [Reactソースコード, ReactFiber.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiber.js)
-- [repo] [Reactソースコード, Scheduler.js](https://github.com/facebook/react/blob/main/packages/scheduler/src/forks/Scheduler.js)
+- [repo] [React ソースコード, ReactFiberWorkLoop.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberWorkLoop.js)
+- [repo] [React ソースコード, ReactFiberBeginWork.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberBeginWork.js)
+- [repo] [React ソースコード, ReactFiberCompleteWork.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberCompleteWork.js)
+- [repo] [React ソースコード, ReactFiberLane.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberLane.js)
+- [repo] [React ソースコード, ReactFiber.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiber.js)
+- [repo] [React ソースコード, Scheduler.js](https://github.com/facebook/react/blob/main/packages/scheduler/src/forks/Scheduler.js)
 - [repo] [Issue #7942, Fiber Principles](https://github.com/facebook/react/issues/7942)
 - [docs] [React 18 WG, New Suspense SSR Architecture](https://github.com/reactwg/react-18/discussions/37)
 - [docs] [React 18 WG, Concurrent Scheduling](https://github.com/reactwg/react-18/discussions/27)

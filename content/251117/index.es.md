@@ -1,57 +1,42 @@
 ---
 emoji: 🛡️
 title: 'Propagación de errores'
-seoTitle: "Propagación de errores: qué recibe de verdad ErrorBoundary"
+seoTitle: "Propagación de errores en React: qué recibe ErrorBoundary"
 date: '2025-11-17'
-updatedAt: '2026-09-24'
+updatedAt: '2026-12-10'
 categories: frontend React TanStack-Query manejo-de-errores
-description: 'Lanza el mismo error desde siete sitios y solo cuatro llegan al ErrorBoundary. Este artículo sigue hacia dónde propaga cada tipo.'
-keywords: "manejo de errores frontend, propagación de errores, React ErrorBoundary, qué no captura ErrorBoundary, error en startTransition, unhandledrejection, window onerror, React 19 onCaughtError, TanStack Query throwOnError, error en useSuspenseQuery, react-router loader ErrorBoundary, React.lazy fallo al cargar chunk, fetch no rechaza con 404"
+description: 'Si lanzas el mismo error en siete lugares, solo cuatro llegan a ErrorBoundary. A dónde van los errores de render, efectos, queries, loader, lazy y eventos.'
+keywords: "manejo de errores en React, propagación de errores, React ErrorBoundary, qué no captura ErrorBoundary, error en startTransition, unhandledrejection, window onerror, React 19 onCaughtError, TanStack Query throwOnError, error en useSuspenseQuery, react-router loader ErrorBoundary, React.lazy fallo al cargar chunk, fetch no rechaza con 404"
 locale: es
 translationOf: '251117'
-sourceHash: 315a7678a48a7955755e737ba3bcb497ab9d44e25e1562a2e863799d08547083
+sourceHash: c96bb88ab7f668ce378884bc667c9de8ab866c0d061fafe081c92413263f49c1
 ---
 
-En este artículo quiero hablar de hasta dónde sube un error en el frontend.
+En React, si lanzas el mismo `new Error('boom')` en siete lugares, solo cuatro llegan al `ErrorBoundary`. Los otros tres se lanzan dentro del `ErrorBoundary` y, aun así, pasan de largo y salen al ámbito global del navegador. Este artículo explica por qué existe esa diferencia y quién recibe un fallo del servidor o un fallo al cambiar de página.
 
-Dibujar un `ErrorBoundary` es fácil. Pones uno en la ruta, envuelves cada pantalla en un `ErrorBoundary` y, sobre el papel, no queda ningún hueco. Lo difícil es saber qué recibe de verdad ese `ErrorBoundary`.
+La "propagación" del título se refiere a hasta dónde sube un error lanzado y quién lo recibe. El lugar donde se lanza y el lugar donde se recibe no siempre son el mismo. Si envuelves cada pantalla en un `ErrorBoundary`, parece que no quedan huecos, pero hay que saber aparte qué llega de verdad hasta ahí.
 
-La palabra «propagación» del título significa **hasta qué punto sube un error lanzado y quién acaba recibiéndolo**. El sitio donde se lanza y el sitio donde se recibe no siempre coinciden, y por eso hay que contarlos por separado.
-
-Así que decidí contarlo. Lancé el mismo `new Error('boom')` siete veces cambiando solo el sitio, y miré si llegaba al `ErrorBoundary` o si pasaba de largo del `ErrorBoundary` y acababa en otro lado.
-
-El widget de abajo es ese experimento. Si eliges a la izquierda el sitio desde el que lanzar, el error se lanza de verdad dentro de la caja de línea discontinua. Esa caja es el `ErrorBoundary`, y cuando el `ErrorBoundary` lo recibe, su interior se convierte en un fallback. Lo que no se recibe parece que no hubiera pasado nada, así que el widget escucha también en `window` los eventos `error` y `unhandledrejection` y escribe debajo adónde ha ido.
+En el widget de abajo, elige un lugar a la izquierda y se lanzará un error de verdad dentro de la caja punteada. La caja punteada es un `ErrorBoundary`, y cuando recibe un error su interior se convierte en el fallback. Un error que no se recibe no cambia nada en pantalla, así que el widget escribe debajo a dónde fue ese error.
 
 :::widget-error-propagation
 :::
 
-De los siete, solo cuatro llegan al `ErrorBoundary`. Los otros tres se lanzan dentro del `ErrorBoundary` y aun así atraviesan ese mismo `ErrorBoundary` y salen al ámbito global.
+## Qué recibe ErrorBoundary
 
-En este artículo compruebo por qué aparece esa división, tipo de error por tipo de error: los que terminan en tiempo de compilación, los que salen del render y del ciclo de vida, los que vienen de los datos del servidor, los que salen en la navegación, los que lanzan las bibliotecas externas y los que salen de eventos y código asíncrono. En cuántas capas dividir el lado que recibe, y cómo deshacer el fallo, no se tratan aquí. Dibujar capas sin conocer las rutas de propagación deja esas capas vacías, y por eso el orden es este.
-
-Lo comprobé de dos maneras. El comportamiento de las bibliotecas lo leí abriendo las fuentes instaladas en lugar de fiarme de la memoria, y todo lo que podía confirmarse lanzando lo ejecuté de verdad en el widget de arriba.
-
-
-## ErrorBoundary
-
-Primero conviene dejar claro qué es un `ErrorBoundary`. Un `ErrorBoundary` son dos métodos del ciclo de vida de un componente de clase. Solo que los llamamos de otra forma.
-
-En `react-error-boundary` existen únicamente dos implementaciones.
+Un `ErrorBoundary` solo recibe los errores que React capturó dentro del árbol y le pasó. En realidad es un componente de clase con dos métodos.
 
 ```js
 static getDerivedStateFromError(e) { ... }
 componentDidCatch(e, t) { ... }
 ```
 
-La documentación oficial de React separa el momento en el que se ejecuta cada método. `getDerivedStateFromError` se ejecuta en la fase de render y produce el estado con el que se dibuja el fallback, mientras que `componentDidCatch` se ejecuta en la fase de commit y se encarga de efectos secundarios como el registro. En cualquiera de los dos casos solo reciben **lo que React ha capturado dentro del árbol y les ha entregado**.
+`getDerivedStateFromError` crea el estado para dibujar el fallback, y `componentDidCatch` se encarga de dejar el registro. Librerías como `react-error-boundary` también crean esta clase una vez y la esconden.
 
-Así que la definición de lo que recibe un `ErrorBoundary` es una sola. **¿Se lanzó desde un sitio que React puede capturar?**
-
-La documentación de React también deja escrito el lado que no se recibe. Son estos cuatro.
+La documentación de React describe así lo que un `ErrorBoundary` no recibe.
 
 ::::quote
 :::translation
-Manejadores de eventos, renderizado en el servidor, errores lanzados por el propio `ErrorBoundary` en lugar de por sus hijos, código asíncrono (por ejemplo, callbacks de `setTimeout` o de `requestAnimationFrame`); hay una excepción: el Hook `useTransition` y la función `startTransition` que devuelve. Los errores lanzados dentro de esa función de transición sí los capturan los error boundaries.
+Manejadores de eventos, renderizado en el servidor, lo que lanza el propio `ErrorBoundary`, código asíncrono (por ejemplo, callbacks de `setTimeout` o `requestAnimationFrame`); hay una excepción: el Hook `useTransition` devuelve la función `startTransition`, y lo que se lanza dentro de esa función de transición sí lo captura un Error Boundary.
 :::
 
 :::original
@@ -59,30 +44,21 @@ Event handlers, Server side rendering, Errors thrown in the error boundary itsel
 :::
 ::::
 
-El resultado del widget encaja exactamente con esa frase. Siete sitios se reparten en dos destinos.
+Los resultados del widget coinciden con esta frase. Durante el render, dentro de `useEffect`, dentro de `startTransition` y un import fallido de `lazy` van al `ErrorBoundary`. Un manejador `onClick`, un callback de `setTimeout` y un rechazo de Promise sin manejar van a `window`.
 
-![A la izquierda hay siete sitios de lanzamiento en vertical y a la derecha dos destinos. Durante el render, dentro de useEffect, dentro de startTransition y el rechazo del import de lazy van con flechas azules hasta ErrorBoundary, mientras que dentro de un manejador onClick, dentro de un callback de setTimeout y el rechazo de una Promise van con flechas grises hasta window](1.png?w=720)
+![De siete lugares donde se lanza, cuatro van a ErrorBoundary y tres van a window](1.png?w=720)
 
-`startTransition` es la excepción porque el trabajo que hay dentro pasa por el planificador de React. React envuelve esa ejecución con sus propias manos, así que puede capturarla y devolverla al árbol. Por la misma razón `setTimeout` no se puede capturar: cuando ese callback se ejecuta, React ya no está ahí.
+Lo que decide es si React está al lado cuando se ejecuta ese código. El trabajo dentro de `startTransition` lo ejecuta React directamente, así que si hay un error puede capturarlo y devolverlo al árbol. Un callback de `setTimeout` lo ejecuta más tarde el navegador, sin relación con React, así que React no puede capturarlo.
 
-Antes hay que saber una cosa: con un componente de función no se puede construir un `ErrorBoundary`.
+También conviene saber que no se puede crear un `ErrorBoundary` con un componente de función. Cuando ocurre un error, React sube hacia los padres buscando un componente que lo reciba, pero solo se detiene en componentes de clase; los componentes de función los pasa de largo. Los números de la figura son los que React asigna a cada tipo de componente.
 
-Cuando React se encuentra con un error lanzado, sube desde ese punto hacia el padre buscando el límite que lo reciba. `throwException`, que se encarga de ese recorrido, mira el `tag` que lleva cada fiber, y los únicos valores en los que se detiene son componente de clase y raíz. El `tag` de un componente de función no es ninguno de los dos, así que la búsqueda pasa de largo. **No llega a ser un límite no porque falte la API, sino porque la búsqueda ni siquiera lo mira.**
+![Un error pasa de largo dos componentes de función y se detiene en un ErrorBoundary de clase](2.png?w=720)
 
-![Cuatro cajas en horizontal. Desde la izquierda, los componentes de función Child y FnBoundary tienen tag 0, el componente de clase ErrorBoundary tiene tag 1 y la raíz HostRoot tiene tag 3. Una flecha que sale de Child pasa por FnBoundary y se detiene en ErrorBoundary, y la línea que continúa hasta HostRoot es discontinua](2.png?w=720)
+Por eso, aunque añadas `getDerivedStateFromError` a un componente de función, no se llama. Un error que no encuentra dónde ser recibido sube hasta la raíz, y React desmonta toda la pantalla.
 
-Ese `tag` lo decide si el componente hereda de `React.Component`. Por eso no sirve de nada colgar `getDerivedStateFromError` de una función como `static`. Lo colgué y lo ejecuté: esa función no se llamó ni una sola vez, el error no encontró límite, subió hasta la raíz y React retiró el árbol de la pantalla.
+## Donde termina la comprobación de tipos
 
-Así que instalar `react-error-boundary` no es añadir una funcionalidad que no existe. El `ErrorBoundary` de la 6.1.6 también es una clase que hereda de `Component` y lleva los mismos dos métodos. Lo que hace la biblioteca es escribir esa clase una sola vez y esconderla.
-
-
-## Lo que termina en tiempo de compilación
-
-Ya que estamos contando tipos de error, empecemos por el primero de todos: los errores de tipos.
-
-Es el único que no llega al usuario. Si lees una propiedad que no existe o el tipo de un argumento no encaja, la compilación se detiene, y el código detenido no se despliega. Por eso no hay ninguna ruta de propagación que seguir. Los errores de tipos quedan fuera de este artículo no porque no importen, sino porque no existen en tiempo de ejecución.
-
-El problema viene después. ¿Hasta dónde garantiza la comprobación de tipos?
+Los errores de tipos no llegan al usuario. Se detienen en la build, y el código detenido no se despliega. La pregunta es hasta dónde te protege la comprobación de tipos.
 
 ```ts
 async function getComments(postId: string): Promise<Comment[]> {
@@ -92,26 +68,17 @@ async function getComments(postId: string): Promise<Comment[]> {
 }
 ```
 
-El tipo de retorno dice `Promise<Comment[]>`, así que todo el código que llama a esta función confía en recibir un array. Pero `Response` declara su `json()` así en el `lib.dom.d.ts` de TypeScript 5.9.3.
+Como el tipo de retorno dice `Promise<Comment[]>`, el código que llama a esta función cree que recibe un array. Pero el tipo de `res.json()` es `Promise<any>`. El compilador no sabe qué envió realmente el servidor, y el tipo que se escribe después es solo una promesa que nadie comprobó.
 
-```ts
-json(): Promise<any>;
-```
+Por eso, si el servidor responde 200 con `{ comments: null }`, la línea que lee `comments.length` lanza un `TypeError` durante el render. HTTP tuvo éxito, la comprobación de tipos pasó y aun así la pantalla se rompe.
 
-`any`. Aquí es donde se corta la comprobación de tipos. El compilador nunca ha visto el valor que ha devuelto el servidor, y el argumento de tipo o la anotación de retorno que pongas después son una declaración, no una comprobación. Nadie añade por ti el código que verifica esa declaración en tiempo de ejecución.
+**Donde termina la comprobación de tipos hay que poner una comprobación en tiempo de ejecución.** Dónde la pongas decide a dónde va el mismo fallo. Si explota al leer durante el render, se convierte en un error de render y va al `ErrorBoundary`; si la función que recibe los datos comprueba primero y lanza, se convierte en un fallo de esa petición.
 
-Así que cuando el servidor responde `200` con `{ commits: null }`, la línea que lee `commits.length` lanza un `TypeError` durante el render. El HTTP fue un éxito y los tipos pasaron, y aun así la pantalla se rompe.
+## Render y useEffect
 
-**Donde terminan los tipos es donde toca poner una comprobación en tiempo de ejecución.** Dónde coloques esa comprobación decide por qué ruta va el mismo fallo. Si revienta al leer durante el render se convierte en un error de render y va al `ErrorBoundary`; si compruebas antes, en el sitio donde llegan los datos, y lanzas ahí, se convierte en el fallo de esa petición. La sección «Render y ciclo de vida» de más abajo trata eso.
+Un error lanzado dentro del árbol de React lo recibe el `ErrorBoundary` más cercano. Leer una propiedad de `null` durante el render o llamar a `map` sobre algo que no es un array siempre cae aquí.
 
-
-## Render y ciclo de vida
-
-Lo que se lanza dentro del árbol de React propaga de forma sencilla. Lo recibe el `ErrorBoundary` más cercano.
-
-Aquí entran las excepciones durante el render. El `commits.length` de antes es una, y llamar a `map` sobre un valor que creías que era un array es otra. Este grupo no puede hacer otra cosa que lanzar, así que siempre llega a un `ErrorBoundary`.
-
-Lo que se lanza dentro de `useEffect` también se captura. React ejecuta los effects por su cuenta después del commit, así que puede envolver esa ejecución. Pero un callback asíncrono llamado dentro de un effect es distinto.
+Los errores lanzados dentro de `useEffect` también se reciben, porque los efectos los ejecuta React directamente. Pero un temporizador creado dentro de un efecto es distinto.
 
 ```tsx
 useEffect(() => {
@@ -125,32 +92,17 @@ useEffect(() => {
 }, [])
 ```
 
-Los dos fragmentos están dentro del mismo `useEffect` y aun así sus rutas de propagación son distintas. **El criterio no es si está dentro de un `ErrorBoundary`, sino si React está sujetando esa ejecución.**
-
-De este grupo basta con recordar una cosa más. La consola de desarrollo de React 19 le pone el nombre del componente al error capturado. Al ejecutar el widget, el render, el effect y la transición daban `The above error occurred in the <Thrower> component`, y solo `lazy` daba `occurred in one of your React components`. `lazy` todavía no tiene componente en el momento en que se rechaza, así que no puede escribir un nombre. Esa diferencia es una pista cuando solo tienes la pila para localizar el sitio.
-
+Los dos fragmentos están dentro del mismo `useEffect`. Pero el callback del segundo lo ejecuta más tarde el navegador, así que no llega al `ErrorBoundary`. Importa más quién ejecuta el código que dónde está escrito.
 
 ## Datos del servidor
 
-Aquí empieza la parte incómoda que hay que manejar cuando desarrollas frontend. Un fallo del servidor no se convierte en error automáticamente.
+Aunque el servidor falle, el error no se lanza solo. Aquí es donde el manejo de fallos se complica en el frontend.
 
-### fetch y los errores del servidor
+### fetch y errores del servidor
 
-MDN lo deja escrito con claridad.
+`fetch` solo se rechaza cuando falla la propia petición, como cuando se corta la red. Aunque el servidor responda con 404 o 500, desde el punto de vista de `fetch` recibió una respuesta, así que es un éxito. Por eso, si solo usas `fetch`, una respuesta 500 pasa sin que nadie se entere. `axios` lanza por su cuenta ante esas respuestas, pero `fetch` no.
 
-::::quote
-:::translation
-La promesa de `fetch()` solo se rechaza cuando falla la petición en sí, por ejemplo porque la URL está mal formada o porque ha habido un error de red. No se rechaza cuando el servidor responde con un código de estado HTTP que indica error (`404`, `504`, etc.).
-:::
-
-:::original
-A `fetch()` promise only rejects when the request fails, for example, because of a badly-formed request URL or a network error. A `fetch()` promise does not reject if the server responds with HTTP status codes that indicate errors (`404`, `504`, etc.).
-:::
-::::
-
-Es decir, si usas solo `fetch`, una respuesta `500` es una Promise con éxito. Como no se ha lanzado nada, el `ErrorBoundary` no se entera y la biblioteca de datos tampoco. La documentación de TanStack Query también señala esto: para que una consulta se considere fallida, el `queryFn` tiene que lanzar o devolver una Promise rechazada, y mientras `axios` lanza por su cuenta, `fetch` no lo hace.
-
-Así que convertir el fallo del servidor en un error es algo que tienes que hacer tú.
+Convertir un fallo del servidor en un error es algo que tienes que hacer tú.
 
 ```ts
 const response = await fetch('/todos/' + todoId)
@@ -159,175 +111,89 @@ if (!response.ok) {
 }
 ```
 
-Sin estas tres líneas, el resto de esta sección no significa nada. Lo que no se lanza no propaga a ninguna parte.
+Sin estas tres líneas, todo lo que sigue no tiene sentido. Un error que no se lanzó no va a ninguna parte.
 
-### Los cinco caminos por los que se reparte un fallo
+### Cinco destinos del mismo 500
 
-Una vez que el fallo se ha convertido en fallo, empieza la siguiente división. Un mismo `500` se dispersa hacia cinco sitios según cómo lo hayas llamado. El criterio son los valores por defecto, sin tocar ninguna opción.
+Con TanStack Query, un mismo 500 se reparte en cinco lugares según cómo hayas llamado al hook. Lo que sigue supone que no tocaste las opciones.
 
-`useQuery` no lanza el error. Si abres `useQuery.js`, la cadena `throwOnError` no aparece por ningún lado. Si se lanza o no lo decide `query-core` con su `shouldThrowError`.
+`useQuery` no lanza el error. El fallo se guarda en `query.error` y el componente se renderiza como siempre. El `ErrorBoundary` de fuera no sabe que hubo un fallo.
 
-```js
-function shouldThrowError(throwOnError, params) {
-	if (typeof throwOnError === "function") return throwOnError(...params);
-	return !!throwOnError;
-}
-```
-
-Si no hay valor es `!!undefined`, así que `false`. Por eso el fallo entra solo en `query.error` y el componente se renderiza con normalidad. El `ErrorBoundary` de fuera no llega a enterarse de que le tocaba.
-
-`useSuspenseQuery` lanza, pero no siempre. Este hook despliega las opciones y después sobrescribe `throwOnError`.
-
-```js
-return useBaseQuery({
-  ...options,
-  enabled: true,
-  suspense: true,
-  throwOnError: defaultThrowOnError,
-  placeholderData: void 0
-}, QueryObserver, queryClient);
-```
-
-La sobrescritura viene después de `...options`, así que el `throwOnError` que pase quien llama se ignora. Y la decisión por defecto que ocupa ese sitio está en una sola línea de `suspense.js`.
+`useSuspenseQuery` lanza, pero solo cuando la caché no tiene datos que mostrar. La comprobación es una línea.
 
 ```js
 const defaultThrowOnError = (_error, query) => query.state.data === void 0;
 ```
 
-Si hay caché que mostrar, no lanza. En la práctica el sitio donde se separa esta rama es una recarga en segundo plano. Quien entra por primera vez tiene la caché vacía, así que el fallo va al `ErrorBoundary` y ve el fallback. Quien ya estaba en la pantalla, se va a otra pestaña y vuelve, dispara una recarga, y si esa recarga falla la caché todavía guarda los datos viejos, así que no se lanza nada. La pantalla sigue mostrando el valor rancio y no cambia por sí sola.
+Un usuario que entra por primera vez tiene la caché vacía, así que si falla ve el fallback. En cambio, si un usuario que ya estaba viendo la pantalla se va a otra pestaña, vuelve y la nueva carga falla, hay datos viejos en la caché, así que no se lanza. La pantalla sigue mostrando los valores viejos, sin ninguna señal de que algo falló. Como la pantalla no se rompe, en general es un buen comportamiento, pero conviene elegirlo sabiendo que el usuario no se entera del fallo.
 
-Que la pantalla no se rompa suele ser un buen comportamiento. Pero con ello viene que la pantalla tampoco te avise, y elegirlo sabiéndolo no es lo mismo que sufrirlo sin saberlo.
-
-Ninguna de las dos funciones que devuelve una mutation va al `ErrorBoundary`. Los motivos son distintos. Si abres `useMutation.js`, uno de los lados se traga el rechazo directamente.
+Las dos funciones que devuelve una mutation no van al `ErrorBoundary`. `mutate` no lanza el error aunque falle; el fallo se guarda en `mutation.error`.
 
 ```js
 observer.mutate(args[0], args[1]).catch(noop);
 ```
 
-Esto es `mutate`. En el mismo archivo, `mutateAsync` expone `result.mutate` tal cual, y ese `result.mutate` es lo que `mutationObserver.js` ha puesto ahí con `mutate: this.mutate`, así que acaba siendo la misma función que envuelve la línea de arriba. Solo uno de los dos lados pasa por `.catch(noop)`. Ese rechazo revienta en el sitio donde se hace `await`, no se lanza durante el render, así que este lado tampoco tiene nada que ver con el `ErrorBoundary`.
+`mutateAsync` devuelve el fallo al lugar donde hiciste `await`, así que tienes que recibirlo ahí con `catch`. No se lanza durante el render, así que esta tampoco tiene que ver con el `ErrorBoundary`.
 
-Eso no significa que una mutation no tenga nunca nada que ver con el `ErrorBoundary`. En el cuerpo del hook hay un interruptor más.
+En `useQuery` y `useMutation`, si activas la opción `throwOnError`, lanzan durante el render cuando fallan, y entonces va al `ErrorBoundary`. `useSuspenseQuery` ignora esta opción aunque se la pases y usa la comprobación de arriba.
 
-```js
-if (result.error && shouldThrowError(observer.options.throwOnError, [result.error])) throw result.error;
-```
+![Un solo 500 del servidor pasa por useQuery, useSuspenseQuery, un hook con throwOnError activado, mutate y mutateAsync y se reparte en cinco lugares, de los que solo dos van a ErrorBoundary](3.png?w=720)
 
-Si le das `throwOnError`, esta línea lanza durante el render, y entonces sí va al `ErrorBoundary`. Que las dos funciones devueltas no lleguen al `ErrorBoundary` y que el hook no lance son dos historias distintas.
+En resumen, el mismo 500 va a `query.error`, a `mutation.error`, al `catch` del lugar donde se llamó y a dos casos de `ErrorBoundary`. Solo va al `ErrorBoundary` cuando `useSuspenseQuery` falla sin caché y cuando `throwOnError` está activado. **Más que el tipo de fallo, lo que decide a dónde va es cómo llamaste al hook.**
 
-![Desde un único 500 del servidor a la izquierda salen cinco flechas hacia useQuery, useSuspenseQuery, un hook con throwOnError activado, mutate y mutateAsync, y cada una sigue hasta query.error, ErrorBoundary, ErrorBoundary, mutation.error y el catch de quien llama. Solo las dos cajas centrales de ErrorBoundary están unidas por una línea discontinua, marcadas como las dos que recibe ErrorBoundary](3.png?w=720)
+## Cambio de página
 
-En resumen, el mismo `500` tiene cinco destinos: el campo `query.error`, el campo `mutation.error`, el `catch` de quien llama y los dos casos que van al `ErrorBoundary`. Los dos que van al `ErrorBoundary` son `useSuspenseQuery` fallando sin caché y tener `throwOnError` activado. **El destino lo decide la forma de llamar, no el tipo de fallo.**
-
-
-## Navegación
-
-Los fallos que aparecen al cambiar de pantalla se dividen en dos. El criterio es si está dentro o fuera del árbol de React.
+Los fallos al moverse entre pantallas se dividen según ocurran fuera o dentro del árbol de React.
 
 ### loader fuera del árbol
 
-El `loader` del router es una función que se ejecuta antes de que empiece el render. No es un componente de React, así que no le llegan ni `getDerivedStateFromError` ni `componentDidCatch`. Por mucho que envuelvas cosas con `react-error-boundary`, ese `ErrorBoundary` no puede ver el fallo de un loader.
+El `loader` de React Router es una función que se ejecuta antes de dibujar la pantalla. No es un componente de React, así que por mucho que lo envuelvas con `react-error-boundary` no puedes recibir el fallo del loader.
 
-En su lugar, el router mantiene su propio sistema de `ErrorBoundary`. La documentación de React Router lo escribe así.
+En su lugar, el router tiene su propio `ErrorBoundary` aparte. Si le pones un `ErrorBoundary` a una ruta, cuando algo falla el router elige el más cercano a la ruta que falló y lo dibuja. Si pones otro en una ruta más abajo, el área donde se dibuja el fallback se reduce en esa medida.
 
-::::quote
-:::translation
-Los route modules capturan automáticamente los errores de tu código y renderizan el `ErrorBoundary` más cercano.
-:::
+El `ErrorBoundary` de ruta no recibe el error por props; lo saca con `useRouteError()`. Si es un error que trae un código de estado del servidor se comprueba con `isRouteErrorResponse(error)`.
 
-:::original
-route modules will automatically catch errors in your code and render the closest `ErrorBoundary`.
-:::
-::::
+### Fallo de lazy dentro del árbol
 
-Cómo se elige el más cercano está en las fuentes. `findNearestBoundary` elige así.
+Cuando el código se descarga más tarde, como en `lazy(() => import('./Tab'))`, es al revés. Si `import()` falla, React lo recibe y lo pasa al `ErrorBoundary` más cercano. El cuarto botón del widget es este caso.
 
-```js
-function findNearestBoundary(matches, routeId) {
-  let eligibleMatches = routeId ? matches.slice(0, matches.findIndex((m) => m.route.id === routeId) + 1) : [...matches];
-  return eligibleMatches.reverse().find((m) => m.route.hasErrorBoundary === true) || matches[0];
-}
-```
+Una de las causas es el despliegue. Un nuevo despliegue elimina los archivos de código viejos, pero una pantalla abierta antes del despliegue todavía guarda las direcciones de los archivos viejos. Si en ese estado pide ese código, `import()` falla.
 
-Recorre las rutas coincidentes desde atrás, elige la primera que tenga un `ErrorBoundary` y, si no hay ninguna, lo manda a la ruta de más arriba. Por eso poner un `ErrorBoundary` más en una ruta inferior no es duplicar trabajo, sino estrechar el área sobre la que se dibuja el fallback.
-
-El lado que lo lee también es distinto. Un `ErrorBoundary` de ruta no recibe el error por props, lo saca directamente con `useRouteError()`. Si lleva o no un código de estado se distingue con `isRouteErrorResponse(error)`. Estas dos herramientas no existen en el `ErrorBoundary` de React.
-
-### El rechazo de lazy dentro del árbol
-
-Dentro de la misma navegación, el lado que recibe el código tarde funciona al revés. Cuando `lazy(() => import('./Tab'))` ve rechazado su `import()`, React lo recoge y lo lanza al `ErrorBoundary` más cercano. El cuarto botón del widget es esta ruta.
-
-Cuando sale un despliegue, los archivos de chunk viejos desaparecen, pero una pantalla que se abrió antes del despliegue sigue llevando las direcciones viejas. Si en ese estado pide ese código, el `import()` se rechaza y Chrome lanza `TypeError: Failed to fetch dynamically imported module`.
-
-Además, `lazy` recuerda el rechazo. El `lazyInitializer` de React apunta el resultado en el `payload`, y si se rechaza cambia el estado y guarda el motivo.
-
-```js
-payload._status = 2;
-payload._result = error;
-```
-
-A partir de ahí, cada vez que se renderiza este componente se ejecuta la última rama.
+Y una vez que `lazy` falla, recuerda el resultado y, a partir de ahí, no vuelve a descargar sino que lanza el mismo error.
 
 ```js
 throw payload._result;
 ```
 
-No vuelve a hacer `import()`. La llamada a `lazy()` ocurrió una sola vez en el nivel superior del módulo y ese `payload` se queda ahí mientras viva la aplicación. Aunque deshagas el `ErrorBoundary` y vuelvas a montar, llega otra vez el mismo error. Por eso lo único que recupera este fallo es volver a cargar la página.
+Por eso, aunque reinicies el `ErrorBoundary` y vuelvas a dibujar, vuelve el mismo error. La única forma de deshacer este fallo es recargar la página.
 
-Dentro de la misma navegación, el fallo del loader lo recibe el router y el fallo de `lazy` lo recibe React. **Si no separas estos dos antes de decidir dónde poner un `ErrorBoundary`, uno de ellos se queda sin sitio al que ir.**
+Es el mismo cambio de página, pero el fallo del loader lo recibe el router y el fallo de `lazy` lo recibe React. Si colocas un `ErrorBoundary` sin distinguir entre los dos, uno de ellos no tiene dónde ser recibido.
 
+## Manejadores globales
 
-## Manejadores globales fuera de ErrorBoundary
+Los tres que el `ErrorBoundary` no recibe van a los eventos globales del navegador. Los errores lanzados en manejadores de eventos y callbacks de `setTimeout` van a `window`, a su evento `error`, y los rechazos de Promise sin manejar van al evento `unhandledrejection`. También es aquí donde la mayoría de las herramientas de monitorización recogen los errores del navegador.
 
-Los tres que el `ErrorBoundary` no ha capturado van a los manejadores globales del navegador.
-
-Lo que se lanza desde un manejador de eventos o desde un callback de `setTimeout` acaba en `window`, en su evento `error`. El rechazo de una Promise va a otro evento. La definición de MDN es esta.
-
-::::quote
-:::translation
-El evento `unhandledrejection` se envía al ámbito global de un script cuando se rechaza una Promise de JavaScript que no tiene manejador de rechazo; normalmente es el `window`, pero también puede ser un `Worker`.
-:::
-
-:::original
-The `unhandledrejection` event is sent to the global scope of a script when a JavaScript Promise that has no rejection handler is rejected; typically, this is the `window`, but may also be a `Worker`.
-:::
-::::
-
-Estos dos son el último sitio en el que recibe el navegador. Es también donde la mayoría de las herramientas de monitorización capturan los errores del navegador.
-
-React 19 añadió un sitio más para recibir del lado del árbol. Es una opción de `createRoot`. La documentación oficial separa los tres así.
+React 19 añadió a `createRoot` tres opciones para recibir errores.
 
 | Opción | Cuándo se llama |
 |---|---|
-| `onCaughtError` | Cuando React ha capturado un error dentro de un Error Boundary |
-| `onUncaughtError` | Cuando se ha lanzado un error y ningún Error Boundary lo ha capturado |
-| `onRecoverableError` | Cuando React se ha recuperado por sí mismo |
+| `onCaughtError` | Cuando un `ErrorBoundary` capturó el error |
+| `onUncaughtError` | Cuando ningún `ErrorBoundary` capturó el error |
+| `onRecoverableError` | Cuando React se recuperó por su cuenta |
 
-Recibir y arreglar son cosas distintas. **Que un manejador global lo capture no restaura la pantalla.** Aunque un error lanzado dentro de `onClick` lo reciba `window` y se envíe a la herramienta de monitorización, en ese momento el usuario solo ve un botón que no ha respondido.
+**Que un manejador global reciba el error no restaura la pantalla.** Aunque un error lanzado en `onClick` lo reciba `window` y lo envíe a una herramienta de monitorización, para el usuario el botón simplemente parece no haber respondido.
 
+## Para cerrar
 
-## Para terminar
+Un `ErrorBoundary` solo recibe errores del código que ejecuta React. Los manejadores de eventos y los temporizadores quedan fuera, un fallo del servidor solo se convierte en error si lo lanzas tú, e incluso después de lanzarlo, quién lo recibe depende de cómo llamaste al hook. El fallo del loader lo recibe el router y el de `lazy` lo recibe React, y un error que nadie recibe va a los manejadores globales, pero la pantalla se queda como está.
 
-Memorizar el manejo de errores en el frontend como una lista de herramientas deja huecos una y otra vez. Pasa incluso sabiéndose `ErrorBoundary`, `throwOnError`, `useRouteError`, `lazy` y `unhandledrejection`. No es por no conocer las herramientas, sino porque nunca se ha contado qué va adónde.
+Así que, antes de colocar un `ErrorBoundary`, estaría bien anotar los lugares de la pantalla que pueden fallar y marcar a dónde va cada uno. Los lugares que no puedes marcar son los huecos.
 
-Lo que he tratado en este artículo se resume así.
-
-- Un `ErrorBoundary` solo recibe lo que React ha capturado y le ha entregado. Los manejadores de eventos y los callbacks asíncronos no están en ese sitio.
-- La comprobación de tipos termina en la respuesta. Desde el punto en el que `json()` devuelve `any`, es una declaración y no una comprobación.
-- Un fallo del servidor no se convierte en error por sí solo. `fetch` no rechaza con `500`, así que lanzar es un trabajo que haces tú.
-- Una vez lanzado, la forma de llamar decide el destino. El mismo fallo va a un campo, a quien llama o a un `ErrorBoundary`.
-- La navegación se divide en dos. El loader está fuera del árbol y lo recibe el router; `lazy` está dentro del árbol y lo recibe React.
-- Fuera del `ErrorBoundary` están los manejadores globales. Capturan, pero la pantalla no se restaura.
-
-Así que, antes de dibujar un `ErrorBoundary`, no se empieza eligiendo el componente que se envuelve. **Se escriben todos los sitios en los que esta pantalla puede fallar y se marca a cuál de los seis anteriores corresponde cada uno.** El sitio sin marcar es justamente el hueco.
-
-Estaría bien que miraras cuántos sitios puede fallar ahora mismo en tu pantalla, cuántos de ellos llegan al `ErrorBoundary` y adónde están yendo los que no llegan.
-
-Con qué recibir cada destino lo trato en [Dónde colocar ErrorBoundary](/251203): en cuántas capas dividir y cómo tratar el área de pantalla que se lleva un fallo. Qué hay que soltar a la vez para que el botón de reintentar del fallback reintente de verdad lo trato aparte en [Por qué el botón de reintentar no hace nada](/251128).
-
+Cómo repartir `ErrorBoundary` según cada lugar que recibe se trata en [Dónde colocar ErrorBoundary](/251203), y los casos en que el botón de reintentar del fallback no hace nada, en [Por qué el botón de reintentar no hace nada](/251128).
 
 :::ref
-- [docs] [React, el Error Boundary de Component](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary)
-- [docs] [React, los callbacks de error de createRoot](https://react.dev/reference/react-dom/client/createRoot)
+- [docs] [React, Error Boundary en Component](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary)
+- [docs] [React, callbacks de error de createRoot](https://react.dev/reference/react-dom/client/createRoot)
 - [docs] [React, lazy](https://react.dev/reference/react/lazy)
 - [docs] [React Router, Error Boundaries](https://reactrouter.com/how-to/error-boundary)
 - [docs] [TanStack Query, Query Functions](https://tanstack.com/query/latest/docs/framework/react/guides/query-functions)

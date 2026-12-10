@@ -3,35 +3,28 @@ emoji: 🧮
 title: "Cómo se comparan las queryKey"
 seoTitle: "queryKey en TanStack Query: hashKey y el orden de las claves"
 date: "2025-12-30"
-updatedAt: "2026-10-08"
+updatedAt: '2026-12-10'
 categories: frontend React TanStack-Query queryKey
-description: "Cómo TanStack Query decide que dos queryKey son iguales: la serialización con hashKey (orden de claves, undefined, Map) y la comparación de los filtros."
+description: "TanStack Query convierte la queryKey en texto con hashKey: ignora el orden de claves de un objeto, respeta el de un array y altera undefined o Map."
 keywords: "comparación de queryKey, hashKey, queryHash, clave de caché de TanStack Query, orden de queryKey en React Query, queryKeyHashFn, JSON.stringify claves ordenadas, QueryCache"
 locale: es
 translationOf: '251230'
-sourceHash: 163e68d3c019b1cb49dea6e8125430cba9ffebcdd726c5514afc51ff82cdb5ae
+sourceHash: 1f9f2ec4ca3732d035233c3ab005dce0ec035b6341cdc1ed1a7dea3a2e250636
 ---
 
-En esta publicación quiero hablar sobre cómo decide TanStack Query que dos queryKey son la misma clave.
+TanStack Query no compara los arrays de queryKey tal cual. Convierte la queryKey en una cadena con una función llamada `hashKey` y busca en la caché con esa cadena. Este artículo explica cómo ocurre esa conversión y, por lo tanto, qué claves se tratan como la misma clave.
 
-Está dirigida a quienes usan TanStack Query y se han preguntado por qué una queryKey, que se crea como un arreglo nuevo en cada renderizado, no provoca un fallo de caché cada vez, y si el orden de las claves de un objeto o los valores `undefined` afectan a la caché; al terminar sabrás qué regla hace que dos claves sean iguales y cómo afecta esa regla a la caché. Para adelantar la conclusión: TanStack Query usa como clave de caché la cadena que resulta de serializar la queryKey con `hashKey`, y en ese proceso se ignora el orden de las claves de los objetos mientras se conserva el orden de los elementos de los arreglos.
+Para ir al grano: el orden de las claves de un objeto no afecta a la caché, pero el orden de los elementos de un array sí. Y los valores que JSON no puede representar, como `undefined` o `Map`, se convierten en otros valores sin ningún error, así que claves distintas pueden acabar siendo la misma clave.
 
-La queryKey es el arreglo que TanStack Query usa como base para gestionar la caché de consultas. La misma clave significa los mismos datos, y cuando `['user', userId]` cambia porque cambió su `userId`, se produce un fallo de caché y los datos se vuelven a obtener con fetch.
+La queryKey es lo que TanStack Query usa para gestionar la caché. En `['user', userId]`, si `userId` cambia, la clave cambia, y como no está en la caché, se vuelven a pedir los datos. Pero en cada render se crea un array nuevo, así que ¿por qué no se vuelven a pedir los datos cada vez? Esa es la pregunta de este artículo.
 
+## Por qué se convierte en una cadena
 
-## El interior de QueryCache
+La caché de TanStack Query es un único `Map` que vive en memoria. En la [implementación de v5](https://github.com/TanStack/query/blob/%40tanstack%2Fquery-core%405.104.1/packages/query-core/src/queryCache.ts) es un `Map<string, Query>`: la clave es `queryHash`, la queryKey convertida en cadena, y el valor es un objeto `Query` con los datos y el estado de esa consulta.
 
-Según [El interior de React Query](https://tkdodo.eu/blog/inside-react-query), de TkDodo, `QueryCache` no es más que una estructura de datos mantenida en memoria. En la [implementación oficial](https://github.com/TanStack/query/blob/%40tanstack%2Fquery-core%405.104.1/packages/query-core/src/queryCache.ts) de v5 esa estructura no es un objeto plano, sino un `Map<string, Query>`.
+Cuando se llama a `useQuery`, convierte la queryKey en una cadena y la busca en el `Map`. Si está, usa ese `Query`; si no, crea uno nuevo y lo guarda.
 
-El campo tiene el tipo `QueryStore`, y el constructor le asigna un `new Map<string, Query>()`. Las entradas se guardan y se consultan con `queryHash` como clave. La clave es la forma serializada de queryKey (`queryHash`), y el valor es una instancia de la clase `Query`. El código y los resultados de este artículo se basan en `@tanstack/query-core` 5.104.1.
-
-A diferencia de los objetos planos que usaban las versiones antiguas, un `Map` nunca choca con claves heredadas de un prototipo.
-
-Lo que ocurre cada vez que se llama a `useQuery` es sencillo: queryKey se convierte en un valor hash y este se utiliza para buscar en el mapa. Si existe, se recupera la instancia de `Query` almacenada en caché; si no, se crea una nueva y se guarda con `set`.
-
-Pero ¿por qué serializar queryKey como una cadena? ¿No bastaría con usar el propio arreglo como clave, como en `Map<QueryKey, Query>`?
-
-La respuesta está en el modelo de igualdad de JavaScript. El `Map` nativo compara sus claves mediante **igualdad referencial (reference equality)**. Aunque el contenido sea el mismo, considera diferentes dos objetos que ocupan lugares distintos en memoria.
+El array no se usa directamente como clave del `Map` porque un `Map` compara las claves por referencia. Aunque el contenido sea el mismo, dos arrays creados por separado son claves distintas.
 
 ```js
 const m = new Map();
@@ -39,13 +32,13 @@ m.set(['user', 1], 'alice');
 m.get(['user', 1]); // undefined. 새로 만든 배열은 다른 참조다
 ```
 
-Sin embargo, en un componente de React, `useQuery({ queryKey: ['user', userId] })` crea una nueva instancia del arreglo en cada renderizado. Aunque los arreglos queryKey del primer y del segundo renderizado tengan el mismo contenido, son objetos distintos en memoria. Si la caché dependiera de la igualdad referencial, cada renderizado de un componente que mostrase los mismos datos provocaría un fallo de caché.
+En un componente de React, `useQuery({ queryKey: ['user', userId] })` crea un array nuevo en cada render. Si el array se usara directamente como clave, un componente que mira los mismos datos no encontraría la caché en ningún render.
 
-**TanStack Query resuelve este problema convirtiendo la igualdad referencial en igualdad estructural (structural equality).** Se genera una cadena determinista basada únicamente en el contenido de queryKey y se usa esa cadena como clave del mapa. Así se recupera la semántica deseada: «si el contenido es igual, la clave es igual». `JSON.stringify` no es más que la herramienta más sencilla para realizar esa conversión.
+Por eso TanStack Query construye una cadena solo a partir del contenido de la queryKey y usa esa cadena como clave. Mismo contenido, misma cadena, así que es la misma clave.
 
-## Ordenamiento de claves en hashKey
+## El orden de las claves en hashKey
 
-La función que genera el valor hash es `hashKey`. La implementación oficial, definida en [`packages/query-core/src/utils.ts`](https://github.com/TanStack/query/blob/%40tanstack%2Fquery-core%405.104.1/packages/query-core/src/utils.ts#L284-L295), es esta.
+La función que construye la cadena es [`hashKey`](https://github.com/TanStack/query/blob/%40tanstack%2Fquery-core%405.104.1/packages/query-core/src/utils.ts#L284-L295).
 
 ```typescript
 export function hashKey(queryKey: QueryKey | MutationKey): string {
@@ -62,46 +55,33 @@ export function hashKey(queryKey: QueryKey | MutationKey): string {
 }
 ```
 
-Usa `JSON.stringify` con una [función de reemplazo](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify#the_replacer_parameter) que ordena lexicográficamente las claves de los objetos planos antes de serializarlos. En rigor, es el orden de unidades de código UTF-16, la comparación por defecto de `sort()`, así que las claves en mayúscula van antes que las de minúscula.
+Construye la cadena con `JSON.stringify`, pero cada vez que encuentra un objeto, ordena sus claves antes de convertirlo en cadena.
 
-Serializar a una cadena añade una condición más. **Las entradas semánticamente iguales deben convertirse siempre en la misma cadena.** Sin embargo, `JSON.stringify` normal conserva el orden de las claves. Aunque `{ a: 1, b: 2 }` y `{ b: 2, a: 1 }` sean objetos semánticamente iguales, se serializan como cadenas diferentes y terminan ocupando espacios de caché distintos. Así volverían a solicitarse dos veces los mismos datos.
+Las ordena porque `JSON.stringify` escribe las claves en el orden en que se añadieron. Sin ordenarlas, `{ a: 1, b: 2 }` y `{ b: 2, a: 1 }` serían cadenas distintas y se pedirían los mismos datos dos veces. Con las claves ordenadas, sale la misma cadena sin importar en qué orden las escribiste.
 
-La técnica que evita sistemáticamente este problema es la **forma canónica (canonical form)**. Consiste en obligar a que las entradas semánticamente iguales correspondan siempre a una única representación. Por eso la función de reemplazo de `hashKey` ordena las claves de los objetos planos. Hace que el resultado sea idéntico con independencia del orden de entrada, de modo que los objetos con el mismo significado se conviertan siempre en la misma cadena. La dirección contraria no está garantizada, como veremos más adelante.
-
-El hecho de que los arreglos no se ordenen es la otra cara del mismo principio. En un arreglo, el propio orden contiene significado; ordenarlo supondría perder información. El orden de las claves de un objeto es accidental, mientras que el orden de los elementos de un arreglo es intencionado. `hashKey` trata ambos casos de forma distinta.
-
-Que el mantenedor TkDodo recomiende en [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys) estructurar queryKey desde lo más genérico hasta lo más específico también se debe a que el orden del arreglo tiene significado. La razón que él da es la invalidación: las claves que comparten la parte inicial se pueden invalidar todas a la vez con `['todos']`. Esa comparación no la hace el hash, sino la coincidencia por prefijo que veremos más adelante.
-
-El ordenamiento de claves solo se aplica a los objetos planos. `isPlainObject`, definida en el mismo archivo, comprueba si `Object.prototype.toString` devuelve `[object Object]` y si el prototipo es `Object.prototype` (o `null`) para distinguir entre literales de objeto puros e instancias de clase. Por eso un literal como `{ foo: 1 }` se ordena, mientras que una instancia creada con `class User { ... }` pasa sin ordenarse. Si se introduce directamente una instancia de clase en queryKey, sus claves no se ordenan y se serializa en el orden en que se asignaron sus campos, así que valores iguales pueden producir hashes distintos.
-
-Visto desde quien lo usa, hay dos resultados.
-
-### El orden de las claves de un objeto
+Los arrays no se ordenan. En un array el orden tiene significado, así que ordenarlo haría perder información. El orden de las claves de un objeto sale por casualidad; el orden de un array lo decide quien lo escribe.
 
 ```tsx
 useQuery({ queryKey: ['todos', { status: 'done', page: 1 }], queryFn });
 useQuery({ queryKey: ['todos', { page: 1, status: 'done' }], queryFn });
-// 두 쿼리는 같은 캐시 슬롯을 공유한다
-```
+// 키 순서만 다른 객체다. 두 쿼리는 같은 캐시를 쓴다
 
-Sin el ordenamiento de claves, al escribir un literal de objeto habría que recordar siempre el orden de sus claves.
-
-### El orden de los elementos de un arreglo
-
-```tsx
 useQuery({ queryKey: ['todos', status, page], queryFn });
 useQuery({ queryKey: ['todos', page, status], queryFn });
-// 두 쿼리는 다른 캐시이다
+// 배열 순서가 다르다. 두 쿼리는 다른 캐시다
 ```
 
+El mantenedor TkDodo recomienda en [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys) escribir la queryKey de lo más general a lo más específico, y también es porque el orden del array tiene significado. Escrita así, las claves que comparten el mismo comienzo se pueden invalidar todas a la vez con un solo `['todos']`. Esta comparación se ve más adelante en "Cómo comparan las claves los filtros".
+
+Solo se ordenan las claves de objetos planos como `{ foo: 1 }`. Las instancias creadas con `class User { ... }` no se ordenan, así que si los campos se añadieron en otro orden, puede salir una cadena distinta aunque los valores sean iguales.
 
 ## Valores que cambia la serialización
 
-También conviene saber que los valores `undefined` desaparecen durante la serialización. `{ a: 1, b: undefined }` y `{ a: 1 }` generan el mismo hash. (Yo mismo cometí una vez el error de pensar: «¡Como he añadido undefined de forma explícita, será otra caché!».)
+Un `undefined` dentro de un objeto desaparece al convertirlo en cadena. Por eso `{ a: 1, b: undefined }` y `{ a: 1 }` son la misma clave. (Una vez, sin saber esto, cometí el error de pensar "¡si puse undefined de forma explícita, tiene que ser otra caché!").
 
-Dentro de un arreglo el comportamiento es distinto. Un elemento `undefined` no desaparece, sino que se convierte en `null`. Por eso `['user', undefined]` y `['user', null]` son la misma clave, y ambas son distintas de `['user']`. Es lo que ocurre con `['user', userId]` cuando `userId` todavía es `undefined`. Aunque bloquees el fetch con `enabled: false`, en la caché se crea igualmente una entrada `["user",null]`. Lo comprobé creando con las mismas opciones el objeto que `useQuery` usa internamente, un `QueryObserver`.
+Un `undefined` dentro de un array no desaparece: se convierte en `null`. Por eso `['user', undefined]` y `['user', null]` son la misma clave, y una clave distinta de `['user']`. Es lo que pasa con `['user', userId]` mientras `userId` todavía no existe. Aunque bloquees la petición con `enabled: false`, en la caché se crea una entrada llamada `["user",null]`.
 
-`undefined` no es el único caso. Como `hashKey` se apoya en `JSON.stringify`, la mayoría de los valores que JSON no puede representar se convierten en otros valores sin ningún error. Ejecuté el siguiente código el 2026-10-08 con `@tanstack/query-core` 5.104.1 y Node v24.16.0; los comentarios son la salida real.
+No es solo `undefined`. Como `hashKey` usa `JSON.stringify`, la mayoría de los valores que JSON no puede representar se convierten en otros valores sin ningún error. Los comentarios de abajo son la salida de ejecutarlo de verdad.
 
 ```js
 import { hashKey, QueryClient } from '@tanstack/query-core'
@@ -118,33 +98,28 @@ queryClient.setQueryData(['m', new Map([['a', 1]])], 'mapA')
 console.log(queryClient.getQueryData(['m', new Map([['b', 2]])])) // mapA
 ```
 
-Si se prueban otros valores de la misma manera, el resultado se resume así.
+Resumiendo también otros valores:
 
-| Valor en la clave | Resultado serializado | Se trata como la misma clave que |
+| Valor puesto en la clave | En qué se convierte | Qué se trata como la misma clave |
 |---|---|---|
-| `undefined`, `NaN`, `Infinity` o una función como elemento de arreglo | `null` | una clave con `null` en esa posición |
-| `undefined` o una función como propiedad de objeto | la propiedad desaparece | una clave sin esa propiedad |
-| `Map`, `Set` | `{}` | cualquier `Map`, `Set` u objeto vacío, sea cual sea su contenido |
-| `Date` | una cadena ISO | la misma cadena ISO |
-| `BigInt` | lanza `TypeError` | ninguna |
-| referencia circular | lanza `RangeError` si el ciclo pasa solo por objetos planos y `TypeError` si pasa por un arreglo o una instancia de clase | ninguna |
+| `undefined`, `NaN`, `Infinity`, funciones dentro de un array | `null` | Una clave con `null` en esa posición |
+| `undefined`, funciones dentro de un objeto | La propiedad desaparece | Una clave sin esa propiedad |
+| `Map`, `Set` | `{}` | Todos los `Map`, `Set` y objetos vacíos, sin importar su contenido |
+| `Date` | Cadena ISO | Un `Date` con la misma hora |
+| `BigInt` | Lanza un error | Ninguno |
+| Un objeto que se referencia a sí mismo | Lanza un error | Ninguno |
 
-Los más peligrosos son `Map` y `Set`. En el código anterior, los datos guardados con la clave `new Map([['a', 1]])` se recuperaron al consultar con `new Map([['b', 2]])`. Como no hay error, tampoco hay ninguna pista de que la pantalla está mostrando datos equivocados.
+Los más peligrosos son `Map` y `Set`. En el código de arriba, los datos guardados con `new Map([['a', 1]])` se leyeron con `new Map([['b', 2]])`. Como no salta ningún error, no hay ninguna pista para darse cuenta aunque la pantalla esté mostrando otros datos.
 
-Solo dos casos aparecen como error: `BigInt` y las referencias circulares. En las referencias circulares, el error depende de qué forma el ciclo. Un ciclo que pasa solo por objetos planos termina con `RangeError: Maximum call stack size exceeded`, mientras que uno que pasa aunque sea por un arreglo o una instancia de clase, como en `arr.push(arr)`, termina con `TypeError: Converting circular structure to JSON`.
+`Date` es bastante seguro, porque la misma hora da la misma cadena. Una vez metí un `Date` tal cual y pasé un buen rato preguntándome "¿por qué se refresca la caché si es el mismo momento?". Parecía el mismo momento, pero en realidad la hora era distinta. Si creas `new Date()` durante el render, cada render mete una hora que difiere en milisegundos, y cada vez es una clave nueva.
 
-Como la función de reemplazo devuelve un objeto nuevo por cada objeto plano, la detección de ciclos de `JSON.stringify` nunca vuelve a encontrar el mismo objeto; los arreglos y las instancias de clase, en cambio, la función de reemplazo los devuelve tal cual, y el ciclo se detecta. Por su parte, `Date` se convierte en una cadena ISO mediante `toJSON`, así que en la consulta de la caché el mismo instante produce la misma clave y resulta relativamente seguro.
-
-Una vez puse un `Date` directamente en una clave y pasé mucho tiempo preguntándome: «¿Por qué se actualiza la caché si es el mismo instante?». Un `Date` que apunta al mismo instante se convierte en la misma cadena ISO aunque sea otra instancia, así que produce el mismo hash. Si cada vez salía una clave distinta, el instante en sí era distinto, aunque pareciera el mismo. Si se crea un `new Date()` durante el renderizado, cada renderizado recibe una hora distinta por milisegundos, y cada una se convierte en una clave nueva.
-
-Por eso lo más seguro es poner en una queryKey solo cadenas, números, booleanos, `null` y arreglos u objetos planos formados por ellos.
-
+Por eso es más seguro poner en la queryKey solo cadenas, números, booleanos, `null`, y arrays y objetos planos hechos con ellos.
 
 ## queryKeyHashFn
 
-Esta restricción tiene una vía de escape. Mediante la opción `queryKeyHashFn`, TanStack Query permite sustituir la propia función hash. Internamente, `hashQueryKeyByOptions(queryKey, options)` decide: si las opciones incluyen `queryKeyHashFn`, la llama; si no, llama a la función predeterminada `hashKey`.
+Con la opción `queryKeyHashFn` puedes construir la cadena con tu propia función en lugar de `hashKey`. Sirve cuando necesitas poner en la clave un valor con el que la función por defecto lanza un error, como `BigInt`.
 
-Sustituirla significa reemplazar `hashKey` por completo. El ordenamiento de claves visto antes desaparece con ella, así que si lo necesitas tienes que implementarlo tú. El caso en que esta opción resulta útil es un valor con el que la serialización por defecto lanza un error, como `BigInt`. El siguiente código también lo ejecuté en el mismo entorno.
+Pero como reemplaza `hashKey` por completo, también desaparece el orden de claves que vimos antes.
 
 ```js
 import { QueryClient } from '@tanstack/query-core'
@@ -164,16 +139,15 @@ queryClient.setQueryData(['todos', { status: 'done', page: 1 }], 'A')
 console.log(queryClient.getQueryData(['todos', { page: 1, status: 'done' }])) // undefined
 ```
 
-La segunda salida significa que un `BigInt` y una cadena con el mismo número se convierten en la misma clave. La última salida es el efecto de perder el ordenamiento: los objetos que solo difieren en el orden de sus claves ya no se tratan como la misma clave.
+Ahora `BigInt` se puede usar en una clave, pero pasa a ser la misma clave que una cadena con el mismo número. Y, como muestra la última línea, los objetos que solo difieren en el orden de las claves ya no se consideran la misma clave.
 
-El lugar donde se registra también cambia el resultado. Si se registra en `QueryClient` mediante `defaultOptions` o con `setQueryDefaults`, como arriba, `setQueryData` y `getQueryData` también usan esa función. Ocurre porque ambas API combinan las opciones por defecto con `defaultQueryOptions` antes de calcular el hash. En cambio, si se escribe solo en la llamada a `useQuery`, las API imperativas usan el `hashKey` predeterminado y la misma clave se divide en dos entradas dentro de la caché. En la etapa beta de v3.2.0, ni siquiera el valor global se aplicaba a `setQueryData`, y quien reportó el [Issue #1343](https://github.com/TanStack/query/issues/1343) confirmó que quedó corregido en v3.2.0-beta.30.
+Dónde la registras también cambia el resultado. Si la pones en las opciones por defecto de `QueryClient` como arriba, `setQueryData` y `getQueryData` también usan esta función. Pero si solo la pones en una llamada a `useQuery`, funciones como `setQueryData` usan el `hashKey` por defecto, y la misma clave se divide en dos entradas dentro de la caché.
 
-Por eso, en producción es mucho más seguro evitar la vía de escape y **convertir los valores a una forma serializable al construir la queryKey**. Escribir tu propia función hash obliga a ocuparse tanto del ordenamiento de claves como del lugar donde se registra.
+Por eso, en vez de usar esta opción, es más seguro convertir los valores al construir la queryKey en otros cuyo significado no cambie al pasarlos a cadena. Con una función propia tienes que cuidar tanto el orden de las claves como el lugar donde la registras.
 
+## Cómo comparan las claves los filtros
 
-## Cómo comparan claves los filtros
-
-Hay una forma más de juzgar si dos claves son iguales. La «misma clave» de la que se ha hablado hasta ahora significa que las cadenas hash son iguales, y el hash solo se usa en la búsqueda en caché y en los filtros con `exact: true`. Los filtros como `invalidateQueries` o `findAll` deciden por defecto con `partialMatchKey`, que compara de forma recursiva la estructura de la queryKey original, no la cadena hash. Los arreglos se comparan desde el principio y en los objetos solo se miran las claves escritas en el filtro. El siguiente código también lo ejecuté en el mismo entorno.
+Los filtros como `invalidateQueries` comparan las claves de otra forma. La "misma clave" de la que hemos hablado hasta ahora significa que las cadenas son iguales, y esa comparación se usa al buscar en la caché y cuando pasas `exact: true` a un filtro. Por defecto, un filtro compara con `partialMatchKey`, y esta función compara la queryKey original desde el principio, no la cadena. En los objetos, solo mira las claves escritas en el filtro.
 
 ```js
 import { partialMatchKey } from '@tanstack/query-core'
@@ -185,24 +159,19 @@ console.log(partialMatchKey(queryKey, [{ status: 'done' }])) // false
 console.log(partialMatchKey(queryKey, ['todos', { status: 'todo' }])) // false
 ```
 
-Como esta coincidencia no pasa por el hash, sustituir `queryKeyHashFn` no la cambia. En un `QueryClient` con una función hash sin ordenamiento, como en el ejemplo anterior, un objeto que solo difiere en el orden de sus claves no se encuentra con `exact: true`, pero la coincidencia por prefijo sí lo encuentra.
+Así que no hay garantía de que las claves que son iguales en la caché también lo sean para un filtro. Una consulta creada con `['user', undefined]` es igual a `['user', null]` como cadena, pero un filtro `['user', null]` no la atrapa. Al revés, si pones un `Date` o un `Map` en un filtro, no hay propiedades que comparar, así que considera que coincide con cualquier `Date` u objeto en la misma posición.
 
-Por eso no hay garantía de que las claves iguales por hash también lo sean en un filtro. Una consulta creada con `['user', undefined]` no queda atrapada por la coincidencia por prefijo de un filtro `['user', null]`, y una clave que contiene `NaN` ni siquiera coincide consigo misma. A la inversa, si se pone un `Date` o un `Map` en un filtro, como no tiene propiedades enumerables que comparar, coincide con cualquier `Date` u objeto en la misma posición.
+## Para terminar
 
+TanStack Query no compara la referencia del array de queryKey. `hashKey` convierte la queryKey en una cadena ordenando las claves de los objetos, y con esa cadena se busca en la caché. Por eso el orden de las claves de un objeto no afecta a la caché, y el orden de un array sí. Los valores que JSON no puede representar se convierten en otros sin ningún error, y claves distintas pueden volverse la misma clave en silencio.
 
-## Conclusión
+Los filtros como la invalidación comparan el comienzo de la clave, así que es mejor no esperar que las claves iguales en la caché lo sean también para un filtro. Al final, si en la queryKey solo pones valores simples cuyo significado no cambia al pasarlos a cadena, las dos comparaciones se comportan como esperas.
 
-En resumen, TanStack Query no compara las referencias de los arreglos queryKey. `hashKey` ordena las claves de los objetos planos mientras serializa con `JSON.stringify`, y la cadena resultante (`queryHash`) se usa como clave de un `Map`. Por eso el orden de las claves de un objeto no afecta a la caché, el orden de los elementos de un arreglo sí, y una propiedad cuyo valor es `undefined` equivale, para el hash, a una propiedad ausente.
+Cómo escribir y gestionar las queryKey, y cómo se pasó de los arrays en línea a las query key factory y luego a `queryOptions`, se trata en [queryKey](/260104).
 
-La mayoría de los valores que JSON no puede representar se convierten en otros sin ningún error, de modo que claves distintas pasan a ser la misma en silencio. Se puede cambiar la función hash con `queryKeyHashFn`, pero eso también descarta el ordenamiento de claves, así que es más seguro convertir los valores en serializables al construir la clave. Los filtros, como los de invalidación, por defecto no pasan por el hash y comparan la estructura de la queryKey desde el principio, así que conviene no esperar que las claves iguales por hash lo sean también en un filtro.
-
-Al final, la búsqueda en caché compara el contenido de la clave mediante `hashKey` y los filtros comparan su parte inicial, así que si en queryKey solo se ponen valores simples cuyo significado no cambia al serializarse, ambas comparaciones se comportan como se espera.
-
-Cómo este criterio se traslada a la forma de escribir y gestionar las queryKey, es decir, el camino desde los arreglos en línea, pasando por las fábricas de claves, hasta `queryOptions`, se trata en [queryKey](/260104).
-
-La próxima vez que metas un objeto o un `Map` en una queryKey, espero que pienses por un momento en qué cadena se va a serializar.
+La próxima vez que metas un objeto o un `Map` en una queryKey, piensa un momento en qué cadena se va a convertir ese valor.
 
 :::ref
-- [documentación] [TanStack Query, claves de consulta](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
-- [documentación] [TanStack Query, QueryClient](https://tanstack.com/query/latest/docs/framework/react/reference/classes/QueryClient)
+- [docs] [TanStack Query, Query Keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
+- [docs] [TanStack Query, QueryClient](https://tanstack.com/query/latest/docs/framework/react/reference/classes/QueryClient)
 :::

@@ -1,29 +1,26 @@
 ---
 emoji: 🔑
 title: "queryKey"
-seoTitle: "TanStack Query queryKey 完全攻略: queryOptions まで"
+seoTitle: "TanStack Query queryKey 完全攻略: query key factory ガイド"
 date: "2026-01-04"
-updatedAt: "2026-10-08"
+updatedAt: "2026-12-10"
 categories: フロントエンド React TanStack-Query queryKey
-description: "TanStack Query の queryKey の管理方法が、インライン配列、定数オブジェクト、クエリキーファクトリーを経て v5 の queryOptions までどう進化したかを整理する。記述規則、DataTag による型推論、無効化のパターンを実務の観点で扱う。"
+description: "TanStack Query の queryKey は、キャッシュを探す名前であり、再取得するかを決める依存配列でもある。インライン配列から定数オブジェクト、query key factory、v5 の queryOptions へと管理方法が変わった理由と、それぞれが合う場面を整理する。"
 keywords: "queryKey, クエリキーファクトリー, TanStack Query queryKey, queryKey 記述規則, queryOptions, setQueryData, TkDodo クエリキー, query-key-factory, React Query v5, クエリの無効化"
 locale: ja
 translationOf: '260104'
-sourceHash: 17117d2b3e0941122e8a1bc6cefe3a1816f69ac4f4e1a8f7ef2d3e8f606081a8
+sourceHash: 1d747813023ed1e115ee0bb61dbbebb9b095d2f7d151e46c5714e2718ac6e460
 ---
 
-今回は、TanStack Query の queryKey について掘り下げてみたい。
+TanStack Query を使っていると、queryKey をどこにどう置くかで悩むことになる。コンポーネントの中に配列で直接書くか、定数や query key factory にまとめるか、v5 の `queryOptions` に移すかだ。この記事では、まず queryKey が何をしているのかを見て、管理方法がどんな問題のせいで変わってきたのかを順に追っていく。
 
-TanStack Query を使いながら、queryKey をインライン配列のままにするか、定数オブジェクトやクエリキーファクトリーにまとめるか、v5 の `queryOptions` に移すかで悩んでいるフロントエンド開発者に向けた記事だ。最後まで読めば、それぞれの管理方法がどんな問題を解くために登場したのかがわかり、今のコードベースにどの段階が合うのかを判断する基準が得られる。
+結論から言うと、それぞれの方法は前の方法で生じた問題を解くために出てきた。だから一番新しい方法を選ぶより、今のコードベースがどんな問題を抱えているかを見て選べばいい。
 
-筆者は実務で TanStack Query を使う中で、queryKey の管理方法を何度も作り直してきた。最初はコンポーネント内に `['user', userId]` のような配列を直接書いていたが、無効化のたびに同じキーを複数箇所へ記述するうちにタイプミスが増え、`QUERY_KEYS` のような定数オブジェクトへ移行した。その後、TkDodo の記事を読んでクエリキーファクトリーパターンを採用し、しばらくして `@lukemorales/query-key-factory` ライブラリを導入した。そして v5 の登場を機に、今度は `queryOptions` を使う形へと再び作り直した。
+筆者も queryKey の管理方法を何度も作り直した。最初はコンポーネントの中に `['user', userId]` のような配列を直接書いていた。無効化のたびに同じキーをあちこちに書いているうちにタイプミスが出始めて、`QUERY_KEYS` のような定数オブジェクトに移した。その後 TkDodo の記事を読んで query key factory に、さらに `@lukemorales/query-key-factory` ライブラリに移り、v5 が出てからは `queryOptions` にまた変えた。
 
+## queryKey がなかった頃
 
-## queryKey がなかった時代
-
-今では `TanStack Query` や `SWR` といったライブラリを当たり前のように使っているが、これらがなかった時代には非同期データをどのように扱っていたのだろうか。
-
-最も一般的だったのは、`useState`、`useEffect`、`fetch`、`axios` などを組み合わせる方法だろう。
+TanStack Query のようなライブラリがなかった頃は、`useState`、`useEffect`、`fetch` を組み合わせてデータを取得していた。
 
 ```tsx
 function UserProfile({ userId }: { userId: string }) {
@@ -56,18 +53,15 @@ function UserProfile({ userId }: { userId: string }) {
 }
 ```
 
-このコードの問題は明白だ。同じ `userId` を参照するコンポーネントがページ内に二つあるだけで、同一のリクエストが二度送られる。キャッシュがないからだ。また、ユーザーが別のページへ移動して戻ってくると、再び最初からフェッチする。データを取得したのが1秒前なのか1時間前なのかを判別できないため、「キャッシュ済みの値を表示しながらバックグラウンドで更新する」といった動作を再現するのも難しい。（独自のキャッシュシステムを導入すれば実現できるが、その管理はかなり厄介だと思う。）
+このコードにはキャッシュがない。だから同じ `userId` を見るコンポーネントがページに二つあると、同じリクエストが二回飛ぶ。別のページに行って戻ってきても、最初から取得し直す。データをいつ取得したのかもわからないので、「取得済みの値を先に見せて裏で新しく取得する」といった動作も作りにくい。
 
-この問題を解決するために登場したのが、Redux と redux-thunk（または redux-saga）の組み合わせだった。データ取得ロジックをサンクに切り出し、結果をストアへ保存しておけば、別のコンポーネントでも同じデータを再利用できた。しかし、その都度アクションタイプを定義し、リデューサーを書き、ローディング・成功・失敗の状態を自分で管理しなければならなかった。データを一つ取得するためだけに、膨大な定型コードが必要だった。（筆者はこの時期に実務を始め、「データを一つ取得するだけなのに、なぜ複数のファイルを作らなければならないのか」と疑問に思っていた。）
+その次によく使われたのが Redux と redux-thunk の組み合わせだ。取得したデータを store に入れておけば、他のコンポーネントも同じデータを使えた。その代わり、データを一つ取得するためにアクションタイプ、reducer、ローディングと成功と失敗の状態を毎回自分で作らなければならなかった。筆者はこの時期に実務を始めたが、データを一つ取得するのになぜファイルをいくつも作る必要があるのか、いつも疑問だった。
 
-この流れの本質は、結局のところ「**このリクエストが何のリクエストかを識別できて初めて、同じリクエストを繰り返さずに済む**」ということだ。そして、その「何のリクエストか」を示す識別子こそが queryKey の正体である。
+二つの方法がぶつかった問題は同じだ。同じリクエストを繰り返さないためには、そのリクエストがどのリクエストなのかを見分けられなければならない。SWR と TanStack Query はリクエストごとに識別子を付け、識別子が同じならキャッシュを共有するようにした。その識別子が queryKey だ。
 
-SWR と React Query（現在の TanStack Query）は、この問題に真正面から取り組んだ。「非同期リクエストには識別子が必要であり、識別子が同じならキャッシュを共有する」。この単純な原則一つで、先ほどの定型コードがすべて不要になった。
+## queryKey の役割
 
-
-## queryKey の本質
-
-では、queryKey とは正確には何だろうか。TanStack Query の公式ドキュメントでは、次のように定義されている。
+TanStack Query の公式ドキュメントは queryKey をこう説明している。
 
 ::::quote
 :::translation
@@ -79,9 +73,9 @@ At its core, TanStack Query manages query caching for you based on query keys. Q
 :::
 ::::
 
-**queryKey はシリアライズ可能で、そのデータに対して一意でなければならない。** 同じキーは同じデータを意味し、異なるデータには異なるキーが必要だ。この単純な規則が、キャッシュシステム全体の動作を決める。
+同じキーは同じデータを意味し、違うデータは違うキーを持たなければならないということだ。キャッシュはこの一つのルールで動く。
 
-queryKey は依存配列としての役割も担う。React の `useEffect` で依存配列が変わると副作用が再実行されるのと同じように、queryKey が変わると TanStack Query は自動的に新しいデータをフェッチする。
+queryKey は `useEffect` の依存配列の役割も果たす。依存値が変わると effect が再実行されるように、queryKey が変わると TanStack Query が新しいデータを取得する。
 
 ```tsx
 const { data } = useQuery({
@@ -90,18 +84,17 @@ const { data } = useQuery({
 });
 ```
 
-`userId` が `'A'` の場合と `'B'` の場合では、queryKey が異なる。異なればキャッシュミスとなり、キャッシュミスならフェッチする。これは自動で行われる。この単純さのおかげで、「userId が変わったので再度フェッチする」というロジックを自分で書く必要がない。
+`userId` が `'A'` から `'B'` に変わるとキーが変わる。キャッシュにそのキーはないので、新しく取得する。「userId が変わったから取得し直す」というコードを自分で書く必要はない。
 
-では、レンダリングのたびに新しく作られる配列を、TanStack Query はどうやって同じキーだと見分けるのだろうか。配列の参照を比較するのではなく、queryKey を `hashKey` でシリアライズした文字列（`queryHash`）をキャッシュのキーとして使う。この関数はプレーンオブジェクトのキーを並べ替えながら `JSON.stringify` でシリアライズするので、オブジェクト内のキー順はハッシュに影響せず、配列の要素の順序は影響する。値が `undefined` のプロパティはシリアライズの過程で消えるため、`{ a: 1, b: undefined }` と `{ a: 1 }` は同じキーになる。この動作を実装コードとともに追った内容は [queryKey比較の仕組み](/251230) に別途まとめておいた。
-
+レンダリングのたびに配列が新しく作られるのに、同じキーとして認識される。TanStack Query が配列を文字列に変えた値で比較しているからだ。この比較がどう動くのかは [queryKey の比較の仕組み](/251230)に別途まとめた。
 
 ## queryKey の記述規則
 
-queryKey がキャッシュの識別子であり依存配列でもあることを理解すれば、記述規則も自然に見えてくる。公式ドキュメントが推奨する規則を整理すると、次のようになる。
+queryKey がキャッシュの名前であり依存配列でもあるとわかれば、記述規則はそこから自然に出てくる。公式ドキュメントが勧める規則は三つだ。
 
-### 常に配列で
+### 配列の形
 
-文字列を渡しても動作はする（内部で配列へ変換される）。ただし、一貫性を保つため、最初から配列で記述する方がよい。
+文字列で渡しても内部で配列に変えてくれるので、動きはする。それでも最初から配列で書くほうが一貫する。
 
 ```tsx
 // 비권장
@@ -111,7 +104,7 @@ useQuery({ queryKey: 'todos', queryFn });
 useQuery({ queryKey: ['todos'], queryFn });
 ```
 
-### queryFn が使う変数をすべて入れる
+### queryFn が使う変数
 
 ```tsx
 // 잘못된 예: userId가 쿼리키에 없다
@@ -127,9 +120,9 @@ useQuery({
 });
 ```
 
-`useEffect` の依存配列と同じ考え方だ。関数内で使う変数はすべてキー（＝依存関係）に含めなければならない。この規則を破ると、対象ユーザーが変わったにもかかわらず以前のユーザーのデータがそのまま表示されるような、追跡しにくい不具合が生じる。
+`useEffect` の依存配列と同じだ。関数の中で使う変数はすべてキーに入れる。抜けると、ユーザーが変わったのに前のユーザーのデータがそのまま表示されるバグが生じ、この手のバグは見つけにくい。
 
-### generic から specific の順に
+### 広いものから狭いものへの順序
 
 ```tsx
 // 좋다
@@ -140,7 +133,7 @@ useQuery({
 [{ filter: 'done' }, 'list', 'todos']
 ```
 
-この順序が重要なのは、**無効化**に関係するからだ。TanStack Query の `invalidateQueries` は、既定では接頭辞一致で動作する。
+無効化のためにこの順序が重要になる。`invalidateQueries` は、渡したキーで始まるクエリをすべて無効化する。
 
 ```tsx
 // 모든 todos 관련 쿼리 무효화
@@ -152,19 +145,15 @@ queryClient.invalidateQueries({ queryKey: ['todos', 'list'] });
 // → ['todos', 'list', ...]만 매치된다
 ```
 
-キーをツリー構造として設計しておけば、「このドメインのすべてのデータを再取得する」から「この一つの項目だけを再取得する」まで、一行で表現できる。（初めて見たときは大したことではないように思えるが、一度設計を誤り、無効化の範囲が意図どおりに動かない経験をすると、その価値を痛感する。）
+広いものから書いておけば、「todos のデータを全部取得し直せ」から「この項目一つだけ取得し直せ」まで一行で書ける。最初は大したことのない規則に見えるが、一度順序を間違えて無効化が見当違いの範囲にかかる経験をすると、その価値が身にしみる。
 
+## queryKey 管理方法の変化
 
-## queryKey 管理の変遷
-
-ここまでは queryKey の動作原理と使い方を見てきた。ここからは、queryKey の管理方法がどのように変化してきたのかを見る。
-
-筆者が実務でたどってきた段階を、時系列で整理する。
-
+ここからは、筆者が実務で経てきた管理方法を時系列で見ていく。
 
 ### インライン配列
 
-最も単純な形式だ。コンポーネント内で固定文字列とプロパティの値を組み合わせる。
+一番単純な方法だ。コンポーネントの中で文字列と props の値を組み合わせる。
 
 ```tsx
 function UserProfile({ userId }: { userId: string }) {
@@ -184,14 +173,13 @@ function PostList({ filter }: { filter: PostFilter }) {
 }
 ```
 
-使い始めの段階では、これでも十分だ。
+最初はこれで十分だ。
 
-問題は、コードベースが大きくなるにつれて現れる。ユーザー情報を更新するミューテーションで無効化を行いたくても、「ユーザー関連のクエリキーは何だったか」を毎回検索しなければならない。ある箇所では `['user', userId]`、別の箇所では `['users', userId]`（複数形）と書かれることも起きる。両者はまったく別のキャッシュスロットなので、無効化は片方にしか適用されない。
-
+問題はコードが大きくなるにつれて出てくる。ユーザー情報を更新したあとに無効化しようとすると、ユーザークエリのキーが何だったかを毎回検索しなければならない。ある場所では `['user', userId]`、別の場所では `['users', userId]` と書いてしまうこともある。この二つは別のキャッシュなので、無効化は片方にしかかからない。
 
 ### 定数オブジェクト
 
-タイプミスを防ぐため、クエリキーを定数として一か所にまとめる。
+タイプミスを防ぐために、キーに使う文字列を定数にまとめる。
 
 ```tsx
 // queryKeys.ts
@@ -208,12 +196,11 @@ useQuery({
 });
 ```
 
-タイプミスはなくなる。しかし、キーを組み立てる責任は依然として利用側に残る。`[QUERY_KEYS.USER, userId]` という組み合わせを、ある人は `[QUERY_KEYS.USER, userId, 'detail']` と書き、別の人は `['user', 'detail', userId]` と書く。どれが正しいか、別途規約として覚えなければならない段階が訪れる。
+タイプミスはなくなる。しかしキーを組み立てる作業は相変わらず使う側の仕事だ。ある人は `[QUERY_KEYS.USER, userId, 'detail']` と書き、ある人は `['user', 'detail', userId]` と書く。結局、どの形が正しいかを別に決めて覚えておかなければならない。
 
+### Query Key Factory
 
-### クエリキーファクトリー
-
-このパターンは、TkDodo の[効果的な React Query のキー](https://tkdodo.eu/blog/effective-react-query-keys)という記事で具体化された。ドメインごとにキーを生成するオブジェクトを定義し、階層構造を関数で表現する。
+TkDodo が [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys) でまとめた方法だ。ドメインごとにキーを作るオブジェクトを置き、広いキーから狭いキーへとつながる関係を関数で書く。
 
 ```tsx
 // features/todos/queries.ts
@@ -235,9 +222,9 @@ queryClient.invalidateQueries({ queryKey: todoKeys.lists() });    // 모든 리�
 queryClient.invalidateQueries({ queryKey: todoKeys.detail(1) });  // 특정 항목
 ```
 
-このパターンが強力なのは、**階層構造がコード上に明示されるから**だ。`todoKeys.all` は todos に関するすべてのクエリ、`todoKeys.lists()` はすべてのリスト形式のクエリ、`todoKeys.detail(1)` は特定の項目を指す。無効化の範囲を一行のコードで正確に表現できる。
+これでキーを組み立てる規則がコードの中にある。使う側は `todoKeys.detail(1)` を呼ぶだけでよく、無効化する範囲も `all`、`lists()`、`detail(1)` の中から選べばいい。
 
-もう一つの利点は、**コロケーション**だ。TkDodo は、キーをグローバルなファイルへまとめることを推奨していない。代わりに、機能ディレクトリ内へ `queries.ts` を置き、その中にキーとフックをまとめる。
+TkDodo は、このオブジェクトをグローバルなファイルに集めず、機能フォルダの中に置くよう勧めている。キーとそのキーを使うフックを同じ `queries.ts` に置く。
 
 ```
 src/
@@ -247,12 +234,11 @@ src/
         └── queries.ts   # 키와 훅을 모두 여기에
 ```
 
-こうすることで、「todos を変更するなら todos フォルダだけ見ればよい」という単純なメンタルモデルができる。ともに変化するものを同じ場所に置く、という原則を忠実に実践した形だ。
-
+こうしておけば、todos を直すときは todos フォルダだけ見ればいい。一緒に変わるものを一緒に置くということだ。
 
 ### @lukemorales/query-key-factory
 
-3番目のパターンを毎回手作業で書いていると、定型コードが増えていく。また、複数ドメインのキーを統合して管理したい場合、標準化されたインターフェースが欲しくなる。[@lukemorales/query-key-factory](https://github.com/lukemorales/query-key-factory) は、このパターンをライブラリとして実装したものだ。
+Query Key Factory を手で書いていると、似たコードがどんどん溜まっていく。複数のドメインのキーを一つにまとめて管理したいときに、決まった形がないのも惜しい。[@lukemorales/query-key-factory](https://github.com/lukemorales/query-key-factory) は、この方法をライブラリにしたものだ。
 
 ```tsx
 import { createQueryKeys, mergeQueryKeys } from '@lukemorales/query-key-factory';
@@ -286,14 +272,13 @@ queryClient.invalidateQueries(queries.users._def);            // 모든 user 쿼
 queryClient.invalidateQueries(queries.users.detail('abc'));   // 특정 항목
 ```
 
-`createQueryKeys` は接頭辞を自動的に付け、`mergeQueryKeys` を使えば複数のドメインを統合できる。また、`_def` という所定のプロパティからドメイン全体のキーへアクセスできる。手書きのファクトリーで毎回 `as const` を付け、型を自分で絞り込んでいた作業が不要になる。
+`createQueryKeys` がドメイン名をキーの先頭に付けてくれて、`mergeQueryKeys` でドメインをまとめる。ドメイン全体のキーは `_def` で取り出す。手で書くときに毎回付けていた `as const` も要らない。
 
-このライブラリは、しばらくの間、事実上の標準として使われていた。（筆者も長い間愛用していた。）しかし、queryOptions の登場によって状況が変わった。
+このライブラリはしばらくほぼ標準のように使われていて、筆者も長く使った。`queryOptions` が出てきて状況が変わった。
 
+### queryOptions
 
-### queryOptions（v5 公式）
-
-TanStack Query v5 における最も重要な変更の一つが、`queryOptions` API の導入だ。v4 から v5 への移行で、すべてのフックの引数が単一のオブジェクトに統一された。この変更の真の目的は、そのオブジェクトを再利用可能な単位として切り出せるようにすることだった。
+TanStack Query v5 は `queryOptions` という関数を出した。v5 ではすべてのフックが引数をオブジェクト一つで受け取るが、`queryOptions` はそのオブジェクトを別に定義しておき、複数の場所で使えるようにしてくれる。
 
 ```tsx
 import { queryOptions } from '@tanstack/react-query';
@@ -312,16 +297,11 @@ queryClient.prefetchQuery(userDetailOptions('abc'));
 queryClient.setQueryData(userDetailOptions('abc').queryKey, newUser);
 ```
 
-一見すると、「何が違うのか。単にオブジェクトを関数で包んだだけではないか」と思うかもしれない。TkDodo も[クエリオプション API](https://tkdodo.eu/blog/the-query-options-api)という記事で、その点を認めている。実行時には、本当に受け取ったオブジェクトをそのまま返すだけだ。
-
-本当に重要な働きは、型システムの中で生じる。続けて見ていこう。
-
+最初に見ると、オブジェクトを関数で一回包んだのと何が違うのか疑問に思う。TkDodo も [The Query Options API](https://tkdodo.eu/blog/the-query-options-api) で、実行時には受け取ったオブジェクトをそのまま返すだけだと言っている。違いは型で生まれる。
 
 ## queryOptions の DataTag
 
-`queryOptions` は単なる補助関数ではない。返された queryKey にデータ型の情報を埋め込む。この仕組みは、TanStack Query の内部で `DataTag` と呼ばれている。
-
-概略的な実装は、次のとおりだ。
+`queryOptions` は、返す queryKey に「このキーで探すとこういう型のデータが出てくる」という印を付ける。TanStack Query の中では、この印を `DataTag` と呼ぶ。おおよそこういう形だ。
 
 ```typescript
 declare const dataTagSymbol: unique symbol;
@@ -333,29 +313,24 @@ export type DataTag<TType, TValue, TError = unknown> = TType & {
 };
 ```
 
-`unique symbol` を使った**ブランド型**だ。実行時には何の影響もない印にすぎないが、TypeScript から見ると、「この配列は単なる配列ではなく、`TValue` 型のデータに紐づいた配列である」という情報を持っている。
+実行時には何もなく、TypeScript だけが見る印だ。TypeScript はこの配列を `TValue` 型のデータと結び付いた配列として扱う。`unique symbol` は他のどの宣言とも重ならない名前を作り、この印が他のコードのプロパティとぶつからないようにする。
 
-ここで、あえて `unique symbol` を使うのには理由がある。Zenn の [DataTag の背後にある unique symbol を解き明かす](https://zenn.dev/tsuboi/articles/tanstack-query-options-unique-symbol?locale=en)という記事では、この仕組みを「型情報専用の駐車スペース」にたとえている。通常の文字列キーなら、別のライブラリやユーザーコードのキーと衝突する可能性がある。しかし、**各 `unique symbol` 宣言はそれ自体が一意な型を作るため**、ほかのどの宣言とも同じ型にはならない。絶対に衝突しない識別子になるわけだ。
-
-この一つの仕組みが生む違いは大きい。
+この印のおかげで、キーを渡すだけでデータの型が付いてくる。
 
 ```tsx
 const data = queryClient.getQueryData(['user', 'abc']); // unknown
 const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // User | undefined
 ```
 
-`getQueryData` や `setQueryData` は queryKey 一つしか受け取らない。しかし、その queryKey にデータ型がすでに刻み込まれているため、返り値の型が自動的に推論される。ジェネリック型を明示的に渡す必要がなく、誤った型の値を `setQueryData` に渡そうとすれば、コンパイラが即座に検出する。
+`getQueryData` と `setQueryData` はキーしか受け取らないが、そのキーに型が付いているので戻り値の型が推論される。ジェネリクスを自分で渡す必要がなく、`setQueryData` に間違った型を入れるとコンパイラが捕まえてくれる。
 
-もちろん、制約もある。`getQueriesData` のように複数のクエリを一度に取得するメソッドでは、結果が異種のタプルからなる配列になるため、型推論は適用されない。また、`unique symbol` を使用するため、`.d.ts` の生成時にモノレポ環境で TS4023 エラーが発生することがある。この場合は、`dataTagSymbol` を明示的に import することで回避できる。
+**この推論は、queryKey と queryFn を一か所で一緒に宣言したときにしか動かない**。queryFn が返す型を queryKey に付けるには、二つが同じ場所になければならないからだ。
 
-**queryOptions の型推論は、queryKey と queryFn が同じ場所で一緒に宣言されていることに全面的に依存する。** queryFn の返り値の型を queryKey に刻み込むには、両者が同じ場所で宣言されていなければならないからだ。
+だから v5 は、それまでの方法と方向が逆だ。それまでの方法は queryKey を切り離して管理することに重きを置いていたが、v5 は queryKey と queryFn を再び一つの単位にまとめる。TkDodo は「queryKey と queryFn を分けたのは間違いだった」とまで言っている。キーは結局、関数が使う依存値を集めたものなので、二つを切り離せないという理由だ。
 
-この点は、クエリキーファクトリーをどう設計するかにも影響する。以前の世代のパターンは、queryKey の管理を独立した抽象化単位として切り離すことを重視していた。ところが、v5 は正反対に、queryKey と queryFn を一つの単位として再びまとめるよう勧めている。TkDodo はこれについて、「queryKey と queryFn を分離したのは誤りだった」とまで述べている。結局、キーは関数が使う依存関係の集合であり、両者は切り離せない関係にあるからだ。
+## queryOptions と factory を組み合わせる
 
-
-## 実務で使う queryOptions の合成パターン
-
-`queryOptions` の真価は、ドメイン別のファクトリーと組み合わせたときに発揮される。v5 の公式ドキュメントが推奨する形は、次のとおりだ。
+`queryOptions` は、ドメインごとの factory と組み合わせると使いどころが広がる。次のように書ける。
 
 ```tsx
 import { queryOptions } from '@tanstack/react-query';
@@ -379,20 +354,29 @@ export const todoQueries = {
 };
 ```
 
-このパターンが優れている理由を、一つずつ見ていこう。
+### 無効化用の配列と取得用のオプション
 
-### 階層構造と型推論
-
-`todoQueries.all()` や `todoQueries.lists()` は単に配列を返すが、`todoQueries.detail(1)` は `queryOptions` によって作られた、データタグ付きのオブジェクトを返す。無効化には配列を、クエリの呼び出しにはオプションオブジェクトを使えばよい。
+`todoQueries.all()` と `todoQueries.lists()` は配列を返し、`todoQueries.detail(1)` は `queryOptions` で作ったオプションオブジェクトを返す。無効化には配列を、取得にはオプションオブジェクトを使う。
 
 ```tsx
 useQuery(todoQueries.detail(1));                                // 옵션 객체
 queryClient.invalidateQueries({ queryKey: todoQueries.all() }); // 배열
 ```
 
-### コンポーネントごとのオプション上書き
+そのキー一つだけを正確に無効化したいなら `exact: true` を渡す。このときは、そのキーで始まる他のクエリには触れない。
 
-`queryOptions` の結果は最終的にはオブジェクトなので、呼び出す時点で一部のオプションを合成できる。
+```tsx
+queryClient.invalidateQueries({
+  queryKey: todoQueries.detail(1).queryKey,
+  exact: true,
+});
+```
+
+キーをこう設計しておくと、無効化の範囲がコードの意味と一致する。todos を全部更新するなら `all()`、リストだけなら `lists()`、項目一つなら `detail(id)` だ。キーが `['todoList']`、`['todoDetail', 1]` のように散らばっていたら、todos 全体を無効化するために二行を別々に書くか、別の定数を作らなければならなかっただろう。そして新しいキーを追加するときにその定数へ入れ忘れると、無効化から漏れる。
+
+### コンポーネントごとのオプションの上書き
+
+`queryOptions` が返すのはオブジェクトなので、使う場所でオプションを足せる。
 
 ```tsx
 const { data: title } = useQuery({
@@ -401,52 +385,17 @@ const { data: title } = useQuery({
 });
 ```
 
-このパターンが特に強力なのは、`select` の返り値の型が自動的に推論され、`data` の型が `string` に絞り込まれる点だ。コンポーネント側では必要な部分だけを選んで使いながら、ドメインの定義は一か所に保てる。
+`select` が返す型も推論され、`data` は `string` になる。ドメインの定義は一か所に置き、コンポーネントは必要な部分だけを選んで使う。
 
-### 減っていく `useQuery` のカスタムフック
+### カスタムフックの代わりに queryOptions
 
-v4 の頃は、ドメインごとにカスタムフックを作るのが一般的なパターンだった。
+v4 の頃は、`useTodoDetail` のようにドメインごとにカスタムフックを作ることが多かった。ところがフックはコンポーネントの外では呼べない。だからルーターの loader やイベントハンドラーで先に取得しておくには、`queryClient.prefetchQuery` にキーと関数をもう一度書かなければならなかった。
 
-この方法の問題は、プリフェッチが必要になった瞬間、同じ定義をもう一度書かなければならないことだった。`useTodoDetail` はフックなのでコンポーネントの外では呼べない。そのため、ルーターのローダーやイベントハンドラーでは、再び `queryClient.prefetchQuery({ queryKey: [...], queryFn: ... })` と書く必要があった。
+`queryOptions` で定義しておけば、先ほどの `userDetailOptions` の例のように、`useQuery` にも `prefetchQuery` にも同じ定義を渡せばいい。だから TkDodo は、v5 ではフックより先に `queryOptions` を定義するよう勧めている。フックは必要なときだけ薄く包む用途になる。
 
-`queryOptions` を使えば、この重複はなくなる。
+## QueryFunctionContext と依存関係
 
-同じ一つの定義が、どこでも機能する。そのため TkDodo は、「v5 ではフックを作るより queryOptions を定義する」ことを推奨している。フックは必要なときだけ薄くラップするための道具となり、ドメインの定義はフックがなくても自立して存在できる。
-
-
-## ミューテーションの無効化
-
-queryKey の階層構造が真価を発揮するのは、ミューテーション後の無効化だ。TanStack Query の[クエリの無効化](https://tanstack.com/query/v5/docs/framework/react/guides/query-invalidation)に関するドキュメントによると、`invalidateQueries` は既定で**接頭辞一致**を行う。
-
-```tsx
-// 모든 todos 관련 쿼리 (list, detail, lists 모두)
-queryClient.invalidateQueries({ queryKey: todoQueries.all() });
-
-// 모든 list만 (detail은 건드리지 않음)
-queryClient.invalidateQueries({ queryKey: todoQueries.lists() });
-
-// 정확히 이 키만 (자식 키 매치 안 함)
-queryClient.invalidateQueries({
-  queryKey: todoQueries.detail(1).queryKey,
-  exact: true,
-});
-
-// 더 복잡한 조건은 predicate으로
-queryClient.invalidateQueries({
-  predicate: (query) =>
-    query.queryKey[0] === 'todos' &&
-    (query.queryKey[2] as any)?.version >= 10,
-});
-```
-
-キーが階層的に設計されていれば、**無効化の範囲とコードの意味が一致する。** 「todos をすべて更新する」は `all()`、「リストだけ更新する」は `lists()`、「この項目だけ更新する」は `detail(id)` で表現できる。
-
-もしキーが `['todoList']`、`['todoDetail', 1]` のように平面的に散らばっていたら、「todos ドメイン全体」を無効化するために二つの呼び出しを別々に記述するか、専用の接頭辞定数を作って管理しなければならなかっただろう。（そして新しいドメインキーを追加するたびに、その定数への追加を忘れると、無効化から漏れる不具合が発生する。）
-
-
-## queryFn 内で queryKey を取り出して使う
-
-最後に、もう一つ触れておきたいパターンがある。`queryFn` は実際には `QueryFunctionContext` というオブジェクトを引数として受け取り、その中には呼び出し時の queryKey がそのまま含まれている。
+queryFn は引数として `QueryFunctionContext` というオブジェクトを受け取り、その中に呼び出し時の queryKey が入っている。これを使えば、キーと関数の依存関係がずれるミスを防げる。
 
 ```tsx
 queryOptions({
@@ -458,7 +407,7 @@ queryOptions({
 });
 ```
 
-このパターンはなぜ役立つのだろうか。TkDodo の[クエリ関数コンテキストを活用する](https://tkdodo.eu/blog/leveraging-the-query-function-context)によれば、queryKey と queryFn の依存関係を強制的に同期できるからだ。
+まずミスをするコードを見てみよう。[TkDodo の記事](https://tkdodo.eu/blog/leveraging-the-query-function-context)に出てくる例だ。
 
 ```tsx
 const sortBy = 'name';
@@ -469,9 +418,9 @@ queryOptions({
 });
 ```
 
-このコードは、queryFn が外部変数に依存している危険なコードだ。しかも、`sortBy` が変わってもキャッシュは更新されない。依存関係をキーに含めていないからだ。しかし、`queryFn` が外部のクロージャから変数を取り込む限り、このようなミスはいつでも起こり得る。
+queryFn が外側の変数 `sortBy` を使っているのに、キーには入っていない。だから `sortBy` が変わってもキャッシュが更新されない。queryFn が外側の変数を引っ張ってきて使う限り、このミスはいつでも起こる。
 
-解決策は単純だ。`queryFn` が外部変数に依存しないようにする。すべての依存関係を queryKey から取り出して使えば、queryKey に含まれていない変数は、そもそも関数内で使えなくなる。
+そこで queryFn が外側の変数を使わないようにする。必要な値をすべて queryKey から取り出して使えば、キーに入れていない値を関数の中で使う方法がなくなる。
 
 ```tsx
 queryOptions({
@@ -480,30 +429,19 @@ queryOptions({
 });
 ```
 
-このように書けば、新しい依存関係が増えたとき、queryKey に含めずに関数内で使うことはできない。コンパイラが「そのキーは存在しない」と検出してくれる。キーと関数の同期を、規約の代わりに型システムに任せるわけだ。
-
-
-## どこまで分離するべきか
-
-ここまで読むと、一つ疑問が浮かぶかもしれない。「では、すべてのクエリを `queryOptions` に切り出すべきなのか」
-
-筆者の答えは、いつもどおり「状況による」だ。
-
-**抽象化が常によいとは限らない**。一度しか使わないクエリをわざわざドメインファクトリーへ切り出すと、コードを読む人が二つのファイルを行き来するだけになる。queryKey 管理パターンの進化は、「常により精巧な道具を使うべきだ」という意味ではない。「必要になったとき、はしごを一段ずつ上る選択肢がある」と捉えるのがよい。
-
+新しい依存値をキーに入れずに使おうとすると、コンパイラがそんな値はないと指摘する。キーと関数を合わせる作業を、チームの約束ではなく型チェックに任せるわけだ。
 
 ## まとめ
 
-まとめると、queryKey は、TanStack Query が非同期データを識別してキャッシュするための最も基本的な単位だ。その小さな配列には、キャッシュスロットの識別子、依存配列、無効化の範囲、そして v5 ではデータ型の情報までが凝縮されている。一点にこれほど多くの責務が集まっているからこそ、どのように記述し、どのように管理するかが、コードベース全体の認知負荷に直結する。
+queryKey は、TanStack Query がデータを見分けてキャッシュする単位だ。この小さな配列がキャッシュの名前、依存配列、無効化の範囲を一緒に担い、v5 からはデータの型まで持つ。担う仕事が多い分、どう書いてどう管理するかで、コードベース全体が読みやすくも読みにくくもなる。
 
-各段階は、その時点で誰かが直面した現実の問題に対する答えだった。だから、単に「今は v5 だから、常に `queryOptions` だけを使えばよい」のではなく、「自分のコードベースは今、どの段階の問題に直面しているのか」を先に見極めるのが正しい順序だ。インライン配列で十分なプロジェクトへドメインファクトリーを導入することは、それ自体が過剰設計になり得る。
+管理方法の各段階は、その時々に誰かが実際にぶつかった問題への答えだった。だからといって、すべてのクエリを `queryOptions` に切り出すべきだというわけではない。一度しか使わないクエリをドメインの factory に切り出しても、読む人が二つのファイルを行き来することになるだけだ。必要になったときに一段ずつ上がればいい。
 
-読者の皆さんも、自分のプロジェクトで一度確認してみてほしい。queryKey がコード全体にどのように散らばっているか、無効化がどのように行われているか、そしてその構造が現在のチーム規模とドメインの複雑さに合っているかを。
-
+皆さんのプロジェクトでも一度見てみるといいと思う。queryKey がコードのあちこちにどう散らばっているか、無効化はどうしているか、その構造が今のチームの規模とドメインに合っているか、だ。
 
 :::ref
-- [ドキュメント] [TanStack Query：クエリキー](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
-- [ドキュメント] [TanStack Query：クエリオプション](https://tanstack.com/query/v5/docs/framework/react/guides/query-options)
-- [ドキュメント] [TanStack Query：TypeScript](https://tanstack.com/query/v5/docs/framework/react/typescript)
-- [記事] [TanStack：TanStack Query v5 の発表](https://tanstack.com/blog/announcing-tanstack-query-v5)
+- [docs] [TanStack Query, Query Keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
+- [docs] [TanStack Query, Query Options](https://tanstack.com/query/v5/docs/framework/react/guides/query-options)
+- [docs] [TanStack Query, TypeScript](https://tanstack.com/query/v5/docs/framework/react/typescript)
+- [article] [TanStack, Announcing TanStack Query v5](https://tanstack.com/blog/announcing-tanstack-query-v5)
 :::

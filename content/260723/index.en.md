@@ -1,71 +1,42 @@
 ---
 emoji: 🗣️
 title: 'Shared Language'
-seoTitle: "Cross-Functional Communication: Ubiquitous Language"
+seoTitle: 'Cross-Functional Communication: Ubiquitous Language'
 date: '2026-07-23'
+updatedAt: '2026-12-10'
 categories: collaboration domain DDD communication
-description: "What to do when a product manager and a developer use the same word differently: ubiquitous language from Evans and grounding theory from Clark."
+description: 'When PMs and developers mean different things by one word: why that is the default, ubiquitous language, grounding, and tools like Example Mapping.'
 keywords: 'ubiquitous language, shared domain language, cross-functional communication, gathering requirements, product manager developer communication, grounding common ground, Example Mapping, breadboarding, bounded context, psychological safety engineering team'
 locale: en
 translationOf: '260723'
-sourceHash: 655eef4cdb17ba443175039421e5594af58e63507fd8fd190b551bb7f046cc43
+sourceHash: 3d8d03d041e6a9a3c43bdbebf4d73df568bf17542ac980221441e02624b3c8a8
 ---
 
-In this post, I want to talk about communicating across functions.
+Product managers and developers often use the same word to mean different things. This post looks at why that mismatch happens and what a developer can do about it in the moment.
 
-As a developer, I spend as much time working out what to build as I spend writing code. I exchange requirements with product managers, align on screens with designers, and ask people who know the domain what a term actually means. And I have experienced several times that the cost of getting this process wrong is far greater than the cost of writing the wrong code.
+The conclusion I reached is that this isn't only a matter of attitude. Inside an organization, it's natural for the same word to be understood differently, and keeping it aligned takes deliberate effort. DDD offers one way to do that, the ubiquitous language, and there are a few tools you can use in a meeting right away.
 
-I recently read [Engineering Leaders' Day-to-Day Activities](https://softwareleads.substack.com/p/engineering-leaders-day-to-day-activities) by James Samuel. The author divides a leader's work into six categories, and the first one he covers is gathering information. His reason is that every decision, direction, and action depends on an accurate understanding of what is happening right now.
+What got me into this topic was James Samuel's post [Engineering Leaders' Day-to-Day Activities](https://softwareleads.substack.com/p/engineering-leaders-day-to-day-activities). He splits a leader's work into six activities and covers information gathering first, because every decision starts from knowing accurately what is going on right now.
 
-![Managerial activities drawn as six linked circles: information gathering, planning, leading, influencing decisions, making decisions, and information sharing](1.png)
+![Six linked circles: information gathering, planning, leading, influencing decisions, making decisions, and information sharing](1.png)
 
-I do hope to take on a leadership role someday, but what struck me after reading that passage was slightly different. **If the first thing a leader handles is gathering information, then the individual contributor's counterpart to that is understanding requirements.** The way I handle requirements now will become the way I handle an organization's information later.
+I'd like to take on a leadership role someday, and when I read that part, I thought the practitioner's version of a leader's information gathering is understanding requirements. The way I handle requirements now will probably become the way I handle an organization's information later. So instead of leadership, I'm writing about communicating with other functions as a practitioner today.
 
-Rather than being about leadership, this is about what I have been doing wrong as an individual contributor communicating across functions, and what I can use as tools. To state the conclusion first, I came to believe this is not purely a matter of attitude. When we do not treat it purely as a matter of attitude, there is a tool available called ubiquitous language, and it is worth looking at what that means.
+## Same Word, Different Meanings
 
-## The same word, different meanings
+In his [Bounded Context](https://martinfowler.com/bliki/BoundedContext.html) post, Martin Fowler gives the example of an electricity utility. There, the word "meter" meant slightly different things in different parts of the organization. It could be the connection between the grid and a location, the connection between the grid and a customer, or the physical meter itself. A lot of the mismatches I've run into had this shape.
 
-In his article on [Bounded Context](https://martinfowler.com/bliki/BoundedContext.html), Martin Fowler gives the example of an electricity company. A large share of the misalignments I have run into took this shape.
+This doesn't happen because the people in the meeting are bad at meetings. When an organization has different contexts inside it, it's natural for the same word to split.
 
-::::quote
-:::translation
-Here the word “meter” meant subtly different things to different parts of the organization: was it the connection between the grid and a location, the grid and a customer, or the physical meter itself?
-:::
+And the difference doesn't stay in the conversation. In his 1968 paper [How Do Committees Invent?](https://melconway.com/Home/Committees_Paper.html), Mel Conway wrote that because an organization can't easily change its communication structure, that structure gets stamped onto what it designs. If people build things while understanding the scope of "meter" differently, the difference ends up in table names, API response fields, and UI copy. From then on, fixing it costs far more than having one more conversation would have.
 
-:::original
-here the word 'meter' meant subtly different things to different parts of the organization: was it the connection between the grid and a location, the grid and a customer, the physical meter itself
-:::
-::::
+Cognitive science says the same thing. Herbert Clark and Susan Brennan's 1991 paper [Grounding in Communication](https://web.stanford.edu/~clark/1990s/Clark,%20H.H.%20_%20Brennan,%20S.E.%20_Grounding%20in%20communication_%201991.pdf) uses a piano duet as an example. The two players have to assume they already share a lot before they can start playing together. The authors call this mutual knowledge, beliefs, and assumptions common ground, and say all collaboration rests on it.
 
-The same word, “meter,” meant subtly different things in different parts of the organization. Fowler adds that he has seen this confusion recur around polysemous words like Customer and Product.
+**Put the two side by side, and mismatched terms aren't an accident but the default state.** Being aligned is the exception, something that takes effort to maintain. So the remaining question is who puts in that effort, and how.
 
-**This did not happen because the meeting participants were bad at meetings.** When an organization has different contexts, it is natural for the same word to diverge, and if that is left alone, the code eventually diverges too.
+## Ubiquitous Language and the Developer's Part
 
-I covered the technical background of this story once in [Domain Model](/260418). That post was about how to express a model inside the code. This post is about the stage before that model exists, when people are still talking to each other.
-
-## A word with two meanings
-
-But why does this repeat structurally? There are two lines of explanation.
-
-One comes from organizational structure. In [How Do Committees Invent?](https://melconway.com/Home/Committees_Paper.html), the paper Mel Conway published in Datamation in 1968, he says that to the degree an organization is unable to flexibly change its communication structure, the organization stamps its own image onto every design it produces. The single sentence usually quoted as Conway's Law is in fact a formulation the author himself produced later, and I find this 1968 passage more direct.
-
-What I took from that sentence in practical terms is the word “stamps.” It means that diverging terminology does not end with the conversation but remains in the artifacts.
-
-The “meter” above is exactly that. If people build separately while holding different understandings of the scope of “meter,” that difference persists not in the meeting notes but in table names, API response fields, and the wording on screens. And from that point on, the cost of fixing it is nowhere near the cost of having one more conversation.
-
-This is where what an individual contributor can and cannot do separates. Changing an organization's communication structure is beyond an individual contributor's reach.
-
-But making the boundaries of terminology visible is something you can do from where you sit right now. It means writing down the scope a word has in this document, and noting explicitly when it differs from the word another team uses. Every tool we look at later is a device that makes that job easier.
-
-The other explanation is a bit more fundamental. Seen from cognitive science, collaboration only holds together on top of a shared background in the first place.
-
-[Grounding in Communication](https://web.stanford.edu/~clark/1990s/Clark,%20H.H.%20_%20Brennan,%20S.E.%20_Grounding%20in%20communication_%201991.pdf), written by Herbert Clark and Susan Brennan in 1991, opens with the example of a piano duet. The two performers cannot even begin to coordinate without presupposing a vast amount of shared information, that is, common ground. Common ground here means mutual knowledge, mutual beliefs, and mutual assumptions. And the authors state firmly that all collective action is built on common ground and on its accumulation.
-
-Here is the perspective I arrived at after placing these two lines side by side. **Diverging terminology is not an accident; it is the default state.** Being aligned is the exception, the state that has to be maintained at a cost. Which makes the practical question this: who pays that cost, and how?
-
-## Active watching
-
-In Domain-Driven Design, published in 2003, Evans presents a pattern called ubiquitous language, or **shared language**. It is often summarized as little more than “developers and domain experts should use the same terms,” but reading the original text, the prescription is far more specific. He asks the team to use the model as the backbone of the language and to commit to using that language relentlessly in all communication within the team and in the code. And the sentence that follows was the most important part for me.
+In Domain-Driven Design, published in 2003, Eric Evans proposes a **ubiquitous language**. It's often summed up as "developers and domain experts should use the same terms," but the book is more specific. It asks the team to commit to using the same language relentlessly in all its conversations and code. Then comes the sentence that mattered most to me.
 
 ::::quote
 :::translation
@@ -77,213 +48,118 @@ Domain experts object to terms or structures that are awkward or inadequate to c
 :::
 ::::
 
-Domain experts object to terms and structures that are awkward or inadequate for conveying domain understanding, and developers watch for the ambiguity or inconsistency that will trip up the design.
+Reading this made me rethink my role. Until then, I'd seen myself as the receiver in requirements meetings. I thought my job was to take the plan exactly as it was decided and implement it.
 
-Reading that sentence, I corrected my understanding of my own role. Until then I had regarded myself as a receiver in requirements meetings. I thought my job was to accurately take what the product side decided and implement it.
+But the developer's part Evans describes is to find the ambiguous spots first and hand them back.
 
-But the developer's share as Evans defines it was not reception but **finding ambiguity and handing it back**. Unlike passive cooperation, it is active watching.
+Evans also tells you how to find ambiguity. If you keep using the term in conversation, the places where people understood it differently come out.
 
-(For reference, Fowler rendered this sentence in his own article as “Domain experts **should** object ... developers **should** watch.” The original book has no modal verb. It is a small difference, but the original reads as more definitive. Rather than a recommendation that it is good to do so, the tone is that this is the definition of the pattern.)
+No matter how carefully you read a spec, you won't see that "meter" means several things. It only splits when you apply the word to real cases several times. That's when a question like "How is everyone else understanding meter here?" comes up.
 
-Then how do we find ambiguity? Evans answers this too. Using the terms repeatedly in conversation is what exposes differences in how they are interpreted.
+## Why We Stop Asking
 
-This is how I read that sentence: ambiguity does not surface by reading documents closely. No matter how carefully you read a spec, the fact that “meter” means several different things will not come to light. That word has to be used repeatedly against concrete cases before it splits apart. The moment someone asks, “What does everyone else understand meter to mean?” is that point.
+Yet even knowing this, there are times we don't keep asking. Clark and Brennan's paper explains why.
 
-## The principle of least collaborative effort
+The authors call the process of aligning each other's understanding grounding, and say people try to put in only as much effort as the process needs. They call this the principle of least collaborative effort. But what costs effort varies a lot by medium. A check that's easy face to face can be hard or much more expensive in another medium.
 
-We may know this method and still fail to practice it. Then why did we not ask repeatedly?
+The paper was written in 1991 and compares media such as face-to-face conversation, the telephone, and letters. It doesn't cover Slack or Notion. What follows is my own reading of that framework applied to today's work channels.
 
-Let us go back to Clark and Brennan's paper. The authors give the name grounding to the process of turning what has been said into part of the common ground.
+When you receive specs in writing and confirm things in writing, sending a message for every unclear spot is expensive. You don't know when the answer will come, and you worry that asking several times will make it look like you didn't understand. So you naturally move on with your own interpretation.
 
-And they offer one principle about how people behave during that process: the principle of least collaborative effort. It comes from the observation that people do not like to work harder than they have to.
+By the principle, people just pick a cheaper way to check; they don't stop checking. Giving up on checking and moving on with a guess is grounding failing. And that the guess was wrong only shows up after implementation is done.
 
-Here comes the important passage.
+## When Understanding Is Enough
 
-::::quote
-:::translation
-Under the principle of least collaborative effort, people should aim to reach grounding with no more combined effort than is required. Yet which actions cost effort shifts dramatically from one communication medium to another.
-:::
+That said, you can't ask about every unclear thing. I've never seen anyone do that.
 
-:::original
-By the principle of least collaborative effort, people should try to ground with as little combined effort as needed. But what takes effort changes dramatically with the communication medium.
-:::
-::::
+The paper gives a criterion here too. It's called the grounding criterion: the state in which both sides believe they understand each other well enough for the current purpose. The authors add that perfect understanding is impossible to begin with.
 
-**What takes effort changes dramatically depending on the medium.** A confirmation technique available in one medium may be outright impossible in another, or possible only at a much higher cost. The authors point out in particular that in media where the other party does not receive your words immediately, the cost of relying on someone else to correct a misunderstanding becomes very high, so speakers try to avoid it.
+**You don't need to understand the requirements perfectly; it's enough that both sides can believe they understand each other well enough for what you're doing now.** And when the purpose changes, the criterion changes too.
 
-This paper was written in 1991, and the media the authors compared were things like face-to-face conversation, telephone, letters, and answering machines. It does not deal with Slack or Notion. The framework that grounding cost varies by medium is theirs; applying it to today's asynchronous work channels is my interpretation.
+In practice, this becomes the criterion for how carefully to check. If you hold on to "What does meter mean here?" while you're still finding direction, the conversation can't move forward. At that stage, you only need to agree on what you're trying to do and why.
 
-Applying it that way explains why I did not ask repeatedly. In an environment where you receive a spec as text and confirm it as text, sending a confirmation message at every ambiguous point is expensive. You do not know when the answer will come, and you worry that asking several times will make you look like you did not understand. So people naturally slide into their own interpretation.
+Right before implementation, on the other hand, that question has to come up. If at that point you can't trust that everyone pictures the same scope for "meter," code piles up on a wrong premise.
 
-It is worth separating two forces here. One is that the medium raises the cost of confirmation, and that is Clark and Brennan's point. The other is the worry that asking several times will make you look incompetent, and that is outside what their principle predicts and belongs to the psychological safety discussed later.
+So I handle the same ambiguity differently depending on which stage we're in. While finding direction, I write it on a list and move on; right before implementation, I open that list and close the items one by one. Postponing a check is different from giving it up.
 
-To be precise, the principle of least collaborative effort predicts “choosing a cheaper way to confirm,” not stopping confirmation. Giving up on confirmation and moving to guessing is, unlike the operation of the principle, a failure of grounding. And the fact that the interpretation was wrong surfaces only after implementation is done.
+If people in a meeting each think it's at a different stage, the conversation goes off track. Matthew Skelton and Manuel Pais's Team Topologies divides how teams collaborate into modes such as discovering something new together and one side using what the other side built. It's originally about organization design, but I found it useful to apply it to a single meeting.
 
-## Reaching a sufficient level
+If the PM thinks the meeting is for handing over what's decided but the developer thinks it's for figuring things out together, the developer's questions sound like nitpicking. Conversely, if the developer came to receive a finalized spec but the PM was still exploring, the developer gets frustrated that there's no spec.
 
-Then do we have to ask about every ambiguity? That is not realistic, and I have never seen anyone do it.
+So these days I ask this early in a meeting: "Is this still open, or are we here to confirm what's been decided?" That one question changes the conversation that follows.
 
-The paper offers a standard for this question too: the grounding criterion. It refers to the state in which both parties believe the listener has understood what the speaker meant to a level sufficient for current purposes. The authors preface it with the observation that perfect understanding is impossible to begin with.
+## Mismatched Resolution
 
-The reason this criterion felt practical to me is that it lowers the target. You do not need to understand requirements perfectly. **It is enough to be able to mutually trust that you understand them well enough for what you are about to do.** And the authors say that when the purpose changes, the criterion has to change with it.
+Even with the stage aligned, a problem remains. Another mismatch I've often run into is people talking at different resolutions.
 
-In practice, this becomes the standard for calibrating how hard to press for confirmation. If you dig into “What does meter mean here?” in a session that is still exploring direction, the conversation stops moving. What is needed at that stage is agreement on what you are trying to do and why, and boundary values do not need to be settled yet.
+Requirements a PM writes as sentences are usually too abstract. A sentence like "Let users check their reservation history easily" doesn't say how many screens there are or what leads where. A designer's mockup, on the other hand, is too concrete. With button colors and spacing already set, it's hard to talk about "Is this flow right?"
 
-Conversely, right before implementation begins, that question absolutely has to come up. At that point you need to be able to trust that both sides are picturing the same scope for “meter,” and if you cannot, code will pile up on a false premise.
+In Shape Up, Ryan Singer of Basecamp proposes [breadboarding](https://basecamp.com/shapeup/1.3-chapter-04) as a way to fill that gap. The reason is that drawing wireframes or mockups from the start traps you in details and keeps you from thinking broadly. The name comes from the breadboard in electrical engineering: a prototype with all the components and wiring but no outer shell.
 
-So when I meet the same ambiguity, I handle it differently depending on which stage I am in. During exploration I write it down on a list and move on; right before implementation I open that list and close the items one by one. Deferring confirmation and abandoning confirmation are different things.
+A breadboard has only three things: the screens a user can go to (places), the things a user can press or enter (affordances), and lines showing where each action takes the user (connection lines).
 
-There is one tool that pairs well at this point. Team Topologies, by Matthew Skelton and Manuel Pais, distinguishes three modes of interaction between teams: collaboration, X-as-a-Service, and facilitation. In collaboration, teams discover something new together for a defined period; in X-as-a-Service, one side provides and the other consumes; and in facilitation, one side helps and mentors the other.
+I like this method because developers can draw it themselves. You don't have to ask the PM to write more detail or wait for a designer's mockup. You can draw the flow as you understand it on the spot and hand it back: "This is how I understood it. Is that right?"
 
-It is originally a story about organizational design, but I found it practical to shrink it down to the scale of a single meeting.
+It's a practical way to do the developer's part Evans describes. One drawing can sometimes replace several rounds of written back-and-forth.
 
-If the participants hold different beliefs about which mode this conversation is in, the meeting goes off the rails. If the product manager thinks this is a session for conveying what has already been decided while the developer thinks it is a session for discovering together, this mismatch makes the developer's questions sound like objections instead of collaboration.
+But keeping that resolution is harder than it sounds. While drawing a flow, you slide into talk like "Wouldn't this button be better at the bottom right?" I've done it a few times myself. Once you slide down, "Is this flow right?" stops being discussed, and if the flow changes later, the whole discussion about button placement gets thrown away.
 
-The reverse happens too. If the developer came to receive a finalized spec while the product manager was still exploring, the developer gets frustrated that there is no spec.
+So at this stage I deliberately keep the drawing rough. If it's just boxes, arrows, and names, the other person doesn't point out details and reacts only to the flow. (Holding back the urge to make it pretty is harder than you'd think)
 
-So these days I check this at the start of a meeting: “Is this still open, or is this a session to confirm what has already been decided?” That single question changes the character of everything that follows. It is the same thing as adjusting the grounding criterion to fit the purpose.
+Just as code has levels of abstraction, so do conversations. I covered the code side in [Abstraction](/260201).
 
-## Mismatched resolution
+## Rules, Examples, and Questions
 
-Even with the mode aligned, a problem remains. Another misalignment I have run into often is talking at different **resolutions**.
+Another way to align resolution is to give the discussion itself a structure. In 2015, Matt Wynne, who led the Cucumber project, introduced [Example Mapping](https://cucumber.io/blog/bdd/example-mapping-introduction/). He thinks many teams struggle with requirements discussions because, without structure, they drag on and get tedious.
 
-Requirements handed over as prose from a product manager are usually too abstract. A sentence like “so users can conveniently check their reservation history” does not say how many screens there are or what leads where. Conversely, a designer's mockup is too concrete. Button colors and spacing are already decided, which makes it hard to discuss the very question of whether this flow is right.
+That was true for me. When a requirements meeting runs long, you try to keep the next one short, and when you keep it short, the unclear things stay unclear.
 
-Shape Up, written by Ryan Singer at Basecamp, pinpoints this problem. Starting from wireframes or concrete visual layouts traps you in unnecessary detail and prevents you from exploring as broadly as you need to.
+Example Mapping splits the discussion with cards in four colors.
 
-So what [Shape Up proposes](https://basecamp.com/shapeup/1.3-chapter-04) is a representation in between. It is called breadboarding, a concept borrowed from electrical engineering. A breadboard is a prototype that has all the components and wiring of the real device but none of the industrial design.
+- **Yellow**: the one feature you're working on now
+- **Blue**: a rule or acceptance criterion for that feature
+- **Green**: a concrete example that illustrates a rule
+- **Red**: a question nobody knows the answer to
 
-So there are exactly three things you draw: the places you can navigate to, the affordances the user can act on, and the connection lines that show where those actions take the user.
+**I think the red card is the most important of these.** The red card makes "I don't know" an official output of the meeting. Then saying you don't know also counts as something the meeting accomplished.
 
-The reason I liked this technique is that it is an artifact a developer can produce. Instead of asking the product manager to write in more detail or waiting on the designer for a mockup, you can draw the flow as you currently understand it, right there, and hand it back with “this is how I understood it, is that right?” It is a concrete way of executing the watching Evans described, the handing back of ambiguity.
+In a meeting without red cards, when you hit an unclear spot, you have two choices. Hold on to it now and make the meeting longer, or move on and interpret it alone later. As we saw earlier, people usually pick the latter.
 
-And seen through the lens of the previous section, it is a device that lowers grounding cost. One picture stands in for several rounds of confirmation over text.
+With cards, you get a third choice: write it down and move on, but without letting it disappear.
 
-But this resolution is harder to hold than it sounds. As you draw the flow, you naturally slide down into things like “wouldn't this button be better in the bottom right?” I have done it several times myself.
+Green cards do something similar. Write only the rule and everyone agrees, but the moment you try to write an example, interpretations split. It's Evans's "use it repeatedly and it comes out" turned into a meeting format.
 
-Once you slide down like that, the question that was being discussed, namely whether this flow is right, is no longer discussed. If you are deciding button positions while the flow is not settled yet, all that discussion gets thrown away wholesale when the flow changes later.
+If you ask for three examples per rule, one of them usually brings out "Wait, what happens in this case?" (In my experience, a meeting where that question never comes up looked like everyone understood, but actually everyone understood something different)
 
-So at this stage I try to keep the drawing deliberately bad. If it is nothing but boxes, arrows, and names, the other person does not think to point at details and responds only to the flow. Low fidelity is, in effect, a feature of this tool. (Suppressing the urge to make it pretty is harder than it sounds.)
+## A Space for What You Don't Know
 
-The idea that the level of abstraction can itself be a tool for collaboration connects to what I wrote in [Abstraction](/260201). That post was about levels of abstraction in code; conversations have the same thing.
+But pulling out a red card isn't easy. This is where psychological safety comes in.
 
-## Separating rules, examples, and questions
+In a 1999 [paper](https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Group_Performance/Edmondson%20Psychological%20safety.pdf), Amy Edmondson defined team psychological safety. It's a shared belief among team members that on this team it's okay to say you don't know, to disagree, or to admit a mistake. The paper studied teams at a manufacturing company and found that the stronger this belief, the more the team asked questions and learned from each other, and that this behavior was linked to team performance.
 
-Another way to align resolution is to structure the discussion itself.
+What I found most useful in the paper is the sentence right after the definition. It says this belief is usually tacit, so neither the individuals nor the team give it direct attention.
 
-Consider [Example Mapping](https://cucumber.io/blog/bdd/example-mapping-introduction/), introduced in 2015 by Matt Wynne, who led the Cucumber project. He diagnoses the reason many teams struggle with requirements discussions as the lack of structure, which makes them long and boring. And so teams end up not doing them regularly or consistently.
+From here on, it's my guess. The paper only says the belief is tacit; it doesn't prescribe making a template because of that. But I've seen many times that something tacit doesn't change by declaration. Just saying "On our team it's fine to ask what you don't know" rarely changes much.
 
-I was the exact same. When a requirements meeting runs long, you try to keep the next one short, and when you keep it short the ambiguities stay in place.
+That's why I think the red card matters. If you turn "I don't know" into a space in a template, filling that space becomes a procedure, not an act of courage.
 
-Example Mapping splits the discussion across four colors of cards. Yellow is the story under discussion, blue is a rule or acceptance criterion, green is a concrete example that illustrates that rule, and red is a question nobody knows the answer to.
+Of course, on a team that isn't safe, the red card space will stay empty too. I'm not claiming this tool creates safety. But with a space, the fact that it's empty becomes visible. You get a chance to ask whether it's empty because there was nothing anyone didn't know or because it was hard to speak up.
 
-Of these, **I think the red card is the core.** The other three are organizing techniques, but the red card is a device that turns “I don't know” into an official output of the meeting. Saying that you do not know, rather than being an act that delays the meeting, becomes a result the meeting is supposed to produce.
+![Bounded Context Canvas template divided into purpose, strategic classification, ubiquitous language, assumptions, verification metrics, and open questions](3.jpg)
 
-Why that matters becomes clear if you imagine the opposite. In a meeting without red cards, running into an ambiguity leaves two options: dig in now and stretch the meeting out, or move on and interpret it alone later. As we saw in the previous section, people generally choose the latter.
+The same idea shows up in real document templates. The [Bounded Context Canvas](https://github.com/ddd-crew/bounded-context-canvas) made by the DDD community is a template for designing and documenting one area of a system, and it has separate spaces for the ubiquitous language, for assumptions, and for questions that don't have answers yet.
 
-But with one card available, a third option appears. You write it down and move on, without letting it disappear. The meeting keeps moving, and the ambiguity remains on the list.
+I think this is the most realistic way to deal with communication problems. It doesn't try to change people's attitudes; it gives a space to the things that are hard to say. Good structure doesn't demand that people do well; it makes doing well easy.
 
-Green cards play a similar role. When only the rule is written, everyone agrees; the moment someone tries to write a concrete example illustrating that rule, interpretations diverge. It is a way of translating Evans's “using the terms repeatedly in conversation exposes differences” into a meeting format.
+## Wrapping Up
 
-If you ask people to attach three examples to a single rule, one of them will usually produce a “wait, what happens in this case?” (In my experience, a meeting where that question does not come up may look like everyone understood, but in reality everyone understood differently.)
+When communication with other functions goes wrong, it's usually not only a matter of attitude. When an organization has different contexts, the same word splitting is the default state, and keeping it aligned takes effort. Ubiquitous language is how you put in that effort, and within it, the developer's part is to find ambiguous spots and hand them back.
 
-A similar idea long used in BDD circles is the Three Amigos. The three perspectives of business, development, and testing each ask a different question.
+But handing them back takes effort, and people try to minimize that effort. So instead of relying on willpower, I decided to use three things. I first ask whether a meeting is still open, I sketch the flow roughly and hand it back, and I build a space for what we don't know into the meeting template.
 
-The [Agile Alliance glossary](https://www.agilealliance.org/glossary/three-amigos/) organizes those questions into three: what problem are we trying to solve, how might we build a solution to solve it, and asking what about this, what could happen. What becomes of a meeting where the third question never gets asked probably does not need spelling out.
+I'm not a leader yet, and I haven't tested what I wrote here in that role. Some of it won't work with a different team size or organizational culture. Still, I think the way I handle information later will be a grown-up version of how I handle requirements now. So these days I try not to be as embarrassed as I used to be about asking "What does that mean?" in meetings.
 
-## A process for checking what you do not know
-
-But why is it hard for us to play the red card? Here, we cannot avoid talking about psychological safety.
-
-The [paper](https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Group_Performance/Edmondson%20Psychological%20safety.pdf) that Amy Edmondson published in Administrative Science Quarterly in 1999 is the study that formally established the concept of team psychological safety. (The paper itself credits Schein and Bennis's 1965 work as its root.) It defines team psychological safety as a shared belief that the team is safe for interpersonal risk taking. Saying you do not know, voicing dissent, and admitting a mistake all fall under that. The paper surveyed 51 teams at a manufacturing company and showed that psychological safety is associated with learning behavior, and that learning behavior mediates between psychological safety and team performance.
-
-But the sentence I found most practical in that paper was the sentence immediately after the definition.
-
-::::quote
-:::translation
-In most cases this belief remains tacit: it is taken for granted, and neither the individual members nor the team as a whole give it direct attention.
-:::
-
-:::original
-For the most part, this belief tends to be tacit—taken for granted and not given direct attention either by individuals or by the team as a whole.
-:::
-::::
-
-This belief is usually tacit, and neither individuals nor the team give it direct attention.
-
-From here on this is my own conjecture. What the paper says stops at the belief being tacit; the prescription that you should therefore create a form is not in the paper.
-
-However, I have seen several times that something tacit does not become explicit through declaration. Saying “our team is a team where it is fine to ask about what you do not know” does not change much on its own.
-
-That is why I think the red card from the previous section matters. If you turn “I don't know” into a field inside a form, filling in that field becomes a procedure rather than courage.
-
-There is an obvious counterargument, of course. On an unsafe team, the red card field will simply stay empty. That is a fair point, and I have no intention of claiming this tool creates safety.
-
-If the field exists, at least the fact that it is empty becomes visible. It creates an opening to ask whether it is empty because nobody has an open question, or empty because it is hard to speak up.
-
-![The DDD community's Bounded Context Canvas template, with sections for purpose, strategic classification, ubiquitous language, assumptions, verification metrics, and open questions](3.jpg)
-
-The same idea has made its way into actual document formats. Look at the [Bounded Context Canvas](https://github.com/ddd-crew/bounded-context-canvas) created by the DDD community: it is a collaborative tool for designing and documenting a single context, and its fields are as follows. Name and purpose, strategic classification, domain roles, inbound and outbound communication. These are followed by **Ubiquitous Language**, business decisions, **Assumptions**, verification metrics, and **Open Questions**.
-
-There is a separate field for writing the shared language, one for writing assumptions, and one for writing open questions. The canvas's own description says that the act of writing the purpose forces fuzzy thinking to be stated clearly and puts the whole team on the same page.
-
-I think this is the most realistic approach to communication problems. Instead of trying to change people's attitudes, **you make a field for the things that are hard to say.** A good structure does not demand that people perform well; it makes performing well easy.
-
-## Communication that moves with performance
-
-Reading this far, one reaction is available: nice ideas, but isn't this ultimately just “communicate diligently”? And isn't that a personality trait?
-
-I thought that for a while too. But there is data on this part.
-
-When DORA addresses organizational culture, it borrows the sociologist Ron Westrum's typology: power-oriented pathological, rule-oriented bureaucratic, and performance-oriented generative. And [DORA's official documentation](https://dora.dev/capabilities/generative-organizational-culture/) summarizes their research findings this way.
-
-::::quote
-:::translation
-An organizational culture built on high trust, one that places weight on the flow of information, predicts how well software delivery performs.
-:::
-
-:::original
-organizational culture that is high-trust and emphasizes information flow is predictive of software delivery performance
-:::
-::::
-
-An organizational culture that is high-trust and emphasizes information flow is predictive of software delivery performance. The point is that communicating well does not stop at meaning the team atmosphere is good, but is a variable that moves together with performance.
-
-However, “predictive” must not be read as causal here. DORA's data comes from a survey in which the same respondents answered about both culture and performance, and it is a correlation at the organizational level. It remains possible that people satisfied with their organization rated both generously, and a prescription for how an individual should behave does not follow directly from a relationship at the organizational level.
-
-So this is as far as the material takes us: information flow is not only in the realm of preference, but also sits in a place that moves together with performance.
-
-The same document also lays out Westrum's three properties of good information: it answers the question the receiver needs answered, it is timely, and it is presented in a way the receiver can use effectively. It is worth noticing that all three set the standard at the receiver. The standard for good information flow is whether the receiver can use the information, rather than how much is shared.
-
-Google's Project Aristotle is another frequently cited source. According to [what was published on reWork](https://rework.withgoogle.com/intl/en/guides/understand-team-effectiveness), they studied 180 teams and ran more than 35 statistical models over hundreds of variables. Google put forward five factors affecting team effectiveness: psychological safety, dependability, structure and clarity, meaning, and impact. And the conclusion was that how the team worked together mattered more than who was on it.
-
-The official page states that it lists the five factors in order of importance and puts psychological safety first. But magnitude claims like “overwhelmingly number one,” which show up often in articles citing this research, are not on that page. Having an order and dominating the rest are different claims.
-
-So this post makes no claim about magnitude. If you want to argue for the importance of psychological safety, leaning on Edmondson's original paper from the previous section is the accurate move.
-
-## Back to the leader question
-
-Let us return to the article quoted at the start.
-
-While covering information gathering first, James Samuel says the methods from your individual contributor days stop working. As an individual contributor you hold the whole picture of your own work, but once you become responsible for people you can no longer use the old approach. So he names as a required capability the ability to filter out noise and synthesize information into a coherent picture of reality, because no manager can process everything.
-
-I felt this was the same point as Westrum's three properties of good information above. Rather than collecting a lot of information, it is about turning it into a usable form. And that is no different from what I am doing right now while handling requirements. Picking out the ambiguous parts of a spec's sentences, redrawing them as a breadboard to confirm, and leaving what I do not know as a red card is exactly the practice of filtering noise into a coherent picture.
-
-What the author says about decision making stayed with me too: waiting for certainty is itself a decision, and it carries a cost. Waiting until requirements become completely clear is no different. So the grounding criterion, sufficient for current purposes instead of perfectly understood, becomes the practical standard.
-
-## Closing thoughts
-
-Here is the summary.
-
-Cross-functional communication failures are usually not purely a matter of attitude. When an organization contains different contexts, the same word diverging is the default state, and being aligned is the exception that has to be maintained at a cost. The way that cost gets paid is shared language, and within it the developer's share is not transcribing requirements but watching for ambiguity and handing it back.
-
-But handing it back takes effort, and people try to minimize that effort. So instead of relying on willpower, I decided to use three things: checking first which mode this conversation is in, drawing the flow at the resolution between prose and mockup and handing it back, and building a field for what you do not know into the meeting format. None of the three demand that you fix your attitude; they make the right thing easier to do.
-
-I am not a leader yet, and I have not verified any of this from that seat. Some of it will not hold at a different team size or in a different organizational culture.
-
-However, one thing I feel confident about now is that the way I handle information later will be the way I handle requirements today, grown to scale, rather than something I learn anew. So these days I try to be less embarrassed than I used to be about asking “what do you mean by that?” in meetings.
-
-If you can think of one word from a recent meeting that you nodded along to without actually being sure about, I would suggest using that word one more time next time. Use it repeatedly and it will surface.
+If a word comes to mind that you nodded along to in a recent meeting but weren't actually sure about, I suggest using that word one more time next time. Use it repeatedly and it comes out.
 
 :::ref
 - [article] [Martin Fowler, Ubiquitous Language](https://martinfowler.com/bliki/UbiquitousLanguage.html)

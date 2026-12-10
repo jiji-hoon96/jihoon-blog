@@ -3,125 +3,96 @@ emoji: 🔎
 title: 'Seguindo 42 MB no painel Network'
 seoTitle: 'Chrome DevTools Network: rastreando 42 MB com Initiator'
 date: '2026-11-20'
+updatedAt: '2026-12-10'
 categories: frontend desempenho DevTools
-description: 'A página inicial do Toss Bank baixa 42 MB. Com Size e Initiator, encontrei 27 MB de PNGs originais baixados para ler um pixel da cor de fundo dos cartões.'
-keywords: 'Chrome DevTools painel Network, como usar a aba Network, Initiator stack assíncrona, Disable cache primeira visita, imagem loading lazy, Resource Timing transferSize, canvas getImageData CORS, otimização de transferência de imagens'
+description: 'A home do Toss Bank baixa 42MB. Com a linha de resumo, Size e Initiator do painel Network, vi que 27MB eram originais baixados para ler um único pixel.'
+keywords: 'Chrome DevTools painel Network, como usar a aba Network, Initiator stack assíncrona, Disable cache primeira visita, imagem loading lazy, canvas getImageData, otimização de transferência de imagens'
 locale: pt-BR
 translationOf: '261120'
-sourceHash: 8f08b24ecf0b534ca84a999273c72a6259371ad6dab883e0f3f3ed8bc21c53fe
+sourceHash: e8cbafab8273946892d797f358448be2d3145df3ad8eb3fca8d3cd80eb5106f0
 ---
-Neste artigo, vou rastrear até o fim a quantidade de dados transferida por uma página usando o painel Network do Chrome DevTools.
+Na primeira vez que você abre a home do Toss Bank, o navegador baixa 42MB. É bastante para uma única página web. Este texto é o registro de como segui de onde vinham esses 42MB usando só o painel Network das ferramentas de desenvolvedor do Chrome.
 
-Este artigo é para quem já abriu a aba Network para procurar uma API com falha, mas não sabe por onde começar para descobrir por que uma página é pesada. Seguindo a linha de resumo na parte inferior, a coluna Size e o Initiator, vou identificar até a linha de código a origem dos 42 MB da página inicial do Toss Bank. Nesse processo, também vou verificar uma requisição que `loading="lazy"` não conseguiu impedir e um caso em que o valor medido com Disable cache ativado difere do de uma primeira visita.
+Começando pelo resultado: dos 42MB, 27MB eram imagens baixadas para definir a cor de fundo dos cards. A página baixava as imagens originais inteiras só para ler a cor de um pixel na borda de cada imagem de card. Isso não aparecia olhando só o tamanho das imagens; só descobri depois de abrir um campo do painel Network chamado Initiator.
 
-No trabalho, abro o painel Network todos os dias para analisar o desempenho das telas, mas, quando o abro, acabo olhando sempre os mesmos itens. Por isso, decidi aplicar os painéis do DevTools, um por um, a um serviço real e examiná-los até o fim. Para começar, escolhi a página inicial do Toss Bank (`www.tossbank.com`), que qualquer pessoa pode acessar sem fazer login. Não tenho como saber por que o Toss Bank fez essas escolhas, então não vou julgá-las; trato apenas dos números exibidos pelo painel e de como eles surgem.
+Uso o painel Network todo dia no trabalho, mas, fora procurar chamadas de API que falharam, quase nunca olhava com atenção. Então decidi segui-lo do começo ao fim na home do Toss Bank (`www.tossbank.com`), que qualquer pessoa pode abrir sem login. Não tenho como saber por que o Toss Bank fez assim, então só falo do que o painel mostra.
 
-## Linha de resumo na parte inferior
+## A linha de resumo inferior
 
-Fiz as medições na faixa das 18h de 20 de novembro de 2026, iniciando o Chrome 157.0.8103.80 em modo headless. Abri a página com um perfil novo a cada vez, em uma janela de 1600x1000, e contei o que foi baixado durante 15 segundos, sem limitação de rede. Repeti a medição três vezes e obtive os mesmos valores até a segunda casa decimal de MB.
+Abra o painel Network e recarregue a página, e o rodapé do painel mostra quantos arquivos a página baixou e qual o tamanho deles. A home do Toss Bank deu 156 arquivos e 42MB.
 
-A página inicial do Toss Bank muda conforme as publicações e o feed; pela manhã do mesmo dia, um dos cartões era diferente e o total ficou 2 MB maior. Por isso, criei uma demonstração que reproduz a mesma estrutura em [jiji-hoon96/blog-labs](https://github.com/jiji-hoon96/blog-labs/tree/main/image-color-sampling) e também a medi mais adiante no artigo.
+Para ver só as imagens, clique em Img no filtro de cima. A linha de baixo passa a mostrar o total só das imagens. Eram 57 imagens, 40MB.
 
-Depois de abrir o painel Network e atualizar a página, o primeiro lugar para olhar é a linha mais abaixo. Na página inicial do Toss Bank, ela mostrou 156 requisições, `42,202 kB transferred` e `55,603 kB resources`. A [referência do painel Network](https://developer.chrome.com/docs/devtools/network/reference) explica que essa linha mostra a soma dos tamanhos transferidos e descompactados.
+Dos 42MB, 40MB são imagens, e os 2MB restantes são outros arquivos, como HTML, JavaScript e fontes. Por isso começo pelas imagens maiores.
 
-transferred é a quantidade que realmente passou pela rede, incluindo os cabeçalhos da resposta e o corpo compactado. resources é o tamanho descompactado; respostas carregadas do cache também são somadas com seu tamanho integral, mesmo que 0 bytes tenham passado pela rede. Por isso, resources é maior.
+A linha de baixo mostra dois tamanhos. transferred é o que de fato veio pela rede, e resources é o tamanho depois de descompactado. Neste texto quero saber quanto foi realmente baixado, então olho só transferred.
 
-Ao aplicar um filtro, essa linha passa a mostrar dois valores: “resultado do filtro / total”. Ao clicar em Img no filtro de tipo, os valores ficam `57 / 156 requests` e `40,450 kB / 42,202 kB transferred`. Imagens, que representam 37% das requisições, respondem por 96% do volume transferido. Por isso, começo por elas.
+A home do Toss Bank muda com frequência, então os números podem estar um pouco diferentes se você abrir agora. Os números deste texto foram medidos em 20 de novembro de 2026.
 
-Com o mesmo filtro, resources é 50,862 kB, pouco mais de 10 MB acima de transferred. Como PNG não é transferido com compactação, essa diferença vem quase toda de imagens carregadas do cache. Esse número vai aparecer de novo quando eu tratar de Disable cache.
+## A coluna Size
 
-![Na tela Network da página inicial do Toss Bank, com o filtro Img ativado e Size em ordem decrescente, o banner no topo aparece como solicitado por Parser, e a miniatura do cartão logo abaixo, por Script. 1 é o filtro Img, 2 é o cabeçalho da coluna Size em ordem decrescente, 3 são as duas linhas de Size da primeira linha tossbank-banner-web-Financial-sector.png, com 5,590 kB e 5,587 kB. 4 é o Initiator da mesma linha, (index):5 e Parser; 5 é o Initiator da segunda linha, bankfeed-gold-decline-cover.png, index-8989962b29fa3f03.js:1 e Script. 6 são as duas linhas de Size de logo-bank-mono-white.svg, com 1,616 kB e 2,140 kB. 7 é a linha inferior com 40,450 kB / 42,202 kB transferred; 8 é 50,862 kB / 55,603 kB resources](1.png?w=720)
+Com o filtro Img ligado, clique no cabeçalho da coluna Size para ordenar do maior para o menor. No topo estava o banner principal, e logo abaixo se agrupavam as miniaturas dos cards do feed.
 
-## As duas linhas da coluna Size
+![O painel Network da home do Toss Bank com o filtro Img ligado e ordenado por Size. O Initiator do banner no topo é Parser, e o das miniaturas de card logo abaixo é Script](1.png?w=720)
 
-Com o filtro ativo, clique no cabeçalho da coluna Size para ordenar dos maiores aos menores. Por padrão, a coluna Size tem uma linha. Clique no ícone de engrenagem na extremidade direita da barra de ferramentas do painel Network, acima da linha dos filtros, e ative Big request rows para que ela passe a ter duas linhas. Segundo a referência, a linha superior mostra o tamanho combinado dos cabeçalhos e do corpo enviados pelo servidor; a inferior, o tamanho descompactado.
+Os dois eram originais muito maiores do que o tamanho em que são desenhados na tela. O original do banner principal tem 5120x2800, mas na tela é desenhado em 1600x1000. O original da miniatura de card tem 3200x2160, mas na tela é desenhado em 302x170. Mesmo considerando uma tela que desenha o dobro de pixels, como uma Retina, o card só precisa de 604px de largura, e mesmo assim baixa uma imagem de 3200px.
 
-O banner superior, `tossbank-banner-web-Financial-sector.png`, tem 5,590 kB na linha de cima e 5,587 kB na de baixo, quase o mesmo valor. PNG é um formato já compactado, então o servidor não compactou a resposta novamente, e não havia `content-encoding` nos cabeçalhos da resposta.
+Também chamou atenção um SVG de logo com 2MB. Era porque dentro do arquivo havia dois PNGs embutidos em base64.
 
-Os 3.7 kB restantes não podem ser explicados apenas pelos cabeçalhos. Essa resposta veio por HTTP/2, que divide o corpo em quadros (com tamanho máximo padrão de 16 KB) e adiciona um cabeçalho de 9 bytes a cada quadro. O Chromium também contabiliza esses cabeçalhos de quadro entre os bytes recebidos ([`spdy_session.cc`](https://github.com/chromium/chromium/blob/main/net/spdy/spdy_session.cc)). Dividindo 5.6 MB em quadros de 16 KB, temos pouco mais de 340 quadros; só os cabeçalhos dos quadros somam cerca de 3 kB. Ao acrescentar os cabeçalhos da resposta, a conta fecha.
+Até aqui é uma história comum de otimização de imagens. Mas a coluna Initiator mostra que as miniaturas dos cards não foram pedidas pelo `<img>` da tela, e sim por JavaScript.
 
-Já o logo `logo-bank-mono-white.svg` mostra uma diferença: 1,616 kB na linha de cima e 2,140 kB na de baixo. Como SVG é texto, foi transferido compactado com gzip. Como o arquivo contém duas imagens PNG em base64, o logo chegou a 2 MB.
+## A coluna Initiator
 
-No topo da lista ordenada estão o banner superior e as miniaturas dos cartões do feed. Os três banners grandes têm originais de 5120x2800 e são exibidos na tela em 1600x1000. As miniaturas dos cartões que começam com `bankfeed-` têm originais de 3200x2160 e são exibidas em 302x170. Mesmo considerando uma tela Retina, que renderiza cada pixel CSS como dois pixels físicos (proporção de pixels do dispositivo 2), o banner recebe 5,120 px para uma largura necessária de 3,200 px, e o cartão, 3,200 px para 604 px. Confirmei as dimensões originais lendo `naturalWidth` na página.
+A coluna Initiator mostra quem criou a requisição. O banner diz Parser. Isso significa que o navegador, enquanto lia o HTML, encontrou uma tag `<img>` e fez a requisição.
 
-Também conferi o valor superior de Size com outra ferramenta. A quantidade transferida neste artigo é a soma de `encodedDataLength`, que o Chrome DevTools Protocol (CDP) fornece para cada requisição, e bate com a linha inferior até o byte.
+As miniaturas dos cards dizem Script. Isso significa que o JavaScript enviou a requisição enquanto rodava.
 
-Também é possível ler esses dados com JavaScript na página. Ao consultar a maior miniatura de cartão com `performance.getEntriesByType('resource')`, `transferSize` aparece 300 bytes acima de `encodedBodySize`. A [especificação Resource Timing](https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-transfersize) determina que se some um valor constante de 300 ao tamanho do corpo para não revelar o tamanho real dos cabeçalhos. Vi esse valor na imagem de outra origem porque a requisição usou CORS, e o servidor permitiu ambos, `access-control-allow-origin` e `timing-allow-origin`, com `*`.
+Os cards que aparecem na tela são claramente `<img>`, então por que Script? Clique na requisição e abra a aba Initiator, e aparece a ordem de chamadas do código por onde essa requisição passou.
 
-Olhando apenas para os tamanhos, parece uma história comum de otimização de imagens. Mas, ao observar também a coluna Initiator, vemos que as miniaturas dos cartões foram solicitadas por um script, e não pelo `<img>` exibido na tela.
+![A aba Initiator da mesma requisição. A ordem de chamadas que criou a requisição aparece dividida em três grupos: Image, setTimeout e await in fetch](2.png?w=720)
 
-## Initiator e pilha assíncrona
+Lendo de baixo para cima, temos a ordem em que tudo aconteceu. Uma função que esperava dados continua a execução (`await in fetch`), muda o estado e agenda um timer (`setTimeout`). Quando o timer dispara, a função `T` coloca o endereço numa imagem (`Image`). Clique em `index-8989962b29fa3f03.js:1` na primeira linha e o painel Sources abre esse código.
 
-A coluna Initiator mostra quem criou a requisição. Os valores listados na referência são Parser, Redirect, Script, Early Hints e Other. Na figura 1, o Initiator do banner é `(index):5` e Parser. O parser que estava lendo o HTML encontrou o `<img>` e fez a requisição. Já a miniatura do cartão `bankfeed-gold-decline-cover.png` mostra `index-8989962b29fa3f03.js:1` e Script. A requisição foi feita durante a execução de um script.
+## O original baixado para ler um pixel
 
-Se o cartão exibido na tela usa `<img>`, por que aparece Script? Clique na linha e abra a aba Initiator na tela de detalhes para ver a pilha de chamadas que criou a requisição.
+É isto que a função `T` faz.
 
-![Na aba Initiator da mesma requisição, a pilha de chamadas aparece dividida em três limites assíncronos: Image, setTimeout e await in fetch. 1 é a aba Initiator; 2 é o primeiro grupo, Image, com T.o, T e dois (anonymous), todos em index-8989962b29fa3f03.js. 3 é o grupo setTimeout, com main e batch, setData e fetch do bundle _app; 4 é o grupo await in fetch, com H, onSubscribe e subscribe](2.png?w=720)
+1. Baixa o original da miniatura do card com `new Image()`
+2. Desenha a imagem baixada num canvas do mesmo tamanho
+3. Lê um pixel perto do canto superior direito
+4. Usa essa cor como cor de fundo do card
 
-Os itens em negrito `Image`, `setTimeout` e `await in fetch` são limites assíncronos. Os frames abaixo de cada limite são as pilhas do instante em que aquela tarefa assíncrona foi agendada. Por isso, lendo de baixo para cima, temos a ordem cronológica.
+É um código que preenche o fundo do card com a cor da borda da miniatura. Mas, para ler um pixel, baixa o original inteiro de 3200x2160. Na primeira tela, 24 miniaturas foram baixadas assim, 27MB. São dois terços dos 40MB de imagens.
 
-1. Uma função chamada `fetch` espera os dados com `await` e depois retoma a execução (4). Esse nome não é o `window.fetch` do navegador, mas o nome de uma função dentro do bundle. `onSubscribe` e `subscribe` abaixo dela são quem chamou essa função.
-2. A função altera o estado com `setData` e, passando por `batch`, agenda um `setTimeout` (3).
-3. O temporizador dispara; depois de passar por frames `framework-*.js` que parecem ser internos do React, a função `T` define o `src` da imagem (2).
+![Diagrama da mesma imagem original pedida por dois caminhos. O img do card faz a requisição quando chega perto da tela, enquanto o new Image() do script pede as 24 de uma vez, desenha cada uma num canvas e lê um pixel](3.png?w=720)
 
-O limite superior, `Image`, marca o instante em que o script definiu `src` no elemento de imagem. Como o navegador emite a requisição separadamente logo depois, Initiator mostra a pilha daquele instante. Só esse nome não permite distinguir entre um `<img>` no DOM e um `new Image()`. Para saber qual é o caso, é preciso abrir o código.
+O problema não é só a quantidade baixada. Desenhar uma imagem de 3200x2160 num canvas do mesmo tamanho cria, pelas contas, uma imagem de cerca de 27MB na memória. E isso se repete para cada miniatura.
 
-Clique em `index-8989962b29fa3f03.js:1` na pilha para abrir aquela localização no painel Sources. Por padrão, Sources formata o arquivo descompactado (pretty print), então dá para ler até um bundle que esteja em uma única linha. O hash do bundle muda a cada publicação, mas seguindo o link de Initiator chegamos ao arquivo daquela versão. Baixei o mesmo arquivo e o li: uma função de callback que parece ser o effect do componente do cartão chama `T` usando o endereço da miniatura. A função `T` faz quatro coisas:
+## Requisições que o lazy não segurou
 
-1. Cria um `new Image()`, define `crossOrigin` como `"anonymous"` e insere o endereço do original da miniatura do cartão.
-2. Quando o carregamento termina, cria um canvas do mesmo tamanho da imagem.
-3. Desenha a imagem no canvas.
-4. Com `getImageData`, lê um pixel 20 px a partir da borda direita e 20 px abaixo do topo, e usa essa cor como fundo do cartão.
+O `<img>` dos cards tem `loading="lazy"`. Isso quer dizer: não baixe a imagem até ela chegar perto da tela. Mesmo assim, as 24 foram baixadas na primeira tela.
 
-`T` preenche o fundo do cartão com a cor das bordas da miniatura. Para ler aquele único pixel, baixa o arquivo PNG original inteiro. Na primeira tela, esse caminho baixou 24 miniaturas de cartão, totalizando 27.14 MB. Isso corresponde a dois terços dos 40.45 MB transferidos em imagens.
+Isso acontece porque o lazy só adia a requisição daquela tag `<img>`. Se o JavaScript pede o mesmo endereço por conta própria, ele é baixado na hora, independentemente do lazy.
 
-O processo fica assim em uma figura. Há dois caminhos que solicitam o mesmo original.
+Pelo critério do `<img>`, havia 12 cards que ainda não estavam na hora de baixar. [O Chrome baixa antecipadamente as imagens lazy quando elas entram nos 1,250px abaixo da tela](https://web.dev/articles/browser-level-image-lazy-loading), e esses cards ficam ainda mais abaixo. O script baixou esses 12, 17MB, antes da hora. Na tela de celular, os cards ficam um por linha e mais deles vão para fora da tela, então o que foi baixado antes subiu para 24MB.
 
-![Dois caminhos que solicitam o mesmo PNG original. O img do cartão com loading lazy faz uma requisição com Initiator Parser quando se aproxima da tela. O new Image() do script solicita todas as 24 imagens quando os dados do feed chegam, com Initiator Script, e desenha cada original recebido em um canvas do mesmo tamanho antes de ler 1 pixel com getImageData. Para um original de 3200x2160, o canvas tem cerca de 27.6 MB. A segunda requisição é 0 B quando o cache está ativado e é baixada novamente com Disable cache](3.png?w=720)
+O banner principal também baixava imagens que não aparecem. Na tela de celular ele baixava quatro banners de desktop, 10MB, e no desktop, quatro banners de celular, 1.4MB. Isso porque, mesmo escondido com `display: none`, o navegador baixa um `<img>` do mesmo jeito.
 
-Essa distinção aparece no Initiator do DevTools. Ela não aparece no Resource Timing da página. A miniatura baixada com `new Image()` também aparece com `initiatorType` igual a `"img"`. A especificação classifica as requisições geradas ao processar o `src` de um elemento img como `img`, e `new Image()` também cria um elemento img.
+## Números medidos com Disable cache
 
-## Canvas do tamanho original e CORS
+Ligando o Disable cache no painel Network, a página é baixada sem usar o cache. [A documentação do Chrome](https://developer.chrome.com/docs/devtools/network/reference) apresenta esse recurso como forma de emular quem visita pela primeira vez, por isso ele costuma ser ligado para medir o desempenho da primeira visita. Ao ligá-lo na home do Toss Bank e medir de novo, os 42MB subiram para 52MB.
 
-`T` define `width` e `height` do canvas com as dimensões originais da imagem. De acordo com a [especificação HTML](https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element), esses dois atributos determinam o tamanho do bitmap do canvas. Portanto, uma imagem de 3200x2160 cria um bitmap com 6.91 milhões de pixels. Com 4 bytes RGBA por pixel, são cerca de 27.6 MB. Como `drawImage` também precisa descompactar o PNG original, há outro bitmap decodificado do mesmo tamanho, e esse trabalho se repete para cada miniatura. O canvas é uma variável local dentro da função e existe por pouco tempo, até o GC liberá-lo.
+![Com o Disable cache ligado, as mesmas miniaturas são baixadas duas vezes, como Parser e como Script, e a transferência na linha de baixo sobe para 52MB](4.png?w=720)
 
-Esses valores foram calculados. Tentei medi-los pela memória do processo, mas os valores se distribuíam entre os processos de renderização e GPU, variavam a cada execução e não me permitiam identificar a diferença entre as variantes.
+Os 10MB a mais são as mesmas miniaturas baixadas duas vezes. Com o cache ligado, o `<img>` que vem depois reaproveita a miniatura que o script já baixou. Ligando o Disable cache, esse reaproveitamento também é bloqueado, e o mesmo arquivo é baixado mais uma vez. As linhas em que o mesmo nome de arquivo aparece duas vezes, como Parser e como Script, são esse caso.
 
-`crossOrigin="anonymous"` é necessário por causa de `getImageData`. A imagem vem de `static.toss.im`, uma origem diferente da página. A [especificação HTML](https://html.spec.whatwg.org/multipage/canvas.html#security-with-canvas-elements) impede que se leia, sem permissão, um canvas no qual foi desenhada uma imagem de outra origem e determina que `getImageData` lance `SecurityError` nesse estado. Com `crossOrigin`, a requisição usa CORS e, se o servidor permitir, o canvas pode ser lido. Essa permissão pode ser confirmada no cabeçalho de resposta `access-control-allow-origin: *` da aba Headers.
+Mas até quem visita pela primeira vez usa o cache dentro da mesma página. O cache está vazio, mas isso não quer dizer que não exista cache. Por isso, numa página que pede o mesmo arquivo duas vezes, o valor medido com o Disable cache ligado sai maior do que o de uma primeira visita real.
 
-## Requisições de script fora do lazy
+Para medir a primeira visita numa página assim, clique com o botão direito na lista de requisições, esvazie o cache com Clear browser cache e recarregue com o Disable cache desligado. Medindo assim, deu os mesmos 42MB de quando a página é aberta pela primeira vez.
 
-O `<img>` do cartão tem `loading="lazy"`. Mesmo assim, as 24 imagens são todas baixadas na primeira tela. O lazy só adia a requisição do próprio `<img>`. A [especificação HTML](https://html.spec.whatwg.org/multipage/urls-and-fetching.html#lazy-loading-attributes) define lazy como um estado que adia o carregamento até que certas condições sejam atendidas. Se um script solicita o mesmo endereço separadamente, essa requisição não tem relação com lazy.
+## Uma demo com a mesma estrutura
 
-Veja quanto o carregamento foi antecipado. Os 24 elementos `<img>` dos cartões com lazy estão entre 760 px e 3,411 px de posição no documento. Após 15 segundos, haviam sido carregados os 12 que chegavam até 1,896 px; os 12 abaixo, a partir de 2,275 px, não haviam carregado.
-
-Segundo o artigo sobre carregamento lazy do [web.dev](https://web.dev/articles/browser-level-image-lazy-loading), quando o Chrome estima que a conexão é 4G, ele baixa antecipadamente imagens lazy a até 1,250 px da viewport. Somando 1,250 px à altura da janela, 1,000 px, chegamos a 2,250 px, então o limite observado corresponde a esse critério. Os 12 cartões abaixo ainda não deveriam ser baixados como `<img>`, mas o script baixou primeiro 17.20 MB. A maior miniatura, com 5,376 kB, também está nesse grupo, na posição 2,654 px do documento.
-
-Essa proporção aumenta em uma tela de celular. Abri a mesma página com o user agent do iPhone e uma tela de 390x844; o total transferido foi praticamente igual, 42.17 MB. Como os cartões ficam um por linha, o número de cartões fora do limite de altura da janela mais 1,250 px aumentou para 19, totalizando 23.88 MB.
-
-Os banners superiores baixam imagens que não aparecem na tela por outro motivo, diferente de lazy. Na tela de celular, foram baixados quatro banners para desktop, totalizando 10.27 MB; no desktop, quatro banners para celular, totalizando 1.42 MB. Ambos os grupos ficam em áreas com `display: none` e contêm elementos `<img>` sem `loading`. Como a especificação HTML determina que as imagens sejam baixadas imediatamente por padrão, até os `<img>` ocultos são baixados.
-
-## Disable cache e requisições duplicadas
-
-Até aqui, fiz as medições com Disable cache desativado. A referência do painel Network chama a seção que explica essa caixa de seleção “Emulate a first-time visitor”. O painel Performance do Chrome 157 também diz ao lado dessa opção que ela simula uma experiência de rede semelhante à de uma primeira visita. Por isso, é comum ativar essa caixa de seleção ao medir uma primeira visita. Fiz isso e medi a página inicial do Toss Bank novamente.
-
-![Com Disable cache ativado, a mesma miniatura é baixada duas vezes, por Parser e Script, e o volume transferido aumenta para 52 MB. 1 é Disable cache marcado; 2 é bankfeed-ipo-reorganization-cover.png, que aparece em duas linhas: a superior tem Initiator (index):5 Parser, a inferior tem index-8989962b29fa3f03.js:1 Script, e ambas mostram 1,625 kB. 3 é a linha inferior com 50,391 kB / 52,148 kB transferred](4.png?w=720)
-
-O volume transferido subiu de 42.20 MB para 52.15 MB, um aumento de 9.95 MB. Desse total, 9.94 MB correspondem aos 12 elementos `<img>` dos cartões que estavam perto da tela e foram carregados. As outras sete requisições eram pequenos pedidos de preflight, não imagens.
-
-Na primeira visita com o cache ativado, esses 12 arquivos totalizaram 0 bytes. O script já havia baixado os mesmos arquivos, e as requisições posteriores dos `<img>` os reutilizaram. Com Disable cache ativado, o mesmo arquivo é baixado mais uma vez. Na figura 4, são as linhas em que o mesmo nome de arquivo aparece duas vezes, uma com Parser e outra com Script como Initiator. É também por causa desses 12 arquivos que, na linha de resumo inferior, resources era pouco mais de 10 MB maior do que transferred.
-
-Essa medição não permitiu confirmar qual cache reutilizou os arquivos. Um dos 12 aparecia como vindo do cache de disco nas informações da resposta; os outros 11 tinham 0 bytes sem indicação de cache. A resposta tinha `cache-control: max-age=86400` e nenhum cabeçalho `Vary`.
-
-As requisições CORS (`crossOrigin`) e as requisições comuns de `<img>` têm modos de credenciais diferentes. O [`resource.cc`](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/loader/fetch/resource.cc), que trata do cache de memória do Blink, diz que uma requisição é baixada novamente se o modo de credenciais for diferente do da requisição anterior. Como exemplo, cita o caso em que o servidor retorna `Access-Control-Allow-Origin: *` e se misturam requisições CORS e sem CORS. Por outro lado, a opção de separar o cache HTTP por credenciais (`kSplitCacheByIncludeCredentials`) está desativada por padrão em [`net/base/features.cc`](https://github.com/chromium/chromium/blob/main/net/base/features.cc). Por isso, acredito que houve reutilização pelo cache HTTP, mas não confirmei isso com a medição.
-
-Uma primeira visita é feita por alguém com o cache vazio, não por alguém sem cache. Os arquivos baixados pela primeira vez são reutilizados imediatamente na própria página. Disable cache também impede essa reutilização; portanto, se uma página solicita o mesmo arquivo duas vezes, a medição com essa opção ativada resulta em um valor maior do que o de uma primeira visita.
-
-Para medir uma primeira visita nessa página, limpe o cache e atualize com a caixa de seleção desativada. Clique com o botão direito na lista de requisições do painel Network para encontrar Clear browser cache. Confirmei com o comando CDP equivalente: depois de abrir uma vez, limpar o cache e abrir novamente, o total foi 42.20 MB, igual ao da primeira abertura. Ao abrir novamente sem limpar, foi 0.16 MB.
-
-## Medir a mesma estrutura com uma demonstração
-
-A página inicial do Toss Bank continuará mudando depois da publicação deste artigo. Por isso, recriei a mesma estrutura usando materiais públicos. Ela baixa 24 imagens PNG de cartões de 3200x2160 de outra origem e coloca um `<img loading="lazy">` em cada cartão. Só o método de definir a cor de fundo do cartão muda entre três variantes. O código que lê a cor é este:
+A home do Toss Bank muda o tempo todo, então montei a mesma estrutura como [demo](https://github.com/jiji-hoon96/blog-labs/tree/main/image-color-sampling) e medi de novo. Ela tem 24 imagens grandes de card e só muda, de três jeitos, como a cor de fundo do card é definida. O código que lê a cor funciona do mesmo jeito que a `T` do Toss Bank.
 
 ```js
 async function sampleColor(src, x, y) {
@@ -143,25 +114,21 @@ async function sampleColor(src, x, y) {
 }
 ```
 
-- **Ler do original**: a estrutura é igual à do Toss Bank. Chama `sampleColor` com o original do cartão.
-- **Ler da miniatura**: chama a mesma função com uma miniatura de 64x43.
-- **Cor pré-calculada**: recebe a cor em JSON e a usa.
+- **Ler do original**: lê a cor da imagem original, como o Toss Bank
+- **Ler de uma miniatura**: lê a cor de uma miniatura pequena de 64x43
+- **Cor pré-calculada**: calcula a cor antes e recebe como JSON
 
-Nas mesmas condições (janela de 1600x1000, perfil novo, 3 execuções), o volume transferido nas três variantes foi 16.80 MB, 8.03 MB e 7.94 MB. Ler do original dobra o volume ao baixar também os 12 cartões distantes da tela. Ler da miniatura adiciona apenas os 98 kB de transferência das 24 miniaturas de 64x43.
+O volume baixado foi 16.8MB ao ler do original, 8.0MB ao ler de uma miniatura e 7.9MB com a cor pré-calculada. Ler do original baixa até os cards longe da tela, então dobra. Ler de uma miniatura pequena acrescenta só 0.1MB. Com o Disable cache ligado, só ler do original aumentou, para 24.7MB.
 
-Com Disable cache ativado, somente a variante que lê do original subiu para 24.73 MB. A variante da cor pré-calculada permaneceu em 7.94 MB porque não solicita o mesmo arquivo duas vezes. No painel Network, o Initiator também foi igual ao do Toss Bank: as 24 requisições para ler cores aparecem como Script, e as dos elementos `<img>` dos cartões, como Parser.
+## Resumo
 
-## Da linha inferior até uma linha de código
+Dos 42MB que a home do Toss Bank baixa, 40MB eram imagens, e 27MB disso eram imagens originais que o script baixou para ler um pixel da cor de fundo dos cards. Como essas requisições foram enviadas por JavaScript, o `loading="lazy"` não conseguiu segurá-las, e por isso até os cards longe da tela foram baixados na primeira tela.
 
-Dos 42.20 MB da primeira tela do Toss Bank, 40.45 MB eram imagens. Desses, 27.14 MB eram 24 PNGs originais baixados pelo script para ler um pixel da cor de fundo dos cartões. `loading="lazy"` adiou apenas as requisições dos `<img>` dos cartões; por isso, os 12 cartões distantes da tela, com 17.20 MB, também foram baixados na primeira tela. Se medir com Disable cache ativado, os mesmos arquivos são baixados duas vezes e o total chega a 52.15 MB.
+Foram poucos os recursos usados para descobrir isso. Vi o total na linha de resumo inferior, deixei só as imagens com o filtro Img e ordenei por Size para ver as maiores primeiro. Até ali, só dava para saber que as imagens eram grandes. Por que eram baixadas, só descobri depois de abrir o Initiator.
 
-Para chegar a essa conclusão, usei poucas funções. Conferi o volume transferido total na linha de resumo inferior, filtrei por tipo para identificar o que era mais pesado, ordenei Size para inspecionar os maiores primeiro, separei os responsáveis pelas requisições com a coluna Initiator e, pela pilha assíncrona da aba Initiator, cheguei ao código. A coluna Size só me mostrou que as imagens eram grandes; que as miniaturas dos cartões eram baixadas por um script, só descobri depois de abrir o Initiator.
-
-No seu serviço, recomendo ativar o filtro Img e ordenar por Size, ou inserir `larger-than:500k` na caixa de filtro para deixar somente as respostas grandes; depois, confira se o Initiator das linhas no topo é Parser ou Script. Se for Script, `loading="lazy"` e `srcset` não se aplicam a essa requisição. Se precisar ler uma cor da imagem, como medi na demonstração, pré-calcular a cor e enviá-la como dado ou lê-la de uma miniatura pequena já reduz pela metade o volume baixado. E, ao medir uma primeira visita, confira primeiro se a página solicita o mesmo arquivo duas vezes. Se solicitar, abra um navegador com o cache limpo em vez de ativar Disable cache.
-
-Este é o primeiro artigo de uma série em que vou aplicar os painéis do DevTools, um por um, a serviços reais. No próximo artigo, vou usar Waterfall e a aba Timing do mesmo painel Network para ver onde o tempo de uma requisição é gasto.
+No seu serviço também, eu gostaria que você ligasse o filtro Img, ordenasse por Size e visse se o Initiator das imagens do topo é Parser ou Script. Se for Script, nem `loading="lazy"` nem `srcset` funcionam nessa requisição.
 
 :::ref
-- [docs] [MDN, Permitir o uso de imagens e canvas entre origens](https://developer.mozilla.org/en-US/docs/Web/HTML/How_to/CORS_enabled_image)
-- [docs] [Chrome DevTools, Inspecionar atividade de rede](https://developer.chrome.com/docs/devtools/network)
+- [docs] [MDN, Allowing cross-origin use of images and canvas](https://developer.mozilla.org/en-US/docs/Web/HTML/How_to/CORS_enabled_image)
+- [docs] [Chrome DevTools, Inspect network activity](https://developer.chrome.com/docs/devtools/network)
 :::

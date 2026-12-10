@@ -3,45 +3,37 @@ emoji: ⚛️
 title: 'Mastering React Fiber'
 seoTitle: 'React Fiber: Architecture and Concurrent Rendering'
 date: '2025-05-20'
-updatedAt: "2026-10-08"
+updatedAt: '2026-12-10'
 categories: frontend React
-description: "A source-based look at React Fiber: Stack Reconciler, Fiber nodes, double buffering, Lanes, the Work Loop, render and commit, and Concurrent Features."
+description: "Why React Fiber exists and how a Fiber node lets rendering pause and resume, traced through React source: two trees, Lane priority, render and commit."
 keywords: "React Fiber, React Fiber architecture, Stack Reconciler, Concurrent Mode, React 18 concurrency, useTransition, useDeferredValue, Suspense, React rendering, React source code analysis, Virtual DOM, Reconciliation, Lane priority, frontend interview"
 locale: en
 translationOf: '250520'
-sourceHash: 1039e3abf03bd95d1a4c92769a8d943ec322654e829b103bedb8c5a911f64a40
+sourceHash: 9a6857635a923c99cb623b6747ab4619fa8e1e0566aef7c76765ba9bada82f0c
 ---
 
-In this post, I want to talk about the Fiber architecture, which could be called the heart of React.
+If you've picked up React recently, you've most likely heard the term "Fiber" at least once. It comes up often in interviews, so the explanation "it splits work into units" may sound familiar. But many people don't really know why Fiber was introduced, how React worked before it, or how Fiber is designed.
 
-This is for frontend developers who know the one-line definition, "it divides work into units," but find it hard to explain how React actually implements it. By the end, you will be able to explain, with React's source code as evidence, why Fiber appeared, what a Fiber node looks like, and how double buffering, Lanes, and the Work Loop fit together to make Concurrent Features possible.
+This post walks through those three things by following the React source code. In one line: Fiber is a structure that turns rendering from recursion into a loop and writes down how far it got in an object called a Fiber node, so that rendering can pause and resume.
 
-When I first encountered React, I thought of the word "Fiber" as little more than a common interview question. I memorized a one-line definition—"it divides rendering into units of work and processes them"—and assumed that was the whole story. But once I began looking through React's actual source code, I realized that Fiber is not merely a concept. It is the runtime architecture that governs everything about React rendering.
+At first I also knew Fiber only as a common interview question, and thought the one-line definition was all there was to it. Only after digging into the source code did I realize that Fiber is the structure that drives React's entire rendering.
 
+## The Stack Reconciler before Fiber
 
-## Why Was Fiber Introduced?
+Up to React 15, the Stack Reconciler handled rendering. As the name suggests, it walks the component tree from top to bottom with recursive calls, so once rendering started, it couldn't stop until it reached the end of the tree.
 
-To answer this question, we first need to understand the problems in the world before Fiber: the **Stack Reconciler**, which React used through version 15.
+That came with these limits.
 
-As its name suggests, the Stack Reconciler was a reconciliation engine based on recursive calls. It traversed the component tree recursively from top to bottom, and once rendering began, it could not stop until it had processed the entire tree. It was like being unable to hang up a phone call until the other person had finished speaking. (Imagine that they start a three-hour counseling session about their life and you cannot interrupt. Terrifying.)
+- **No pausing during rendering**: The whole tree had to be processed in one go, so on a complex screen the browser couldn't do anything else in the meantime
+- **No priorities**: Every update was handled the same way, whether it was a button click or a background data refresh
+- **Hard to keep up with animation**: For the screen to move smoothly, work has to finish within a single frame, and recursive rendering couldn't guarantee that
+- **The whole app stops on an error**: If an error happened anywhere in the tree, the whole app stopped
 
-More specifically, the Stack Reconciler had the following limitations.
+The React team thought about a new way of running work that could split it up, give it priorities, and pause and resume it when needed. What came out of that was Fiber. The starting point of the design is the [react-fiber-architecture](https://github.com/acdlite/react-fiber-architecture) document written by Andrew Clark. (He seems to have joined the React team not long after writing it.)
 
-- **Rendering could not be interrupted**: Because the entire tree had to be processed at once, the main thread could be occupied for tens or hundreds of milliseconds in a complex UI
-- **No concept of priority**: Whether a user clicked a button or background data was updated, every update was processed in the same way
-- **Poor handling of animations and gestures**: Maintaining 60 fps requires all work to finish within roughly 16 ms per frame, something recursive rendering could not guarantee
-- **One error could halt the entire app**: An error anywhere in the component tree could stop the whole application
+## How Stack and Fiber differ
 
-To overcome these limitations, the React team considered a new execution model that could split up work, assign priorities, and pause and resume when necessary. The result was React Fiber.
-
-Andrew Clark's [react-fiber-architecture](https://github.com/acdlite/react-fiber-architecture) document captures the core ideas behind this design and is the most important reference for understanding Fiber. (It appears that he joined the React team not long after writing it.)
-
-
-## Stack vs Fiber
-
-So how do the Stack Reconciler and Fiber Reconciler differ at the code level?
-
-### The Recursion-Based Stack Reconciler
+The Stack approach dives straight into a recursive call when it meets a child component.
 
 ```jsx
 function renderComponent(component) {
@@ -50,20 +42,13 @@ function renderComponent(component) {
 }
 ```
 
-With the Stack approach, encountering a child component leads immediately into a recursive call. The problem is that this approach depends directly on JavaScript's call stack. As recursive calls deepen, frames accumulate on the call stack, and the browser's main thread cannot do anything else until every one of those frames has been resolved.
-
-Simply put, the browser is completely unable to move until the call stack is empty.
+Recursive calls pile up on JavaScript's call stack. When the tree is deep, the call stack gets deep, and until all those calls finish, the browser's main thread can't do anything else. That's why the screen freezes when rendering goes deep. You can see it in the video below.
 
 <video width="640" height="480" controls>
   <source src="/content/250520/stack.mov" type="video/mp4">
 </video>
 
-The video above shows the main thread being completely blocked while the Stack Reconciler renders.
-
-
-### The Iteration-Based Fiber Reconciler
-
-Fiber replaced recursion with an iterative loop. In place of the call stack, it implements its own virtual stack in memory. Each Fiber node is effectively a "stack frame," and because these nodes exist as JavaScript objects in heap memory, work can be paused at any point and resumed later.
+Fiber turned recursion into a loop. The "how far have I gotten" that used to be left to the call stack is written into a plain object called a Fiber node. An object stays around even after a function call ends, so work can pause at any time and resume from that node.
 
 ```jsx
 function performWork(deadline) {
@@ -74,41 +59,33 @@ function performWork(deadline) {
 }
 ```
 
-The code above illustrates Fiber's early conceptual model. The `while` loop processes only one unit of work at a time and, when time runs short, exits the loop and returns control to the browser.
-
-That example, however, uses `requestIdleCallback` only to illustrate the concept; React does not actually use it. This API is called only during idle periods that the browser decides on, so in my view, on a page whose main thread is busy, React's work can keep getting pushed back. React's Scheduler package therefore schedules the next macrotask with `MessageChannel` to continue its work, returning control to the main thread in between. Why it passed over `setTimeout` in favor of `MessageChannel` is covered separately in [Why React Uses MessageChannel](/250515).
+The `while` loop handles one unit of work at a time, and when time runs short it exits the loop and hands the turn back to the browser. That's how React can respond to user input like button clicks even in the middle of rendering.
 
 <video width="640" height="480" controls>
   <source src="/content/250520/fiber.mov" type="video/mp4">
 </video>
 
-With Fiber, React can respond immediately to user events such as button clicks and typing even during rendering. Breaking work into small pieces gives the browser room to breathe.
+This code uses `requestIdleCallback` to show the concept; real React doesn't use this function. It's only called when the browser is idle, so on a page where the main thread is busy, React's work could keep getting pushed back, as I see it. In practice, React's Scheduler package schedules the next piece of work with `MessageChannel`. I wrote up why separately in [Why React uses MessageChannel](/250515).
 
-If you want to experience the difference firsthand, click <a href="https://animated-lollipop-2b6cbb.netlify.app/" target="_blank" rel="noopener noreferrer">here</a>. You can see how the Stack Reconciler and Fiber Reconciler behave differently.
+If you want to compare how the two approaches behave yourself, click <a href="https://animated-lollipop-2b6cbb.netlify.app/" target="_blank" rel="noopener noreferrer">here</a>.
 
-These are precisely the core goals of Fiber that Andrew Clark emphasized in his document.
+Andrew Clark's document sums up Fiber's goals like this.
 
-- Pause work and return to it later
-- Assign priority to different types of work
-- Reuse previously completed work
-- Abort work that is no longer needed
+- Pause work and come back to it later
+- Assign different priorities to different kinds of work
+- Reuse work that's already done
+- Throw away work that's no longer needed
 
+## The structure of a Fiber node
 
-## Inside a Fiber Node
-
-At this point, one question naturally comes to mind: "So what does a Fiber node look like internally?"
-
-The React team does not provide separate official documentation for Fiber's internal implementation. However, its structure can be understood through Andrew Clark's react-fiber-architecture document and React's actual source code (`ReactFiber.js`).
-
-I like to compare a Fiber node to a work order. When a product is assembled in a factory, each work order specifies what kind of part it is, what materials it uses, which task comes next, and what its priority is. A Fiber node works in much the same way.
-
+A Fiber node is an object that records, for one component, "what, how far, and how urgently" it needs to be processed. The React team hasn't documented the internal structure officially, so we'll look at only the main fields, using Andrew Clark's document and the React source code (`ReactFiber.js`).
 
 ### ReactElement and FiberNode
 
-To understand Fiber, you must first distinguish **ReactElement** from **FiberNode**. They are often confused, but they are completely different things.
+First we need to tell ReactElement and FiberNode apart. They're often confused, but they do different jobs.
 
 ```ts
-// ReactElement — React.createElement()가 반환하는 가벼운 객체
+// ReactElement: React.createElement()가 반환하는 가벼운 객체
 export interface ReactElement {
   type: string | Function; // 문자열(HTML 태그) 또는 함수(컴포넌트)
   props: {
@@ -121,31 +98,22 @@ export interface ReactElement {
 }
 ```
 
-A ReactElement is only a blueprint for the UI. It is a request saying, "Render this component with these props," and contains no actual rendering logic or state.
+A ReactElement is just a blueprint saying "draw this component with these props". It holds no state and no rendering progress.
 
-By contrast, a FiberNode is the runtime unit of work that React creates internally from that blueprint. It contains fields that do not exist on a ReactElement, including `tag`, `stateNode`, `child/sibling/return`, `memoizedState`, `updateQueue`, and `lanes`.
+A FiberNode is the unit of work React builds from that blueprint. This is where the information needed to move rendering forward lives: state, links to children and parent, priority. Whether the component is a function, a class, or an HTML tag like `div` is also recorded as a number called `tag`, and React looks at this value to decide what to do.
 
-When React examines a ReactElement's `type` and creates a FiberNode, it determines the tag value.
+### type and key
 
-- If `type` is a function with `prototype.isReactComponent` → `tag = ClassComponent(1)`
-- If `type` is a function → `tag = FunctionComponent(0)`
-- If `type` is a string (such as `"div"`) → `tag = HostComponent(5)`
+`type` is the first value React looks at when comparing with the previous render.
 
+- If it was a `div` before and is a `div` again, React reuses that Fiber node and only changes the props
+- If it was a `div` before and is now a `span`, React throws away the old Fiber and makes a new one
 
-**tag** is a numeric constant indicating the kind of FiberNode. It is defined in `ReactWorkTags.js`, and there are more than 25 tags, including `FunctionComponent(0)`, `ClassComponent(1)`, `HostRoot(3)`, `HostComponent(5)`, and `HostText(6)`. React uses this tag value in `beginWork` to decide which processing logic to run.
-
-
-**type** plays a central role in reconciliation. When React compares a Fiber from the previous render with a new element, type is the very first thing it checks. (The value is passed directly from the ReactElement to the FiberNode.)
-
-- If it was a `div` before and is still a `div`, React reuses that Fiber node and updates only its props
-- If it was a `div` before but has changed to a `span`, React discards the old Fiber and creates a new one
-
-**key** is also passed from the ReactElement to the FiberNode and is used primarily when rendering lists (arrays). Without a key, React cannot accurately determine where each item moved when the order of list items changes. This can cause unnecessary DOM operations or unintentionally preserve or lose a component's internal state.
-
+`key` is mainly used when rendering lists. Without keys, when the order of items changes, React can't tell which item went where. Then it may change the DOM more than necessary, or a component's state may stay with the wrong item or disappear.
 
 ### child, sibling, return
 
-This is the secret that lets React Fiber use iteration instead of recursion.
+These three fields are why Fiber can walk the tree without recursion.
 
 ```js
 function 부모() {
@@ -153,51 +121,38 @@ function 부모() {
 }
 ```
 
-**child** points to the first child element returned by the component's render. In the example above, that is `<자식1/>`. **sibling** means the next sibling with the same parent. The sibling of `<자식1/>` is `<자식2/>`. **return** points to the parent Fiber to return to once the current Fiber node has been processed. The return value of both `<자식1/>` and `<자식2/>` is `부모`.
+- **child**: Points to the first child. In the example above, the child of `부모` is `<자식1/>`
+- **sibling**: Points to the next sibling under the same parent. The sibling of `<자식1/>` is `<자식2/>`
+- **return**: Points to the parent to go back to once processing is done. The return of both `<자식1/>` and `<자식2/>` is `부모`
 
-The structure formed by these three fields is a tree represented as a singly linked list. In a conventional tree, keeping a child array (`children[]`) feels intuitive, but Fiber deliberately avoids doing so.
+A typical tree would hold its children in an array (`children[]`), but Fiber deliberately makes them a linked list that runs in one direction. With an array, when you pause and restart, you'd have to separately remember which child you got up to. With a linked list, you only need to remember the current node to carry on from there.
 
-Why? An array-based child structure requires an index for traversal, and after pausing and resuming, React would need to track separately how far it had progressed. With a linked list structure, remembering only the current node reference is enough to resume traversal at any time. This is the structural foundation that allows Fiber to support pausing and resuming naturally.
-
-React traverses nodes in depth-first search (DFS) order using this structure. It descends along `child` (beginWork); once it reaches a leaf node, it checks `sibling`; and when there is no sibling, it ascends along `return` (completeWork).
-
+React walks the tree depth-first with this structure. It goes down following child; when there's nowhere further down, it moves to sibling; and when there are no siblings either, it goes back up to the parent following return.
 
 ### pendingProps and memoizedProps
 
-**pendingProps** means the new props passed to a Fiber when its processing begins, while **memoizedProps** represents the previous props whose processing was completed in the prior render.
+`pendingProps` is the new props coming into this render, and `memoizedProps` is the props used in the last render.
 
-If these two values are identical, React can conclude that "nothing changed in this component" and reuse the previous rendering result. This is the core mechanism behind the **bailout optimization**.
+If the two are the same, React treats this component as unchanged and reuses the last result as is. Skipping like this is called a bailout.
 
-Similarly, memoizedState stores the Fiber's hook state, while updateQueue manages pending state updates (calls to setState) as a linked list.
+In the same way, `memoizedState` holds hook state, and `updateQueue` holds `setState` calls that haven't been processed yet. `stateNode` points to the actual target: the real DOM node for a tag like `div`, or the instance for a class component.
 
+## The current tree and the workInProgress tree
 
-### stateNode
+React keeps two Fiber trees: the current tree, which is what's drawn on screen now, and the workInProgress tree, which prepares the next screen.
 
-**stateNode** references the actual instance represented by a Fiber node.
+It's the same trick video games use to stop the screen from flickering. If you draw directly on the visible screen, the user sees a half-drawn screen. So you finish drawing the next screen somewhere out of sight and swap it in all at once. This is called double buffering.
 
-- For a **HostComponent** (div, span, and so on): the actual DOM node
-- For a **ClassComponent**: the class instance
-- For a **HostRoot**: the FiberRoot object
+React also makes every change in the workInProgress tree. When the work is done, the single line `root.current = finishedWork` swaps the two trees. That's why the screen the user sees doesn't break even if rendering stops halfway.
 
-This field serves as the bridge between Fiber's virtual world and the browser's actual DOM.
-
-
-## Double Buffering: The current and workInProgress Trees
-
-One essential concept that cannot be left out when discussing Fiber is **double buffering**.
-
-Think about game graphics. If a game draws pixels directly onto the current screen, users may see a partially drawn frame, a visual artifact known as flicker. To prevent this, game engines use two buffers. They draw the next frame completely in one buffer and, once it is ready, swap the buffer displayed on screen all at once.
-
-React Fiber uses exactly the same strategy.
+Nodes at the same position in the two trees point to each other through the `alternate` field.
 
 ```js
 currentFiber.alternate === workInProgressFiber;
 workInProgressFiber.alternate === currentFiber;
 ```
 
-The **current tree** is the Fiber tree currently reflected on screen. It represents the UI state the user is seeing, while the **workInProgress tree** is the Fiber tree being prepared in the background for the next render.
-
-The two trees reference each other through the `alternate` property. All changes are made in the workInProgress tree, and when the work is complete, the trees are swapped with a single line: `root.current = finishedWork`. The previous workInProgress becomes the new current, and the previous current is recycled as workInProgress for the next render.
+React doesn't create new Fiber objects on every render; it reuses last time's object linked through `alternate`.
 
 ```js
 function createWorkInProgress(current, pendingProps) {
@@ -222,28 +177,17 @@ function createWorkInProgress(current, pendingProps) {
 }
 ```
 
-Here is the key point: `stateNode` (the actual DOM node) is shared between current and workInProgress. Rather than creating new Fiber objects on every render, React reuses the existing alternate and updates only the fields that changed. This allows it to construct the tree efficiently without adding garbage collection (GC) pressure on every render.
+It creates new objects only on the first render, and after that just puts the changed values into the existing object. The real DOM node (`stateNode`) is shared by both trees. Since objects aren't created anew every time, the memory cleanup burden goes down.
 
-What if neither props nor state has changed? React can skip the entire subtree through the bailout optimization. If double buffering in games is a frame-level optimization, Fiber's double buffering enables optimization down to the component level.
+## Lane priority
 
+Fiber attaches a priority to each update and handles the urgent ones first. Lane is how that priority is represented.
 
-## pendingWorkPriority => Lanes
+Early Fiber represented priority as a single number. With a single number it was hard to do things like "pick just these updates and handle them first". So Andrew Clark introduced Lane in [PR #18796](https://github.com/facebook/react/pull/18796).
 
-How, then, does Fiber decide that one piece of work is more important than another?
+Lanes are like highway lanes. Each lane has a purpose, like a passing lane or a driving lane, and vehicles (updates) enter the lane that fits them. The traffic system (the scheduler) decides which lane's cars go first.
 
-### The Limits of expirationTime
-
-Early Fiber used a numeric priority called `pendingWorkPriority`, which later evolved into a single number called `expirationTime`. A nearer expiration time meant higher priority, but this approach had a fundamental limitation.
-
-A single number could not provide flexible grouping of the form "this update belongs to group A, while that update belongs to group B." For example, when user input and a Transition update occurred at the same time, the expirationTime-based approach could classify them only through range comparisons, limiting React's ability to selectively process particular updates.
-
-### Lane
-
-To solve this problem, Andrew Clark introduced the **Lane system** in [PR #18796](https://github.com/facebook/react/pull/18796).
-
-To understand Lanes, picture a highway. A highway has multiple lanes, each serving a different purpose. The first lane is for passing (urgent), the second for normal travel, and the shoulder for emergencies. Each vehicle (update) is assigned to the lane appropriate to its nature, and the highway management system (scheduler) decides which lane's vehicles should pass first.
-
-React's Lanes work the same way. Each update is assigned one bit (a lane), and bitwise operations are used to create and compare groups.
+React represents these lanes as single bits of a number.
 
 ```js
 // 각 업데이트는 하나의 lane(단일 비트)을 가진다
@@ -260,33 +204,28 @@ const SyncUpdateLanes = SyncLane | InputContinuousLane | DefaultLane;
 const isIncluded = (lane & lanes) !== 0;
 ```
 
-The system is designed so that 31 lanes fit into a 31-bit integer, taking advantage of the V8 engine's SMI (Small Integer) optimization. Integers of 31 bits or fewer are handled with pointer tagging in V8 and can be operated on directly on the stack without heap allocation. Among the major lanes, a lower bit means a higher priority.
+The further right the bit, the more urgent. To treat several updates as one group, you combine their bits with OR, and you check whether an update is in that group with a single AND. That lets React pick what to process next quickly.
 
-Thanks to this structure, React can decide which work to process first with a single bitwise operation. The `getNextLanes()` function selects the highest-priority lane group from `pendingLanes`, skips suspended lanes, and gives priority to retrying pinged lanes whose data has arrived, enabling sophisticated scheduling.
-
-Each lane is also assigned an expiration time to prevent **starvation**. Sync/InputContinuous is added to `expiredLanes` after 250 ms, and Transition after 5,000 ms, forcing synchronous processing. In other words, no matter how low its priority, work is never ignored forever. (If low-priority work were ignored forever, that would not be a priority system; it would be a discrimination system.)
-
+Low priority doesn't mean being pushed back forever. Each Lane has a set amount of time it can wait, and once that time passes, the work isn't postponed any more and is handled right away.
 
 ## Fiber's output
 
-Now that we have examined Fiber's structure, another question arises: how do these Fiber nodes turn into the actual DOM?
+The output in this section is a concept Andrew Clark's document uses to explain Fiber. There's no field called `output` in today's React source, but this explanation makes it easy to see how render results gather from the bottom up.
 
-The output represents concrete DOM node information that can be applied to the actual DOM. There is an important distinction here.
+Output is DOM node information that can be attached to the real DOM. Only HTML tags like `div` and `img`, that is, host components, produce this output.
 
 ```jsx
-// 사용자 정의 컴포넌트 — output 없음
+// 사용자 정의 컴포넌트: output 없음
 function 아바타() {
   return <img src="profile.jpg" />;
 }
 
-// 호스트 컴포넌트 — output 생성
+// 호스트 컴포넌트: output 생성
 <img src="profile.jpg" />
 <div className="프로필" />
 ```
 
-Only **host components** (div, span, img, and so on) create actual DOM nodes. The browser has no idea what `<아바타/>` is. A user-defined component is an abstraction, so it must ultimately be broken down into host components before the browser can understand it.
-
-Let us examine this process in more detail.
+The browser doesn't know what `<아바타/>` is. Components that users write have to resolve into HTML tags in the end before the browser can understand them. Let's look at it with the component below.
 
 ```jsx
 function 프로필() {
@@ -312,7 +251,7 @@ function 유저정보() {
 }
 ```
 
-The relationship between the Fiber tree produced by these components and their output is as follows.
+The Fiber tree and output these components produce look like this.
 
 ```
 프로필 (출력: 없음, 컴포넌트 함수)
@@ -332,36 +271,7 @@ The relationship between the Fiber tree produced by these components and their o
                  └─► p (출력: <p>개발자</p>)
 ```
 
-output is collected from the bottom up. DOM nodes are created first at the leaf (host) nodes.
-
-```js
-// 호스트 컴포넌트들이 실제 DOM 정보 생성
-img_fiber.output = createDOMElement('img', {
-  src: 'profile.jpg',
-  alt: '프로필'
-});
-
-h2_fiber.output = createDOMElement('h2', {}, '홍길동');
-p_fiber.output = createDOMElement('p', {}, '개발자');
-```
-
-Next, the parent host component collects the output of its children.
-
-```js
-// div 노드가 자식들의 출력을 수집
-유저정보_div_fiber.output = createDOMElement('div', {}, [
-  h2_fiber.output,  // <h2>홍길동</h2>
-  p_fiber.output    // <p>개발자</p>
-]);
-
-// 최상위 div가 모든 자식 출력을 수집
-프로필_div_fiber.output = createDOMElement('div', {className: '프로필'}, [
-  img_fiber.output,           // <img src="profile.jpg" alt="프로필">
-  유저정보_div_fiber.output   // <div><h2>홍길동</h2><p>개발자</p></div>
-]);
-```
-
-Finally, user-defined components pass their child's output through unchanged.
+Output gathers from the bottom up. The `img`, `h2`, and `p` at the very bottom produce DOM information first, and the `div` above them collects its children's output. User components have no output of their own, so they pass their children's output straight up.
 
 ```js
 // 사용자 정의 컴포넌트는 자식의 출력을 위로 전달
@@ -370,14 +280,9 @@ Finally, user-defined components pass their child's output through unchanged.
 프로필_fiber.output = 프로필_div_fiber.output;
 ```
 
+## Work Loop
 
-## Fiber Scheduling
-
-If Fiber's core value is that it can "divide work," where does that division actually happen? In the **Work Loop**.
-
-### Work Loop: The Heart of Fiber Traversal
-
-React rendering begins in the Work Loop defined in `ReactFiberWorkLoop.js`. React uses one of two Work Loops depending on the situation.
+The place where work actually gets split up is the Work Loop in `ReactFiberWorkLoop.js`. React uses two kinds of loops depending on the situation.
 
 ```js
 // 동기 렌더링: 중단 없이 모든 Fiber를 처리
@@ -395,14 +300,11 @@ function workLoopConcurrentByScheduler() {
 }
 ```
 
-Notice the difference between the two functions. `workLoopSync` runs unconditionally until `workInProgress` becomes `null`. By contrast, `workLoopConcurrentByScheduler` asks `shouldYield()` after each Fiber it processes and exits the loop when the Scheduler answers that it should yield.
+`workLoopSync` doesn't stop until there are no Fibers left. `workLoopConcurrentByScheduler` asks the Scheduler through `shouldYield()` after each Fiber it processes, and exits the loop when told to yield. The Scheduler answers based on whether 5ms have passed since this piece of work started.
 
-The Scheduler answers by checking whether 5 ms have passed since the current task started. Those 5 ms are not the size of a work slice but the threshold for the yield check, so if processing a single Fiber takes longer than that, the work is not split. The same file also contains `workLoopConcurrent`, which makes non-idle work such as Transition yield every 25 ms. But that function sits behind the `enableThrottledScheduling` flag, and the flag is off in every build of v19.3.0.
+It can stop here because the next Fiber to process remains in the `workInProgress` variable. The next time the loop runs, it carries on from that node.
 
-
-### performUnitOfWork
-
-`performUnitOfWork` processes a single Fiber node. The core of Fiber traversal is contained in this function.
+The function that processes a single Fiber is `performUnitOfWork`.
 
 ```js
 function performUnitOfWork(unitOfWork) {
@@ -418,12 +320,24 @@ function performUnitOfWork(unitOfWork) {
 }
 ```
 
-`beginWork` processes the current node and returns its first child. It then finalizes `pendingProps` as `memoizedProps`; if there is a child, processing moves to that child, and otherwise it calls `completeUnitOfWork`.
+`beginWork` processes the current node and returns its first child. If there's a child, that child is next; if not, `completeUnitOfWork` finishes this node. After finishing, it moves to the sibling if there is one, or up to the parent if not. This code is the order of walking along child, sibling, and return that we saw earlier.
 
+## Render Phase and Commit Phase
 
-### beginWork
+Fiber's rendering is split into two phases. The Render Phase calculates what needs to change, and the Commit Phase applies the result to the real DOM in one go. The calculation can pause; the applying doesn't.
 
-`beginWork` traverses Fiber nodes from top to bottom and performs the required computation at each node. It is defined in `ReactFiberBeginWork.js` and internally branches through a huge switch statement based on the Fiber's `tag`.
+Click the image below to see for yourself the order in which Fiber works.
+
+[![A visual demo showing the order React Fiber works in, step by step](/content/250520/2.png)](https://storied-centaur-55230f.netlify.app/)
+
+### Render Phase
+
+The Render Phase only calculates what changes the screen needs and doesn't touch the DOM. So no matter when it pauses and restarts, the user never sees a half-changed screen.
+
+The `beginWork` and `completeWork` we saw earlier handle this phase.
+
+- **beginWork**: On the way down, it does the work that fits the kind of Fiber and creates and links child Fibers. If props and context are the same as last time, it skips the whole tree below
+- **completeWork**: On the way up, it finishes things off. For an HTML tag it creates the DOM node, and it gathers the work to do at commit time toward the parent
 
 ```js
 function beginWork(current, workInProgress, renderLanes) {
@@ -450,205 +364,39 @@ function beginWork(current, workInProgress, renderLanes) {
 }
 ```
 
-The first thing it looks at is the bailout check at the top. If props and context are the same as before, `bailoutOnAlreadyFinishedWork` skips the entire subtree. This is one of the most important paths in React's performance optimization.
-
-The return value of `beginWork` is the first child Fiber. If a child exists, it becomes the next `workInProgress`; if not (`null`), execution enters `completeUnitOfWork`.
-
-
-### completeWork
-
-`completeWork` starts at a leaf node and finishes work while moving upward toward the parent.
-
-```js
-function completeUnitOfWork(unitOfWork) {
-  let completedWork = unitOfWork;
-  do {
-    // 1. completeWork로 현재 노드의 작업 마무리 (DOM 생성 등)
-    completeWork(current, completedWork, renderLanes);
-
-    // 2. 형제가 있으면 형제로 이동 (다시 beginWork 시작)
-    const siblingFiber = completedWork.sibling;
-    if (siblingFiber !== null) {
-      workInProgress = siblingFiber;
-      return;
-    }
-
-    // 3. 형제가 없으면 부모로 올라감
-    completedWork = completedWork.return;
-    workInProgress = completedWork;
-  } while (completedWork !== null);
-}
-```
-
-The main work performed in `completeWork` is as follows.
-
-- **For a HostComponent**: It creates the actual DOM node (`createInstance`) and appends the child DOM nodes. If the DOM already exists, it collects the changed props and stores them in `updateQueue`.
-- **`bubbleProperties()`**: It aggregates the children's flags into `subtreeFlags`. This information is used to optimize subtree skipping during the Commit Phase.
-
-To summarize the traversal: **descend along child (beginWork) -> after completing a leaf, move to sibling -> if there is no sibling, ascend along return (completeWork)**. This is Fiber's depth-first traversal order.
-
-
-### The Scheduler's Task Queues
-
-React's Scheduler package internally manages two min-heaps.
-
-```
-timerQueue (대기실)                    taskQueue (실행 대기열)
-┌──────────────────┐                  ┌──────────────────┐
-│ 아직 시작 시간이     │   startTime      │ 지금 실행 가능한     │
-│ 안 된 태스크들       │ ──경과 시──→      │ 태스크들           │
-│                  │                  │                  │
-│ 정렬: startTime   │                  │ 정렬: expiration  │
-│ (빠른 순)          │                  │ Time (임박한 순)   │
-└──────────────────┘                  └──────────────────┘
-```
-
-**taskQueue** is the queue of tasks that "can run right now." The smaller the `expirationTime` (= startTime + timeout)—that is, the closer expiration is—the sooner the task runs. **timerQueue** is the waiting room for tasks whose execution time has not yet arrived. The moment the current time passes startTime, a task moves into taskQueue.
-
-So how is the timeout that determines expirationTime chosen? Each update receives a distinct timeout based on its Priority Level.
-
-```
-우선순위          timeout        만료까지         예시
-─────────────────────────────────────────────────────────
-Immediate        -1ms          즉시 만료         flushSync
-UserBlocking     250ms         0.25초           클릭, 입력
-Normal           5,000ms       5초              일반 setState
-Low              10,000ms      10초             startTransition
-Idle             ~1,073,741,823ms  ~12.4일      오프스크린 렌더링
-```
-
-Immediate expires as soon as it is created. It receives top priority the instant it enters taskQueue. (Being born already expired is a rather melancholy fate.) UserBlocking uses 250 ms to match the threshold at which people perceive a response as slow (100–300 ms). If nothing happens within a quarter of a second after a click, users become frustrated. Normal's five seconds may seem generous, but it is a guarantee that the task will be processed even in the worst case. In practice, it runs as soon as preceding work finishes. Idle's roughly 12.4 days is effectively infinite. It runs only after all other work is complete. (People rarely leave a browser open for 12 days, so treating it as infinite is reasonable.)
-
-These timeout values also serve as a mechanism for preventing starvation. No matter how low the priority, once the timeout passes, the task expires and is forced to run. A constant stream of high-priority work therefore cannot cause low-priority work to be ignored forever.
-
-
-
-## Render Phase and Commit Phase
-
-We have now examined Fiber's structure and scheduling. Let us put the full flow together and see how all these pieces combine to update the actual UI.
-
-Fiber internally passes through two stages: the **Render Phase** and the **Commit Phase**. This separation is the core design that makes React's concurrency model possible. Click the image below to see Fiber's execution flow for yourself.
-
-[![An interactive demo that walks through React Fiber step by step, from the render phase to the layout phase, alongside the component tree and work stack](/content/250520/2.png)](https://storied-centaur-55230f.netlify.app/)
-
-
-### Render Phase
-
-The Render Phase is the stage that calculates which UI changes are needed. It has no actual effect on the DOM. Its most important characteristic is that it can be paused and resumed asynchronously.
-
-This stage operates primarily through `beginWork` and `completeWork`, which we examined earlier.
-
-In beginWork(fiber), React executes the appropriate logic for each Fiber type (FunctionComponent, ClassComponent, HostComponent, and so on). It then creates and connects child Fiber nodes. If props are the same as before, memoization can be used to skip the work (bailout).
-
-In completeWork(fiber), React prepares DOM creation work or effect information. Through `bubbleProperties()`, it aggregates the children's flags into `subtreeFlags` and fills in information while moving upward toward the parent.
-
-Because this phase does not modify the DOM directly, work can be stopped at any time and resumed later without exposing an incomplete UI to the user. This is the foundation of Concurrent Mode.
-
-
-### subtreeFlags
-
-During the Render Phase, each Fiber records required side effects as bit flags. Let us examine the major flags defined in `ReactFiberFlags.js`.
-
-- `Placement`: Insert a new node into the DOM
-- `Update`: A DOM property update is required
-- `ChildDeletion`: A child node must be deleted
-- `Ref`: A ref must be attached or detached
-- `Passive`: A useEffect callback must run
-- `Snapshot`: Run getSnapshotBeforeUpdate
-- `Callback`: Run a lifecycle callback
-
-Earlier versions of React (through approximately version 16) collected only Fibers with side effects using a linked list connected through `firstEffect` -> `nextEffect` -> `lastEffect`. However, this approach could retain references to unmounted Fibers, causing memory leaks, and made it difficult to process new patterns such as Suspense efficiently.
-
-Starting with React 17, this effect list was removed in favor of the subtreeFlags approach ([PR #19381](https://github.com/facebook/react/pull/19381)). During `completeWork`, `bubbleProperties()` aggregates child flags into the parent.
-
-```js
-function bubbleProperties(completedWork) {
-  let subtreeFlags = NoFlags;
-  let child = completedWork.child;
-  while (child !== null) {
-    subtreeFlags |= child.subtreeFlags;
-    subtreeFlags |= child.flags;
-    child = child.sibling;
-  }
-  completedWork.subtreeFlags |= subtreeFlags;
-}
-```
-
-The greatest advantage of this structure is that the Commit Phase can skip an entire subtree. If a Fiber satisfies `subtreeFlags & MutationMask === NoFlags`, there are no nodes anywhere in that subtree requiring a DOM change, so the whole subtree can be skipped. This optimization was impossible with the former linked-list approach.
-
+Because `completeWork` gathers the work to do, the Commit Phase can skip whole parts where nothing changed.
 
 ### Commit Phase
 
-The Commit Phase is the stage that applies the changes calculated during the Render Phase to the actual DOM. This phase is always synchronous; once it begins, it runs to completion without interruption. This prevents users from seeing a partially updated UI.
+The Commit Phase applies the calculated changes to the real DOM. So that the user never sees a half-changed screen, once it starts it doesn't stop until the end. The order is:
 
-Internally, the Commit Phase proceeds in the following detailed order.
+1. **Before changing the DOM**: It reads values like the scroll position from before the change. `getSnapshotBeforeUpdate` runs here
+2. **DOM changes**: It inserts, updates, and removes nodes. `componentWillUnmount` also runs at this point
+3. **Tree swap**: With `root.current = finishedWork`, the workInProgress tree becomes the current tree
+4. **Layout**: Based on the changed DOM, `componentDidMount`, `componentDidUpdate`, and `useLayoutEffect` run
+5. **Passive**: `useEffect` is scheduled separately and runs later. That way the browser can paint the screen first
 
-1. **Before Mutation Phase**: `commitBeforeMutationEffects()`
-   - Reads the current DOM state before changing the DOM, and the `getSnapshotBeforeUpdate` lifecycle runs here. At this point, the `current` tree still represents the state on screen, so information such as DOM scroll position and dimensions can be captured safely.
-2. **Mutation Phase**: `commitMutationEffects()`
-   - This is the stage where actual DOM manipulation happens, and new nodes are inserted, existing nodes are modified, and unnecessary nodes are removed. `componentWillUnmount` also runs here because `current` still points to the previous tree, allowing the previous state to be read.
-3. **Tree swap**: `root.current = finishedWork`
-   - This is the moment in double buffering when the workInProgress tree is promoted to the current tree. The swap happens after Mutation but before Layout because `componentWillUnmount` must read the previous tree, so it runs during Mutation, while `componentDidMount`/`componentDidUpdate` must read the new tree, so they must run during Layout.
-4. **Layout Phase**: `commitLayoutEffects()`
+There's a reason the tree swap sits between 2 and 4. `componentWillUnmount` needs to read the previous tree, and `componentDidMount` needs to read the new tree.
 
-   After DOM changes are complete, tasks based on the new DOM state run.
+## Features built on top of Fiber
 
-   - Run `componentDidMount` and `componentDidUpdate`
-   - Run `useLayoutEffect` callbacks
-   - At this point, `current` already points to the new tree, so reading the DOM returns updated values
-5. **Passive Effects** (asynchronous)
-   - `useEffect` cleanup and setup are scheduled separately and run asynchronously. Because they handle side effects that do not depend on DOM changes (such as data fetching and event subscriptions), they do not need to run synchronously, and running them asynchronously lets the browser paint the screen first.
+The concurrent features from React 18 onward all run on the structure we've seen so far.
 
+An update wrapped in `startTransition(() => setState(...))` gets a low-priority Transition Lane. If an urgent update like user input comes in during that render, React stops the render it was doing and handles the urgent one first. The stopped work only existed in the workInProgress tree, so the screen the user sees stays the same. With `isPending` you can tell it's not finished yet, so you can show a loading indicator.
 
-## Concurrent Features and Fiber
+`useDeferredValue` works on the same principle. The difference is that it's used on the side that receives a value, not the side that sends the update. For example, the text in a search box changes right away, and the list of search results is drawn later.
 
-Now let us use the Concurrent Features introduced in React 18 to see what kind of user experience Fiber's entire design—double buffering, Lane-based priority, and an interruptible Work Loop—actually enables.
+When a component inside `<Suspense>` waits for data, React goes up along return to find the nearest Suspense boundary and shows the fallback there. Meanwhile, sibling nodes can keep rendering. That's thanks to the linked list structure, which lets React move straight over to sibling.
 
-### useTransition
+## Wrapping up
 
-When `startTransition(() => setState(...))` is called, the update receives a `TransitionLane`. Fourteen TransitionLanes are assigned in round-robin fashion (one after another in sequence) to prevent collisions.
+React Fiber is a structure that turns recursion into a loop and writes down how far it got in an object called a Fiber node, so that rendering can pause and resume.
 
-Because TransitionLane has lower priority than SyncLane or DefaultLane, incoming urgent updates such as user input can interrupt transition rendering and be processed first. During that time, the `current` tree (the previous state) remains on screen while the transition proceeds in the workInProgress tree in the background.
+On top of that sit, one after another, a tree linked as a linked list, the approach of alternating between two trees, Lane priority, and a Render that can pause and a Commit that doesn't. All of them are there to respond to user input faster.
 
-This is where the value of double buffering shines. Interrupted transition rendering affects only the workInProgress tree, leaving the screen the user sees (the current tree) entirely intact.
+Fiber's internal implementation keeps changing with each React version, so the code in this post is also a snapshot of a particular point in time. But I think the idea of splitting work, assigning priorities, and pausing and resuming won't change going forward.
 
-The `isPending` flag indicates that the transition is not yet complete, making it possible to display a loading indicator or perform similar handling.
-
-
-### useDeferredValue
-
-On the initial render, `useDeferredValue(value)` returns the supplied `value` unchanged. On subsequent renders, if the current render is urgent, it returns the previous memoized value and schedules a new render with a TransitionLane. Like a Transition, the deferred render can be interrupted.
-
-Conceptually, it is similar to `startTransition`, but the difference is that it is applied on the receiving side of a value, rather than where an update is dispatched. A typical use case is updating the text in a search field immediately while deferring the rendering of the search results list.
-
-
-### Suspense
-
-When a component throws a Promise inside `<Suspense>`, `throwException` catches it and marks that Fiber as `Incomplete`. It then follows the `return` chain upward to find the nearest Suspense boundary and switches that boundary to display its fallback UI. When the Promise resolves, `markRootPinged` pings the relevant lane, and React renders the suspended subtree again.
-
-In Concurrent Mode, React can continue rendering the suspended component's sibling nodes, so a single data request does not block rendering of the entire tree. This is possible because Fiber's linked-list structure allows free movement to a sibling.
-
-
-### Streaming SSR and Selective Hydration
-
-React 18's `renderToPipeableStream` uses Suspense boundaries.
-
-- **Server**: When a Suspense boundary suspends, the server sends fallback HTML first and later streams the actual content in a `<script>` tag once the data is ready
-- **Client (Selective Hydration)**: Each Suspense boundary can be hydrated independently. If the user clicks an area that has not yet been hydrated, React uses `SelectiveHydrationLane` to hydrate that boundary first and then dispatches the event
-
-All of this is possible because each Suspense boundary is a Fiber node that can be scheduled independently. Ultimately, the central design of the Fiber architecture—"divide work, assign priorities, and pause/resume"—forms the foundation of these features.
-
-
-## Conclusion
-
-To summarize this article in one sentence, **React Fiber is an architecture that replaces recursion with iteration and moves the call stack into the heap, making rendering interruptible and resumable**.
-
-It combines many sophisticated designs to accomplish this, including a linked-list-based tree structure, double buffering, a Lane-based priority system, and a MessageChannel-based scheduler. All of these ultimately serve one goal: maximizing the responsiveness of the UI as experienced by the user.
-
-Of course, Fiber's internal implementation continues to change with each React release, and what this article covers is only a snapshot from a particular point in time. Still, I believe Fiber's core philosophy—"divide work, assign priorities, pause, and resume"—will remain unchanged.
-
-I hope this article has conveyed that React Fiber is not merely an interview keyword but the runtime architecture supporting every React feature. There may be no single correct interpretation, but I also hope readers will inspect the source code themselves and build their own understanding.
-
+I hope it came across that Fiber is much bigger than the one-line definition you memorize for interviews, and that it's the structure holding up React's features. I hope you, too, dig into the source code yourself and build up your own understanding.
 
 :::ref
 - [repo] [React source code, ReactFiberWorkLoop.js](https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactFiberWorkLoop.js)

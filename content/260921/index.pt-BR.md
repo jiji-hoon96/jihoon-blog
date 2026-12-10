@@ -3,27 +3,28 @@ emoji: 🪟
 title: 'overlay-kit'
 seoTitle: 'overlay-kit: modais declarativos em React e openAsync'
 date: '2026-09-21'
+updatedAt: '2026-12-10'
 categories: frontend React bibliotecas
-description: 'Trocar uma flag global isOpen por um await: o que ganhei, o que perdi e como funcionam por dentro os eventos, o reducer e o openAsync.'
+description: 'Troquei modais controlados por um store global por um único await. Depois li o código do overlay-kit para comparar JSX na chamada com abrir por chave.'
 keywords: 'overlay-kit, gerenciamento de estado de modais em React, interface declarativa, openAsync, useOverlay, modal com Promise, overlay React, nice-modal-react'
 locale: pt-BR
 translationOf: '260921'
-sourceHash: d6fdd491ede5eb3e36eee84d2e943b12fd2e9bb7d087a4646c02345739a8d092
+sourceHash: d2aedd220a07b1aa962b4ee538ad694b48a25bc39879da1f664ed3236140512a
 ---
 
-Neste post quero falar sobre interfaces que tratam overlays de forma declarativa.
+Este post é o registro de como corrigi o código dos modais de uma tela pela qual sou responsável no trabalho. Antes, se um modal estava aberto ficava guardado em um store global, e quem abria o modal o fechava diretamente. Mudei isso para abrir com uma única linha `await` e receber o resultado.
 
-Eu gosto de código declarativo. Abrir um overlay, fechá-lo e fazer trabalho assíncrono dentro dele é uma sequência que, na minha opinião, o próprio overlay deveria gerenciar. Quando quem chama guarda `isOpen` e fica ligando e desligando esse valor, o código que lida com o estado acaba em um lugar diferente do componente que o desenha.
+Enquanto corrigia, li até o código-fonte do [overlay-kit](https://github.com/toss/overlay-kit), que tem uma interface parecida. No caminho, aprendi duas coisas.
 
-Só que os modais das telas pelas quais eu era responsável na empresa eram exatamente o contrário. Se um modal estava aberto ficava em uma store global, quem chamava abria e quem chamava fechava. Quem chamava também escrevia o código que fechava o modal e os callbacks que recebiam o resultado. Por isso passei bastante tempo pensando em como levar isso para uma direção declarativa e reescrevi tudo.
+O que corrigi não foi onde o estado fica, e sim quem escreve o código que fecha o modal. E, quando você escreve o JSX do modal direto no ponto de chamada, como faz o overlay-kit, a leitura fica boa, mas o JSX que você passa é guardado como uma função e não pode ser alterado de fora. É também por isso que, ao reabrir com o mesmo id, o JSX novo que você passa é ignorado.
 
-Enquanto fazia esse trabalho, olhei o [overlay-kit](https://github.com/toss/overlay-kit). Era próximo da interface que eu buscava. Este post registra a interface declarativa do overlay-kit e como projetei o sistema de modais interno.
+Gosto de código declarativo. Acho que mostrar um modal, fechá-lo e fazer trabalho assíncrono dentro dele são tarefas que cabem melhor ao lado do modal.
 
-## O modal que eu guardava em estado
+## Modais guardados como estado
 
-No meu post sobre [gerenciamento de estado](/260518), usei a flag de abertura de um modal como o exemplo mais simples de estado local. Escrevi que é um estado usado dentro de um único componente, que o mundo externo não precisa nem tem o direito de conhecer. Continuo achando isso verdade. Mas assim que você tem dezenas de tipos de modal, eles se empilham uns sobre os outros e precisam devolver um valor para quem os chamou, esse estado não fica mais dentro do componente.
+No meu post sobre [gerenciamento de estado](/260518), usei se um modal está aberto como o exemplo mais simples de estado local. Escrevi que ele é usado só dentro de um componente e que quem está de fora não precisa nem tem o direito de saber dele. Mas quando há dezenas de tipos de modais, eles se empilham uns sobre os outros e precisam devolver resultados para quem os chamou, esse estado não fica dentro de um componente.
 
-O código que herdei mantinha a lista de modais abertos em uma store global. Como é código da empresa, o exemplo abaixo preserva a estrutura e troca os identificadores.
+O código que encontrei guardava a lista de modais abertos em um store global. É código interno, então o exemplo abaixo está com os nomes trocados e só mantém a estrutura.
 
 ```tsx
 const [openPopup, closePopup] = useModalStore(
@@ -42,27 +43,17 @@ const handleAddNote = useCallback(() => {
 }, [closePopup, openPopup, itemId]);
 ```
 
-Três coisas nesse código me incomodavam.
+Com esse código, para mostrar um modal, quem chamava precisava escrever três coisas: o código que abre, os callbacks que recebem o resultado e o código que fecha.
 
-### A função que abre sai de um hook
+A função de abrir precisa ser tirada do store, então só dá para obtê-la dentro de um componente. Por isso, para mostrar um modal em lugares que não podem usar hooks, como onde as respostas da API são interceptadas ou no router, era preciso passar essa função para baixo como argumento.
 
-Primeira: a função que abre precisa sair de um hook. `openPopup` e `closePopup` são valores selecionados da store, então só é possível obtê-los dentro de um componente. Isso significa que o código que abre um modal não consegue sair do componente. Para abrir um modal em algum lugar onde não dá para usar hooks, como um interceptador de respostas da API ou um guard de rota, você precisa repassar essa função como argumento.
+O resultado volta por dois callbacks, `onSubmit` e `onClose`. Se há algo a fazer depois de mostrar o modal, esse trabalho vai para dentro do callback, e se você mostra dois modais seguidos, acaba com um callback dentro de outro.
 
-### O resultado que volta por callbacks
+Fechar também é tarefa de quem chama. Quem abriu o modal lembra o tipo dele e o fecha com `closePopup(PopupType.ADD_NOTE)`. Por isso a mesma constante aparece três vezes em uma função. Se você escreve por engano a constante de outro modal, ela passa na checagem de tipos porque é do mesmo tipo, e o modal errado fecha.
 
-Segunda: o resultado volta por callbacks. Se a nota foi salva ou se a pessoa simplesmente fechou o diálogo chega por dois ramos distintos, `onSubmit` e `onClose`. Tudo o que você quiser fazer depois de abrir o modal vai para dentro de um callback. E se precisar abrir dois modais em sequência, surge um callback dentro de outro callback.
+## Uma interface que espera o resultado
 
-### A responsabilidade de fechar em quem chama
-
-Terceira: fechar é responsabilidade de quem chama. É quem chama que invoca `closePopup(PopupType.ADD_NOTE)`. Não é o modal que fecha a si mesmo; quem abriu o modal se lembra do tipo dele e o fecha. É por isso que a mesma constante aparece três vezes em uma só função.
-
-O que as três têm em comum é que abrir um único modal obriga quem chama a escrever três tipos de código: o que abre, o callback que recebe o resultado e o que fecha.
-
-Se decidir o que mostrar é tarefa de quem chama, aqui quem chamava carregava também tudo o que vinha depois. Em especial, `closePopup(PopupType.ADD_NOTE)` aponta o alvo com uma constante de texto. Escrever a constante de outro modal ainda passa na checagem de tipos porque pertence ao mesmo enum, e o modal errado é fechado.
-
-## Uma interface que espera um resultado
-
-Então, qual dessas três dá para eliminar? A resposta a que cheguei foi transformar a abertura de um modal em uma chamada de função e fazer essa função devolver uma Promise com o resultado.
+Minha correção foi abrir o modal com uma chamada de função e fazer essa função devolver, como Promise, o resultado final do modal.
 
 ```tsx
 const result = await openModalAsync('ADD_NOTE', { itemId });
@@ -71,17 +62,15 @@ if (result.reason !== 'confirmed') return;
 await saveNote(result.value);
 ```
 
-Três coisas mudaram. A função que abre virou uma função de módulo em vez de um hook, então pode ser chamada fora de um componente. O resultado virou um valor de retorno em vez de um argumento de callback, então o trabalho seguinte permaneceu dentro do fluxo da função que chama. E fechar passou a ser tarefa do próprio componente do modal.
+Com essa mudança, três coisas ficaram diferentes. A função de abrir virou uma função comum, não um hook, então pode ser chamada fora dos componentes. O resultado chega como valor de retorno, então o que vem depois pode ser escrito em seguida na mesma função. E o modal se fecha sozinho.
 
-Como o tipo de retorno é `Promise<ModalResult<V>>`, o fim do modal se concentrou em um único valor.
+Uma Promise só termina uma vez. Então tudo sobre como o modal terminou precisava caber nesse único resultado, e dividi `reason` em cinco casos: se o usuário confirmou, cancelou, só fechou, se foi substituído por um modal novo do mesmo tipo ou se foi fechado à força enquanto a tela inteira era limpa. Com um único verdadeiro ou falso, "cancelado" e "a tela inteira foi limpa" viram o mesmo valor, mas as telas que precisavam fazer limpeza tinham que diferenciar os dois.
 
-Uma Promise termina apenas uma vez. Resolver uma Promise já resolvida não faz nada, então todos os motivos pelos quais um modal pode terminar precisam caber nesse único valor. Por isso dividi `reason` em cinco casos: a pessoa confirmou, a pessoa cancelou explicitamente, fechou sem valor, foi substituído por um modal novo do mesmo tipo, ou foi encerrado à força em uma limpeza geral. Com um único booleano, "cancelado" e "a tela inteira foi desmontada" viram o mesmo valor, e nos fluxos que precisam de limpeza é necessário distinguir esses dois casos.
-
-Na direção oposta, se você nunca a encerra, quem chama espera para sempre. Nada acontece quando um callback não é chamado, mas um `await` simplesmente não retorna. Por isso, cada vez que surgia um novo caminho para remover um modal da tela, eu precisava verificar se aquele caminho também encerrava a Promise. A substituição e o encerramento forçado têm cada um o seu `reason` justamente por causa disso.
+Por outro lado, se a Promise nunca termina, quem chamou espera para sempre. Não chamar um callback não causa nada, mas um `await` fica travado. Por isso, sempre que surgia um novo caminho para tirar um modal da tela, eu precisava checar se esse caminho também terminava a Promise. É por isso que a substituição e o fechamento forçado têm cada um o seu próprio `reason`.
 
 ## O ponto de chamada do overlay-kit
 
-O ponto de chamada do overlay-kit, da toss, é assim.
+Abrir um modal no overlay-kit fica assim.
 
 ```tsx
 const confirmed = await overlay.openAsync<boolean>(({ isOpen, close }) => (
@@ -93,11 +82,9 @@ const confirmed = await overlay.openAsync<boolean>(({ isOpen, close }) => (
 ));
 ```
 
-Três pontos me pareceram uma boa interface.
+Vi três coisas boas nessa interface.
 
-### O tipo de modal no ponto de chamada
-
-O que abre está no ponto de chamada. A minha versão passa uma chave de texto, `'ADD_NOTE'`. Qual componente essa chave representa é o arquivo de registry que sabe: um arquivo com um único objeto que associa cada chave de texto à função `import()` que carrega aquele modal.
+Primeiro, o que vai abrir fica visível no ponto de chamada. No que eu fiz, você passa uma chave de texto, `'ADD_NOTE'`, e um arquivo separado sabe a qual componente essa chave corresponde. É um arquivo que junta cada chave com a função `import()` que carrega o modal correspondente.
 
 ```tsx
 export const modalImporters = {
@@ -107,27 +94,21 @@ export const modalImporters = {
 } as const;
 ```
 
-O overlay-kit escreve o JSX ali mesmo. Quem lê o código sabe o que vai aparecer sem precisar ir até aquele arquivo.
+O overlay-kit escreve o JSX ali mesmo, então quem lê o código sabe o que vai aparecer sem pular para outro arquivo.
 
-### O tipo do resultado no ponto de chamada
+Segundo, o tipo do resultado é definido no ponto de chamada. Em `openAsync<boolean>`, o `boolean` é ao mesmo tempo o tipo do valor passado para `close` e o tipo do resultado do `await`. Não é preciso declarar e registrar um tipo de resultado para cada modal.
 
-O tipo do resultado é decidido no ponto de chamada. O argumento de tipo de `openAsync<boolean>` é ao mesmo tempo o tipo do argumento de `close` e o tipo do resultado do `await`. Não é preciso declarar um tipo de resultado por modal e registrá-lo em uma tabela.
+Terceiro, fechar e remover são coisas separadas. `close` só muda `isOpen` para `false` e deixa o componente onde está. Quem de fato o remove é `unmount`.
 
-### A separação entre fechar e remover
+A [documentação oficial](https://overlay-kit.slash.page/ko/docs/guides/introduction) explica que o overlay continua na memória mesmo depois de `close` para que a animação de fechamento apareça. No que eu fiz, o modal sai da lista assim que fecha, então a animação de fechamento fica por conta do componente da biblioteca de UI.
 
-Fechar e remover são coisas separadas. O controller recebe quatro props: `overlayId`, `isOpen`, `close` e `unmount`. `close` coloca `isOpen` em `false` e deixa o componente onde está. `unmount` é o que de fato o remove. [O guia oficial sobre abrir e fechar overlays](https://overlay-kit.slash.page/ko/docs/guides/introduction) explica assim.
+## De overlay.open até o render
 
-> Essa diferença acontece porque, ao usar `close`, o overlay é mantido na memória para que a animação de fechamento possa ser exibida.
-
-A minha versão não tem essa distinção. Ao fechar, sai da lista imediatamente. Isso significa que eu estava deixando as animações de fechamento a cargo da biblioteca de componentes e que só lidava com telas em que isso era possível.
-
-## De overlay.open até a renderização
-
-Quando você gosta de uma interface, a pergunta seguinte é o que há dentro. Para uma única função de módulo desenhar um componente dentro da árvore do React, algo precisa ligar os dois lados.
+Gostei da interface, então li também como ela funciona por dentro. Fiquei curioso para saber como uma única função chamada fora dos componentes desenha um modal dentro da tela do React.
 
 ### Eventos e reducer
 
-`overlay.open` não muda o estado. Ele emite um evento.
+`overlay.open` não muda o estado diretamente. Ele envia um evento.
 
 ```ts
 // packages/src/event.ts
@@ -141,7 +122,7 @@ const open = (controller: OverlayControllerComponent, options?: OpenOverlayOptio
 };
 ```
 
-Quem recebe é o `OverlayProvider`. O provider guarda um `useReducer`, assina o evento e coloca `ADD` no reducer. O que merece atenção aqui é que `isOpen` entra como `false`.
+Quem recebe o evento é o `OverlayProvider` que envolve o app. O Provider guarda a lista de overlays com `useReducer` e, quando chega um evento, faz um `ADD` do novo overlay na lista. Nesse momento, `isOpen` é colocado como `false`.
 
 ```tsx
 // packages/src/context/provider/index.tsx
@@ -159,7 +140,7 @@ const open: OverlayEvent['open'] = useCallback(({ controller, overlayId, compone
 }, []);
 ```
 
-E, no frame seguinte à montagem do controller, ele despacha `OPEN` para colocar `isOpen` em `true`.
+Depois, no frame seguinte ao overlay ser montado na tela, ele envia `OPEN` para mudar `isOpen` para `true`.
 
 ```tsx
 // packages/src/context/provider/content-overlay-controller.tsx
@@ -170,40 +151,27 @@ useEffect(() => {
 }, [overlayDispatch, overlayId]);
 ```
 
-Aqui houve uma parte que não bateu com a minha expectativa.
+Como é uma função chamada fora dos componentes, imaginei que o estado também ficasse fora do React. Na verdade, ele fica no `useReducer` dentro do Provider, e a única coisa fora do React é um canal de eventos que não guarda estado. O overlay-kit também chegou a mover o estado para um store fora do React, mas [voltou atrás](https://github.com/toss/overlay-kit/issues/148) porque isso não combinava bem com Suspense. Só o ponto de chamada fica fora; o estado continua dentro do React.
 
-**O estado não fica fora do React.** Como é uma API que abre por meio de uma função de módulo, imaginei que a store também estivesse no nível de módulo, mas na verdade é um `useReducer` dentro do provider. A única coisa fora do React é o barramento de eventos, e ele não guarda estado. Os overlays são renderizados como irmãos ao lado dos `children` do provider. Ele não usa `createPortal` nem importa `react-dom`.
+Do lado de quem chama, é uma única linha `overlay.open()`, mas por dentro há uma ordem fixa: enviar o evento, fazer `ADD`, esperar um frame e então fazer `OPEN`. Uma interface declarativa não faz o código imperativo sumir; ela o leva para dentro da biblioteca.
 
-Há mais uma coisa que chama atenção. Do ponto de chamada é uma linha só, `overlay.open()`, mas por dentro é um procedimento com etapas definidas: emite um evento, despacha `ADD` no reducer, espera um frame e despacha `OPEN`. A interface declarativa não eliminou o código imperativo; apenas o moveu para dentro da fronteira.
+### A animação ao abrir e fechar
 
-### O lado que abre e o lado que fecha
+Esperar um frame antes de abrir e separar `close` de `unmount` vêm do mesmo motivo. Uma animação CSS só roda quando tanto a aparência inicial quanto a final são de fato desenhadas na tela. O [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_transitions/Using_CSS_transitions) também avisa que um elemento recém-adicionado é tratado como se estivesse na aparência final desde o começo.
 
-O `requestAnimationFrame` que acabamos de ver e a separação entre `close` e `unmount` da seção anterior parecem coisas distintas à primeira vista. Na prática são dois mecanismos que tapam as duas pontas da mesma restrição.
-
-Essa restrição é que uma transição CSS só roda quando tanto o estado inicial quanto o final são de fato renderizados. [O guia de transições CSS da MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_transitions/Using_CSS_transitions) alerta sobre elementos recém-adicionados ao DOM.
-
-> This is treated as if the initial state had never occurred and the element was always in its final state.
-
-A falha aparece de duas formas. Ao abrir não existe estado inicial, então nada roda; ao fechar o elemento some antes de o estado final ser pintado, então também não roda.
+Por isso, abrir e fechar pedem soluções diferentes.
 
 | | Ao abrir | Ao fechar |
 |---|---|---|
-| Problema | Não existe estado inicial | Some antes de pintar o estado final |
-| Solução | Montar fechado primeiro e abrir no frame seguinte | Manter montado, desligar só `isOpen` e remover depois |
-| Mecanismo | `ADD(isOpen: false)`, rAF, `OPEN` | `CLOSE`, animação, `REMOVE` |
-| Quem sabe o momento | A biblioteca | Quem usa |
+| Problema | Não há aparência inicial | Some antes de a aparência final ser desenhada |
+| Solução | Montar fechado primeiro e abrir no frame seguinte | Desligar só `isOpen` e remover depois |
+| Quem sabe o momento | A biblioteca | O usuário |
 
-A última linha explica por que o lado que fecha fica a cargo de quem usa. No lado que abre, a biblioteca conhece a constante: um frame basta. No lado que fecha, a biblioteca não tem como saber se a animação dura 200 ou 400 milissegundos.
+Para abrir, basta esperar um frame, então a biblioteca cuida disso. Para fechar, a biblioteca não tem como saber quanto tempo a animação leva, então o usuário precisa chamar `unmount` depois que a animação terminar.
 
-### O fechamento entregue como `unmount`
+### openAsync envolvido em uma Promise
 
-O que sustenta o lado que fecha está no reducer. `CLOSE` apenas inverte, dentro de `overlayData`, o valor `isOpen`, e não toca em `overlayOrderList`. O provider renderiza percorrendo essa lista, então o componente continua vivo enquanto permanecer nela. Ele só é desmontado quando `REMOVE` o tira de lá.
-
-Porém, o rAF nem sempre é necessário. O react-transition-group [não executa a transição de entrada na primeira montagem por padrão](https://reactcommunity.org/react-transition-group/transition). Ele a pula mesmo quando `in` já é `true`, e é preciso ativar `appear`. O rAF do overlay-kit muda `isOpen` de `false` para `true` depois da montagem, o que cobre esse caso.
-
-### Vinte linhas embrulhadas em uma Promise
-
-`openAsync` é uma camada fina que envolve `open`.
+`openAsync` é uma camada fina em volta de `open`.
 
 ```ts
 // packages/src/event.ts
@@ -225,27 +193,15 @@ const openAsync = async <T>(controller: OverlayAsyncControllerComponent<T>, opti
 };
 ```
 
-Tudo o que ele faz é trocar o `close` que chega ao controller. O `close` original não recebe argumentos; este recebe um, resolve a Promise com ele e depois chama o `close` original. É também por isso que o tipo do resultado é decidido no ponto de chamada. `T` é ao mesmo tempo o tipo do argumento de `close` e o tipo da Promise.
+Tudo o que ele faz é trocar o `close` passado para o modal. O novo `close` recebe um valor, termina a Promise e depois chama o `close` original. É também por isso que o tipo do resultado pode ser definido no ponto de chamada. `T` é ao mesmo tempo o tipo do valor passado para `close` e o tipo da Promise.
 
-Porém, essa estrutura tem uma brecha: a resolução só acontece quando `close` é chamado. Por isso, se você remover um overlay apenas com `unmount`, a Promise fica pendente para sempre. Está registrado na [issue #169](https://github.com/toss/overlay-kit/issues/169) e acho que precisa ser corrigido, e a issue continua aberta.
+Mas a Promise só termina quando `close` é chamado. Se você remove o overlay só com `unmount`, a Promise nunca termina. Esse problema foi levantado na [issue #169](https://github.com/toss/overlay-kit/issues/169) e continua aberto.
 
-O fato de o momento da resolução ser `close` também tem outro significado: não é quando a animação de fechamento termina, mas quando o fechamento começa. Isso não é problema em um fluxo que pede confirmação e depois chama uma API, mas em um fluxo que pede confirmação e depois abre o próximo modal, o segundo sobe enquanto o primeiro ainda está desaparecendo.
+Além disso, a Promise termina quando o fechamento começa, sem esperar a animação de fechamento acabar. Em um fluxo que recebe a confirmação e depois chama uma API, isso não importa, mas em um fluxo que recebe a confirmação e depois abre o próximo modal, o próximo sobe enquanto o anterior ainda está sumindo.
 
-### Onde o design deu uma volta completa
+## Reabrir com o mesmo id
 
-Segui o histórico de commits para explorar como o design chegou até aqui e descobri que essa estrutura mudou uma vez no meio do caminho antes de voltar ao que era. A 1.0 usava a mesma combinação de eventos e reducer de hoje. A 1.2.0 moveu o estado para uma store externa no nível de módulo, lida com `useSyncExternalStore`, e a 1.8.0 devolveu tudo para um reducer.
-
-O motivo da volta atrás está escrito na [issue #148](https://github.com/toss/overlay-kit/issues/148).
-
-> `useSyncExternalStore` resolves tearing issues, but it doesn't work well with suspense.
-
-Quando buscar dados dentro de um overlay o fazia suspender, o React avisava que um componente havia suspendido enquanto respondia a uma entrada síncrona. O objetivo original de migrar para uma store externa era permitir ler o estado do overlay sem um hook, e o PR da época diz claramente que o objetivo não foi alcançado da forma pretendida. No fim o objetivo foi resolvido com um hook e apenas o mecanismo de armazenamento voltou ao lugar de origem.
-
-O que levo desse registro não é uma conclusão, mas um critério. Colocar o estado fora do React libera de onde você pode chamar as coisas, ao custo de abrir espaço para sair de compasso com o agendamento do React. O overlay-kit deixou de fora apenas o ponto de chamada e manteve o estado dentro.
-
-## Ao reabrir com o mesmo id
-
-Algo me chamou atenção ao ler o reducer. Logo no começo de `ADD` existe este ramo.
+Lendo o reducer, encontrei um ponto estranho. Se você fecha e reabre com o mesmo id, ele joga fora o JSX novo que você passou e reabre o antigo do jeito que estava.
 
 ```ts
 // packages/src/context/reducer.ts
@@ -264,11 +220,9 @@ case 'ADD': {
   // ...
 ```
 
-Se você abre um overlay informando um `overlayId`, faz `close` e depois o abre de novo com o mesmo id, cai nesse ramo. Só que, nesse caso, em vez de usar o novo `action.overlay`, o estado retornado reaproveita o objeto `overlay` existente.
+Se você abre um overlay informando um `overlayId`, faz `close` e o reabre com o mesmo id, cai neste ramo. O estado devolvido aqui reaproveita o `overlay` antigo do jeito que está e não olha o `action.overlay` que acabou de chegar. O componente novo que você passou não é usado em lugar nenhum.
 
-Nada usa o `action.overlay` que acabou de chegar nem o `controller` dele.
-
-Ler não foi suficiente para me convencer, então clonei o repositório da biblioteca e escrevi um teste. Preparei dois componentes que desenham conteúdos diferentes e os abri em ordem com o mesmo id.
+Só lendo o código eu não tinha certeza, então adicionei um teste no repositório da biblioteca. Abri, um depois do outro e com o mesmo id, dois componentes que desenham textos diferentes.
 
 ```tsx
 const ControllerA = ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div data-testid="b">AAA</div> : null);
@@ -279,46 +233,29 @@ overlay.close('id-close');
 overlay.open(ControllerB, { overlayId: 'id-close' });
 ```
 
-Estes foram os resultados, executados com vitest na branch main na versão 1.9.0 do overlay-kit.
-
-| Procedimento | O que foi renderizado |
+| Passos | O que apareceu na tela |
 |---|---|
-| Abrir A, `close`, reabrir com B | `AAA`. B é descartado |
-| Abrir A, `unmount`, reabrir com B | `BBB`. Substituição correta |
-| Subir um contador para 1, `close`, reabrir | `1`. O estado do componente é preservado |
+| Abrir A, fazer `close` e reabrir com B | `AAA`. B é descartado |
+| Abrir A, fazer `unmount` e reabrir com B | `BBB`. Substitui corretamente |
+| Subir um contador para 1, fazer `close` e reabrir | `1`. O estado do componente é mantido |
 
-A terceira linha é um comportamento que a documentação descreve como recurso, então saiu como o esperado. O problema é a primeira linha.
+A terceira linha é um comportamento que a documentação descreve como recurso, então era o esperado. O problema é a primeira linha.
 
-### O JSX novo é ignorado
+Mais abaixo, no mesmo reducer, há um comentário e um código dizendo que fechar e reabrir traz o overlay para a frente. Mas o ramo anterior termina antes, então esse código nunca roda. Abri dois overlays empilhados, fechei o que estava embaixo e o reabri, e a ordem no DOM não mudou.
 
-Aqui verifiquei mais uma coisa. Mais adiante, no mesmo reducer, há este comentário.
+No que eu fiz, deixei essa situação a cargo de uma opção. Ao reabrir um modal do mesmo tipo, quem chama escolhe se mantém o existente ou se o troca por props novas. Se escolher trocar, a Promise existente termina com `replaced`.
 
-```ts
-/**
- * @description Brings the overlay to the front when reopened after closing without unmounting.
- */
-overlayOrderList: [...state.overlayOrderList.filter((item) => item !== action.overlay.id), action.overlay.id],
-```
-
-Ele diz que reabrir depois de fechar traz o overlay para a frente. Mas, como o ramo anterior chega antes ao `return`, essa linha não é executada nessa situação. Empilhei dois overlays, fiz `close` no de baixo, reabri, e a ordem do DOM não mudou.
-
-### Um comportamento que contradiz o comentário
-
-Não verifiquei se reabrir mantendo a ordem do DOM causa um problema visível na tela. O teste olhou apenas a ordem do DOM, e como a maioria das bibliotecas de diálogo usa z-index próprio ou portais, a ordem do DOM não é necessariamente a ordem visual.
-
-A minha versão expõe essa mesma situação como uma opção. Ao reabrir um modal do mesmo tipo, quem chama escolhe entre manter o existente ou substituí-lo com props novas. Se escolher a substituição, a Promise existente termina como `replaced`. Essa é uma das razões pelas quais dividi antes o tipo do resultado em cinco ramos.
-
-**É aqui que os dois designs divergem.** A minha abordagem trata modais como dados. Como a chave de texto e as props ficam em uma store, dá para substituí-los ou atualizá-los depois. O overlay-kit trata modais como funções. O controller é um closure, então, uma vez guardado, não há como mudar o conteúdo dele de fora.
+**A diferença entre os dois designs está em tratar o modal como dados ou como uma função.** Na minha abordagem, a chave de texto e as props ficam no store, então podem ser trocadas ou atualizadas depois. O overlay-kit guarda do jeito que está a função JSX que você passa, então, depois de guardada, não há como mudar o conteúdo dela de fora.
 
 ## O preço do JSX no ponto de chamada
 
-Então escrever JSX no ponto de chamada é sempre melhor do que usar uma chave de texto? Eu acho que não. Há três preços a pagar.
+Escrever JSX no ponto de chamada nem sempre é melhor que a abordagem com chave de texto. Ela tem três custos.
 
-### A divisão de código fora do padrão
+### Code splitting que não vem por padrão
 
-A divisão de código deixa de ser o padrão. Escrever JSX no ponto de chamada significa que quem chama importa aquele componente. Se o modal é uma tela de edição pesada e poucas pessoas apertam aquele botão, esse peso entra no bundle da tela de listagem.
+Para escrever JSX no ponto de chamada, você precisa importar o componente do modal ali mesmo. Se o modal é uma tela de edição pesada e poucos usuários apertam aquele botão, esse peso vai junto no arquivo da tela de lista.
 
-`React.lazy` funciona dentro de um controller. Medi do mesmo jeito que no teste anterior: o módulo não era carregado antes do `open` e, ao abrir, o fallback do `Suspense` aparecia primeiro e depois o conteúdo era renderizado.
+Dá para dividir com `React.lazy`. Quando testei, o módulo não era carregado antes de `open`, e ao abrir aparecia primeiro uma tela de carregamento e depois o conteúdo.
 
 ```tsx
 const Heavy = React.lazy(() => import('./HeavyModal'));
@@ -328,49 +265,40 @@ overlay.open(({ isOpen, close }) => isOpen ? (
 ) : null);
 ```
 
-Ou seja, a diferença não está na possibilidade, e sim no padrão.
-
-Na minha versão todos os valores do arquivo de registry são funções `import()`, então a divisão de código é imposta pela estrutura. Com o overlay-kit é preciso escrevê-la à mão em cada ponto de chamada.
+A diferença está no padrão. No que eu fiz, todos os valores do arquivo de chaves são `import()`, então o código é dividido automaticamente. No overlay-kit, você precisa escrever isso em cada ponto de chamada.
 
 ### Onde chamar unmount
 
-Quem usa precisa decidir onde chamar `unmount`. Se você só chama `close` e para por aí, as informações do overlay ficam na memória. A documentação oficial alerta sobre isso e dá orientações separadas sobre onde prender `unmount` em cada design system. MUI e Mantine têm um callback para quando a transição termina, então basta prendê-lo ali, mas para bibliotecas sem esse callback a documentação manda colocar um timer com a duração da animação. O fato de essas orientações estarem divididas por biblioteca já é, em si, o custo dessa decisão.
+Se você só chama `close` e para por aí, os dados do overlay ficam na memória. Por isso o usuário precisa decidir quando chamar `unmount`. A documentação oficial também explica separadamente, para cada design system, onde ligar o `unmount`.
 
-### A renderização no lugar do provider
+No MUI e no Mantine, basta ligá-lo ao callback disparado quando a animação termina e, se não houver esse callback, a recomendação é usar um timer com a mesma duração da animação. O próprio fato de a orientação ser dividida por biblioteca já é um custo desse design.
 
-Os overlays são renderizados onde está o provider. Como ele não usa portais, o mesmo código roda no React Native, o que é uma vantagem. Em contrapartida, o contexto fornecido abaixo do `OverlayProvider` não é visível dentro de um overlay. Ao abrir um modal que depende do contexto de rota ou de formulário, convém verificar esse ponto primeiro.
+### O render na posição do Provider
 
-## Até onde vai a palavra declarativo
+Os overlays são desenhados logo ao lado do `OverlayProvider`. Ele não usa portais, então o mesmo código roda também no React Native. Em troca, os contextos fornecidos mais para dentro do que o `OverlayProvider` não são visíveis dentro dos overlays. Se um modal depende do contexto do router ou de um formulário, verifique isso primeiro.
 
-Depois de escrever até aqui, uma coisa me incomoda. Comecei este post chamando essa interface de declarativa, e no entanto `overlay.openAsync(...)` é uma chamada de função por qualquer ângulo que se olhe.
+## O alcance de "declarativo"
 
-Comecemos pela definição. [A documentação do React](https://react.dev/learn/reacting-to-input-with-state) traça a linha assim.
+Comecei este post chamando essa interface de declarativa, mas `overlay.openAsync(...)` é, olhando de qualquer jeito, uma chamada de função.
 
-> In React, you don't directly manipulate the UI--meaning you don't enable, disable, show, or hide components directly. Instead, you **declare what you want to show,** and React figures out how to update the UI.
+A [documentação do React](https://react.dev/learn/reacting-to-input-with-state) descreve a abordagem declarativa como dizer o que você quer mostrar, em vez de ligar e desligar partes da tela diretamente, e deixar o React atualizar. Ela também usa uma analogia: o imperativo é ir dizendo cada curva para quem está dirigindo, e o declarativo é entrar em um táxi e dizer só o destino. O overlay-kit que vimos antes é igual. Quem chama escreve uma linha, mas por dentro roda um procedimento que envia um evento e faz dispatch duas vezes.
 
-A analogia do mesmo documento é mais nítida. O imperativo é ir cantando cada curva para quem dirige o carro; o declarativo é entrar em um táxi e dizer o destino.
+A documentação do overlay-kit chama de imperativo o código que guarda se está aberto em `useState` e o inverte nos handlers de eventos. Um [post sobre código declarativo](https://toss.tech/article/frontend-declarative-code) do blog técnico da Toss vai além e chama de declarativo o código com um nível de abstração mais alto.
 
-**Uma interface declarativa não elimina o procedimento imperativo: ela o move para o outro lado de uma fronteira e dá um nome a essa fronteira.** O interior do overlay-kit que vimos é exatamente assim. O ponto de chamada tem uma linha, enquanto lá dentro roda um procedimento que emite um evento e faz dois dispatch.
+Decidi restringir a palavra para significar que quem chama não escreve o código de fechamento. Quando fechar e o que manter enquanto fecha são decididos pelo lado do modal, e quem chama só escreve o que mostrar e o que recebe como resultado.
 
-Vejamos, então, onde cada projeto aplica a palavra. A documentação do overlay-kit chama a abordagem anterior de imperativa. O que ela aponta é o código que guarda a flag de abertura com `useState` e a inverte em um manipulador de eventos. O que ela chama de declarativo é o lado que trata o overlay como uma ação, em vez de um estado. O [artigo sobre código declarativo](https://toss.tech/article/frontend-declarative-code) do blog técnico da toss define a palavra de forma mais ampla: código declarativo é código com um nível de abstração mais alto, e um hook que abstrai a ação de exibir um overlay é um exemplo disso.
+Por esse critério, o código que usa `useState` para guardar `isOpen` e o código que guarda a lista de abertos em um store global enquanto quem chama fecha os modais estão do mesmo lado. Só muda onde fica guardado; nos dois, quem chama escreve o código de fechamento.
 
-Por isso decidi estreitar a palavra para o sentido de que quem chama não escreve o código que fecha. Quando fechar, e o que permanece na tela enquanto fecha, quem decide é o overlay; quem chama escreve apenas o que mostrar e o que espera receber de volta.
+## Para fechar
 
-Por esse critério, o código escrito com `useState` que guarda `isOpen` e o código que mantém uma lista de modais abertos em uma store global enquanto quem chama os fecha estão do mesmo lado. Muda só onde se guarda; nos dois, quem chama escreve a instrução de fechamento.
+O que corrigi no código do trabalho não foi onde o estado fica guardado, e sim quem escreve o código de fechamento. Mesmo com o store global, o estado já estava fora do componente, mas o código de abrir e fechar continuava do lado de quem chama. Só depois de trocar por uma linha `await` o código de fechamento passou para dentro do modal.
 
-## Para encerrar
+O overlay-kit chegou ao mesmo lugar e depois deu mais um passo. Ele faz até o que vai ser mostrado ser escrito no ponto de chamada. A leitura fica boa, mas, em troca, o modal vira uma função e, depois de guardado, não pode ser alterado de fora. É daí também que vem o JSX novo ser ignorado ao reabrir com o mesmo id.
 
-O que eu corrigi no código da empresa não foi, no fim das contas, onde o estado ficava guardado. Foi quem escreve o código que fecha.
+Por outro lado, se você trata os modais por chave de texto, eles viram dados, então dá para trocar, atualizar e dividir o código, mas quem chama só conhece um nome.
 
-Mesmo quando usávamos uma store global, o estado já estava fora do componente, mas as instruções que abriam e fechavam continuavam no ponto de chamada. Só depois de trocar por um único `await` é que essas instruções entraram no modal.
-
-O overlay-kit chegou ao mesmo lugar e deu mais um passo: ele coloca também no ponto de chamada o que será exibido. Acho que essa interface se lê bem. E, enquanto escrevia isto, descobri quanto custa esse passo.
-
-**Era a diferença entre tratar um modal como função e tratá-lo como dados.** Escrever JSX no ponto de chamada transforma o controller em um closure, e o conteúdo de um closure não pode ser alterado de fora depois de guardado. É dessa estrutura que nasce o JSX ignorado ao reabrir com o mesmo id. Tratá-lo com uma chave de texto transforma o modal em um valor guardado em uma store que você pode substituir, atualizar e dividir em chunks, mas quem chama só chega a conhecer um nome.
-
-Acho que a sensação de gostar da interface de uma biblioteca é um sinal bastante confiável. Mas é preciso colocar em palavras pelo menos uma vez o que exatamente essa sensação aponta. Sem fazer isso, você não consegue distinguir se o que agradou foi a interface ou a reputação de quem usa a biblioteca. Recomendo a quem estiver lendo fazer esse exercício uma vez com alguma biblioteca que esteja usando agora.
+A sensação de gostar de uma interface é bem confiável. Mas vale colocar em palavras, pelo menos uma vez, a que exatamente essa sensação se refere. Espero que você tente fazer isso, pelo menos uma vez, com a biblioteca que está usando agora.
 
 :::ref
-- [docs] [Documentação oficial do overlay-kit](https://overlay-kit.slash.page/)
 - [repo] [desko27/react-call](https://github.com/desko27/react-call)
 :::

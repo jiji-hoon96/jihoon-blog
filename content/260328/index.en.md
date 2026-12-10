@@ -3,31 +3,29 @@ emoji: 🛠️
 title: 'Reflections on Refactoring the Second Toss Frontend Fundamentals Mock Exam'
 seoTitle: "Refactoring the Toss Frontend Fundamentals Mock Exam 2"
 date: '2026-03-28'
+updatedAt: '2026-12-10'
 categories: frontend React refactoring
-description: "Refactoring the meeting room reservation app from the second Toss Frontend Fundamentals mock exam: component decomposition and domain logic extraction."
+description: "Two days refactoring a meeting room booking app for Toss Frontend Fundamentals: the order I split it in, when to abstract, and using the URL as state."
 keywords: "Toss Frontend Fundamentals, frontend refactoring, React component decomposition, code review, Toss mock exam, frontend architecture"
 locale: en
 translationOf: '260328'
-sourceHash: 9a775ac75ba3b71bcf0885509ea05422d397921c11314f6143690d13ef55845c
+sourceHash: a2c135f05ba0e0ed877d7c888f7e6247511056604ee8c74a41900946d9867a60
 ---
 
-In this post, I want to share my experience refactoring the project from the second Toss Frontend Fundamentals mock exam.
+I spent two days refactoring a meeting room booking app in the second mock exam of Frontend Fundamentals, published by Toss. I split two pages, each with hundreds of lines packed into one file, in this order: server code and utilities, domain models, then components. This post explains why I chose that order and the criteria I used to decide how far to abstract.
 
-I have always been interested in code review and refactoring, so I decided to take on Toss's Frontend Fundamentals mock exam, which presented the challenge in an intriguing format. The task was to refactor a provided meeting room reservation app. It also came with tests, giving me a safety net for verifying that the refactoring had not broken any functionality.
+I've long been interested in code review and refactoring. The exam gave you a meeting room booking app and asked you to refactor it. It came with test code, so I could check right away whether I'd broken anything while making changes.
 
-In the end, I spent two days on the refactoring. Here are my reflections on the process.
+## The code at first sight
 
+When I opened the code, the first thing I read was the test specs, because tests are the most honest document of what the app is supposed to do. I skimmed `App.easy.spec.tsx` and `App.hard.spec.tsx` to get the full set of requirements.
 
-## My First Encounter with the Code
+In the actual code, two components stood out.
 
-The first thing I did after opening the code was read the test specifications. Tests are the most honest documentation of what an application is supposed to do. I skimmed through `App.easy.spec.tsx` and `App.hard.spec.tsx` to understand the application's overall requirements.
+- `ReservationStatusPage` was 385 lines. Date selection, the timeline, the reservation detail tooltip, my reservation list, and cancellation were all in one file.
+- `RoomBookingPage` was around 300 lines. Filters, the room list, reservation creation, and URL parameter syncing were all tangled together.
 
-I then turned to the implementation itself, where two monolithic components immediately stood out.
-
-- `ReservationStatusPage` was a component of 385 lines, with date selection, timeline visualization, reservation detail tooltips, the user's reservation list, and cancellation functionality all packed into a single file.
-- `RoomBookingPage` was a component of roughly 300 lines, with filters, the room list, reservation creation logic, and URL parameter synchronization all tangled together.
-
-As I read through the code, rather than immediately deciding that it “needed improvement,” I first focused on classifying the characteristics of the code. I distinguished between code that contained domain knowledge, code that behaved like a utility, and code that belonged purely to the UI layer.
+Before fixing anything, I first sorted the code by its nature. I separated code holding business information, utility-like code, code handling server state, and code that only draws the screen.
 
 ```typescript
 // 도메인 정보: 장비 라벨, 타임 슬롯 등 비즈니스 상수
@@ -46,59 +44,50 @@ const { data: reservations = [] } = useQuery(['reservations', date], () => getRe
 // UI + 비즈니스 로직 혼재: 필터링, 정렬, 충돌 감지가 JSX 사이에 산재
 ```
 
-Once I had classified the code this way, it became much easier to see where to begin. I added brief comments to each area of the code to note possible directions for improvement. (It felt a little like migrating the jQuery-based project I encountered when I first joined my current company.)
+Once it was split up like this, I could see where to start. I left notes in comments on how to improve each area. (It felt similar to when I joined my current company and was migrating a jQuery-based project)
 
-So where should I start?
+## Refactoring order
 
+I decided to refactor in this order.
 
-## Developing a Refactoring Strategy
+1. **Server code handling**: separating queries and mutations
+2. **Domain logic separation**: Equipment, Room, and Reservation models
+3. **Type declarations**: organizing a type system based on the domain models
+4. **Utility function separation**: date formatting, timeline calculations, and so on
+5. **UI layer separation**: splitting components by concern
+6. **Abstraction and separation of concerns**: error/loading handling, query key management
 
-I planned to carry out the refactoring in the following order.
+The order is: clean up server code and utilities first, establish the domain models, and polish the UI last. If you split the UI first, you end up carrying domain logic and query code that haven't been cleaned up yet across several components. Cleaning up what other code depends on first avoids that.
 
-1. **Handle server code**: separate queries and mutations
-2. **Separate domain logic**: create Equipment, Room, and Reservation models
-3. **Define types**: organize the type system around the domain models
-4. **Extract utility functions**: date formatting, timeline calculations, and so on
-5. **Separate the UI layer**: divide components into coherent units by concern
-6. **Abstract and separate concerns**: handle errors/loading and manage query keys
+## Cleaning up server code and utilities
 
-I chose this order so I could work from the outside of the dependency structure inward. The idea was to organize the infrastructure—the server code and utilities—first, establish the domain models next, and refine the UI last. If I split the UI components first, I might end up moving still-unorganized domain logic and query code back and forth across multiple components.
+### Date display utility
 
-With the strategy in place, it was time to execute it one step at a time.
-
-
-## Organizing the Server Code and Utilities First
-
-### Extracting the Date Formatting Utility
-
-The first thing I tackled was the `formatDate` function because the same function had been defined inline on both pages.
+The first thing I touched was `formatDate`. Both pages had their own copy of the same function.
 
 ```typescript
 // utils/formatYYYYMMDD.ts
 export function formatYYYYMMDD(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
-  const date = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${date}`;
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 ```
 
-It was a small change, but it was an important first commit in the refactoring. Starting with the most independent part with the fewest side effects and confirming that the tests still passed served as a kind of warm-up.
+It was a small change, but it meant something as a first commit. It was a warm-up: fix the place with the least impact on other code first, and check that the tests still pass.
 
-### Extracting the React Query Hooks
+### React Query hooks
 
-Next, I moved the `useQuery` and `useMutation` calls that had been written directly inside the components into separate files. I used the `queryOptions` pattern to turn the query configuration into reusable units.
+Next, I moved the `useQuery` and `useMutation` calls inside components into separate files. I used `queryOptions` so the query settings could be reused.
 
-During this process, I also explicitly defined the API response types in `remotes.ts`. Values that had previously flowed through the code as `any` now had clear types such as `GetRoomsResponse` and `GetReservationsResponse`.
+At this point I also defined the API response types in `remotes.ts`. Values that had been flowing around as `any` got types like `GetRoomsResponse` and `GetReservationsResponse`.
 
-With the infrastructure layer organized, it was time to turn to the domain models.
+## Separating the domain models
 
+The most important turning point in the refactoring was moving the domain models into a `models/` directory.
 
-## Separating the Domain Models
-
-The most important turning point in the refactoring was **moving the domain models into a dedicated `models/` directory**.
-
-In the original code, business constants such as `EQUIPMENT_LABELS` and `TIME_SLOTS` were declared at the top of component files. Types for `Room` and `Reservation` existed only in the server handler (`_tosslib/server/types.ts`), while the client code used values that were effectively treated as `any`.
+Originally, business constants like `EQUIPMENT_LABELS` and `TIME_SLOTS` sat at the top of component files. The types for `Room` and `Reservation` existed only in the server handler (`_tosslib/server/types.ts`), and client code was using them as something close to `any`.
 
 ```ts
 // models/equipment.ts
@@ -131,16 +120,13 @@ export interface Reservation {
 }
 ```
 
-Why is separating domain models important? When business logic is coupled to UI components, changing that logic requires inspecting the component's rendering logic as well. When it exists independently in a `models/` directory, changes to business rules can be made separately from the UI. Perfect separation is difficult in practice, of course, but you should at least create a structure where people can predict that “this logic will be here.”
+When business logic lives inside a component, even changing one rule means reading the rendering code along with it. If it lives separately in `models/`, you can change just the rule without touching the screen. Separating it perfectly is hard, but you should at least build a structure where you can go looking with "this logic is probably here."
 
-Once the domain models were separated, how much lighter could the UI become?
-
-
-## Breaking Apart the Components
+## Splitting the components
 
 ### ReservationStatusPage
 
-This commit produced the most dramatic change and took the most time. I split the 385-line monolithic component as follows.
+This took the most time and changed the most. I split the 385-line component like this.
 
 ```
 ReservationStatusPage/
@@ -151,13 +137,13 @@ ReservationStatusPage/
     └── MyReservation.tsx        # 내 예약 목록 + 취소
 ```
 
-My criterion for separating the code was “Does this code have independent meaning?” Timeline visualization is an independent concern: it takes reservation data for a date and renders a grid. The user's reservation list is another independent concern: it retrieves and cancels the user's reservations. There was no reason for them to live in the same file.
+The criterion was "does this code mean something on its own?" The timeline takes reservations by date and draws a grid, and my reservation list loads and cancels the user's reservations. There was no reason for the two to be in one file.
 
-After the split, `index.tsx` served only as an **orchestrator**. It managed state, displayed messages, and composed the child components, while delegating the actual data fetching and rendering details to those components.
+After the split, `index.tsx` only composes the child components and manages state and messages. Loading and drawing data is the child components' job.
 
 ### RoomBookingPage
 
-I applied the same principle to the booking page.
+I split the booking page by the same criterion.
 
 ```
 RoomBookingPage/
@@ -169,20 +155,17 @@ RoomBookingPage/
     └── useBookingParams.ts      # URL searchParams 기반 상태 관리
 ```
 
-One interesting decision emerged during this process. At first, I introduced `react-hook-form` and `zod` to validate the form. In the end, however, I removed them and replaced them with a custom `useBookingParams` hook. I will explain that decision in more detail later.
+At first I added form validation with `react-hook-form` and `zod`, but in the end I took them out and switched to a custom hook, `useBookingParams`. I'll explain why below.
 
-At this point, a natural question arises: how far should abstraction go?
+## How far to abstract
 
+This is what I thought about most in this mock exam.
 
-## Finding the Right Level of Abstraction
+### Names for condition functions
 
-This was the part I wrestled with most during the mock exam.
+To decide whether a room can be booked, you have to check four conditions: whether the attendees fit, whether it has the required equipment, whether it's on the preferred floor, and whether the time doesn't overlap. In the original, all of these conditions were in a single `filter` callback.
 
-### How Far Should Nested Conditionals Be Unraveled?
-
-The logic that determines whether a room is available combines several conditions: whether its capacity is sufficient, whether it has the required equipment, whether it is on the preferred floor, and whether its schedule overlaps with another reservation. In the original code, all of these conditions were written inline inside a single `filter` callback.
-
-When I extracted this logic into `models/roomFilter.ts`, I separated each condition into a named function.
+When I moved this to `models/roomFilter.ts`, I split each condition into a named function.
 
 ```typescript
 const isEnoughCapacity = (room: Room, attendees: number) => room.capacity >= attendees;
@@ -208,13 +191,13 @@ export function filterAvailableRooms(rooms: Room[], reservations: Reservation[],
 }
 ```
 
-**I extracted a condition into a function only when there was a clear name for the abstraction.** Names such as `isEnoughCapacity` and `hasRequiredEquipment` let readers predict what the functions do without seeing their implementations. If the name had to be vague, like `processRoomConditions`, the abstraction could instead impose additional cognitive load on the reader.
+**I only pulled out a function when it could get a clear name.** With `isEnoughCapacity` and `hasRequiredEquipment`, you know what they do without looking at the implementation. On the other hand, if the name is bound to be vague, like `processRoomConditions`, that function only adds a burden for the reader. In that case it's easier to read if you just leave the code inline.
 
-This is not to say that my approach is the one correct answer. My criterion was simply “Can I predict the behavior from the function name alone?” If so, I abstracted it. If not, I thought leaving it inline might actually make the code easier to read.
+That doesn't mean this is the right answer. My criterion was "can you predict the behavior just from this function's name?"
 
-### searchParams vs. Form State
+### searchParams and form state
 
-I also spent considerable time deciding where the booking filter state should live. In the original code, each filter value was managed with `useState` and synchronized with the URL searchParams through `useEffect`.
+I also thought a lot about where to keep the filter state. The original had a `useState` for each filter value and synced them with the URL's searchParams through `useEffect`.
 
 ```typescript
 // 원본: useState + useEffect 동기화 방식
@@ -231,7 +214,7 @@ useEffect(() => {
 }, [date, startTime, endTime, ...]);
 ```
 
-I initially tried managing it as a form with `react-hook-form` and `zod`. Ultimately, however, I removed them and replaced them with a `useBookingParams` hook that uses searchParams as the **Single Source of Truth**.
+At first I tried managing it like a form with `react-hook-form` and `zod`. In the end I took that out and switched to a `useBookingParams` hook that uses only searchParams as state.
 
 ```typescript
 // useBookingParams: searchParams가 곧 상태
@@ -255,18 +238,17 @@ export function useBookingParams() {
 }
 ```
 
-The rationale for this decision was the judgment that “it does not make sense for these states to evolve separately.” If `useState` and `searchParams` each hold their own state, they can fall out of sync depending on when synchronization occurs. If searchParams alone holds the state, however, the URL becomes the application state and the synchronization problem disappears entirely. As a bonus, sharing the URL reproduces the same filter state for another user.
+The reason is that if you hold the same value in two places, they'll drift apart sooner or later. If `useState` and searchParams each hold their own state, the two can differ depending on when they're synced. If you only use searchParams, the URL is the state, so there's nothing to sync in the first place. As a bonus, sharing the URL opens the same filters as they are.
 
-I found similar considerations in other participants' retrospectives. “We standardized on URL searchParams as the Single Source of Truth,” and “We chose to consolidate the individual filter props into a single `filter` object.” The expressions differed, but the underlying recognition was the same: “Scattered state needs to be grouped into a single concept.”
+I saw similar concerns in other participants' write-ups. One person made the URL the single source of state, and another bundled scattered filter props into a single `filter` object. The methods differed, but the idea that scattered state needs to be gathered into one place was the same.
 
-
-## Resilience
+## Error and loading handling
 
 ### Suspense and ErrorBoundary
 
-I added error and loading handling after the component structure had been finalized. The order matters because you can only decide where to place a boundary after the component tree has been established.
+I added error and loading handling after the component structure was settled, because you can only tell where to put boundaries once the component tree is decided.
 
-Using the `react-error-boundary` library, I wrapped each independent data-fetching unit in an `ErrorBoundary` and `Suspense`. If the timeline fails, the user's reservation list should still render normally, and vice versa.
+Using `react-error-boundary`, I wrapped each area that loads its own data in `ErrorBoundary` and `Suspense`. If the timeline fails, my reservation list should still show, and vice versa.
 
 ```tsx
 {/* 각 영역이 독립적으로 에러/로딩을 처리 */}
@@ -283,11 +265,11 @@ Using the `react-error-boundary` library, I wrapped each independent data-fetchi
 </ErrorBoundary>
 ```
 
-### Centralizing Query Keys
+### Query key management
 
-As I extracted the query hooks during the refactoring, query keys became scattered across multiple files. This made it difficult to determine which key to use for invalidation in a mutation's `onSuccess` callback.
+As I split up the query hooks, query keys got scattered across several files. It became hard to find which key's cache to clear after creating or canceling a reservation.
 
-I introduced `@lukemorales/query-key-factory` to manage the query keys centrally.
+So I switched to managing query keys in one place with `@lukemorales/query-key-factory`.
 
 ```typescript
 // queries/queryKeys.ts
@@ -301,39 +283,30 @@ export const reservationKeys = createQueryKeys('reservations', {
 });
 ```
 
-This makes it possible to use them in the form `useSuspenseQueries({ queries: [roomKeys.list, reservationKeys.list(date)] })`, ensuring that a query key and its fetching function always travel together. I also extracted route paths into `PATHS` constants to eliminate hard-coded strings.
+Now, writing something like `useSuspenseQueries({ queries: [roomKeys.list, reservationKeys.list(date)] })` keeps the query key and the function that loads the data always together. I also pulled route paths into a `PATHS` constant so strings aren't written directly.
 
+## What the exam was looking for
 
-## What Was the Exam Designed to Assess?
+After finishing the refactoring, I thought about what this mock exam was trying to see.
 
-After completing the refactoring, I took a step back and reflected. What was this mock exam trying to evaluate?
+Other participants' write-ups shared a common line: "Code isn't something you read; it's something you predict." People don't interpret code line by line; they read by predicting what comes next from patterns built up through experience. When that prediction misses, reading suddenly gets much harder.
 
-While reading other participants' retrospectives, I noticed an interesting common thread. Nearly every post included the sentence “Code is not read; it is predicted.” Our brains do not interpret code one line at a time. We read by making predictions based on patterns accumulated through experience, and cognitive load rises sharply when those predictions are violated.
+Seen that way, I think what this exam wanted to see was less coding skill and more how predictable you can make code that your colleagues will read. (Reading the minds of the examiner and your colleagues might be the true skill of a software engineer)
 
-From this perspective, the mock exam was assessing not merely coding ability, but the collaborative skill of “making code as predictable as possible for your colleagues.” (Perhaps the ability to read the minds of exam authors and coworkers is the true mark of a software engineer.)
+I also related to write-ups saying "understanding code someone else wrote isn't easy" and "designing the interface first matters, but in front of a huge existing codebase that approach can waver." That was me too. In front of code that already works, you want to rationalize its structure with "is it really necessary?" But this time I had to get past that thought and judge by how quickly someone else could understand this code when reading it.
 
-Looking through other participants' retrospectives, I related to comments such as “Understanding code written by someone else is not easy,” and “Designing the interface first is important, but that approach can falter when you face a vast existing codebase.” I had a similar experience. When existing code already works, there is a temptation to rationalize its structure: “It already works, so why bother?” But in the mock exam, I had to move past that temptation and judge the code by “how quickly someone other than me can understand it, and whether I can assess and solve the problem using my own judgment.”
+## What I learned
 
+To sum up, three things.
 
-## What I Learned from Refactoring
+- **Order**: cleaning up what other code depends on first (server code, utilities, domain models) made it clear what each component depended on when I split the components.
+- **Abstraction**: if the name explains the behavior, pull it into a function; if the name gets vague, leave it.
+- **Where state lives**: keep state that has to move together in one place. Using only searchParams is better than syncing `useState` with searchParams.
 
-### Refactoring Order
+## Closing
 
-The order of refactoring shapes the outcome. Working from the outside—the infrastructure—inward to the UI was a safe path that kept the process from becoming tangled midway through. Once the utilities and domain models were organized, splitting the components made each component's dependencies clear.
+After finishing the exam, I talked it over with two colleagues. Things I couldn't see on my own came out in conversation. When a "why did you do it that way?" landed on a choice I'd taken for granted, I saw gaps in judgment I hadn't been aware of.
 
-### The Criterion for Abstraction
+It's true that AI greatly cuts the time spent writing and reviewing code. Still, experiences like this are why I think code review and daily meetings still matter. AI can check whether code is correct, but the one who points out "here's the angle you missed" is a colleague who shares the same context.
 
-The criterion for abstraction is the name. If the name of an extracted function or variable can explain its behavior, it is worth abstracting. If the name must remain vague, leaving the code inline may be the better choice.
-
-### Where State Lives
-
-Where state lives is architecture. State that needs to move together should live in the same place. Using searchParams alone as the source of truth is structurally healthier than synchronizing `useState` with `searchParams`.
-
-
-## Closing Thoughts
-
-After finishing the task, I discussed it with two colleagues. Things I had not noticed while examining the code alone began to emerge as I talked my thoughts through. The moment someone asked “Why did you do it that way?” about a structural choice I had taken for granted, I saw gaps in my reasoning that I had not recognized.
-
-It is true that AI is greatly reducing the time required to write and review code. Even so, experiences like this are precisely why I believe code reviews and daily meetings remain important. AI can verify the consistency of code, but pointing out “Here is the perspective you missed” ultimately falls to colleagues who share the same context. Discovering what I could not see, then using that discovery to make the product more stable—is that not the essence of collaboration?
-
-There is no single correct answer when writing code as part of solving a problem. Other participants who took the same mock exam followed different paths, each with their own rationale. **What matters is whether you can explain “why the code was written this way.”** I encourage readers to look at their own code through the eyes of someone seeing it for the first time. That perspective may be the most powerful standard for determining code quality.
+There's no single right answer in writing code. Other participants who took the same mock exam each chose a different path, and each had their reasons. **What matters is whether you can explain "why you wrote it this way."** I'd encourage you, too, to read your own code at least once through the eyes of someone seeing it for the first time.
