@@ -145,7 +145,7 @@ export function RootErrorBoundary() {
 ```tsx
 function describe(error: unknown) {
   if (isChunkLoadError(error)) {
-    return { title: '새 버전이 배포됐어요', description: '새로 고침하면 이어서 볼 수 있어요.', action: 'reload' }
+    return { title: '페이지를 새로 고쳐 주세요', description: '새로 고침하면 이어서 볼 수 있어요.', action: 'reload' }
   }
 
   const status = isHttpError(error) ? error.status : isRouteErrorResponse(error) ? error.status : undefined
