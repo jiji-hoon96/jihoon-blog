@@ -1,29 +1,26 @@
 ---
 emoji: 🔑
 title: "queryKey"
-seoTitle: "彻底掌握 TanStack Query queryKey 与 queryOptions"
+seoTitle: "彻底掌握 TanStack Query queryKey: query key factory 指南"
 date: "2026-01-04"
-updatedAt: "2026-10-08"
+updatedAt: "2026-12-10"
 categories: 前端 React TanStack-Query queryKey
-description: "梳理 TanStack Query 的 queryKey 管理方式如何从内联数组、常量对象、query key factory 演进到 v5 的 queryOptions，并从实践角度讨论编写规则、DataTag 类型推断与缓存失效模式。"
+description: "TanStack Query 的 queryKey 既是查找缓存的名字，也是决定是否重新请求的依赖列表。本文梳理它的管理方式为何从内联数组演变为常量对象、query key factory 和 v5 的 queryOptions，以及每个阶段各自适合在什么时候使用，帮助你根据代码库当前遇到的问题做出选择。"
 keywords: "queryKey, query key factory, TanStack Query queryKey, queryKey 编写规则, queryOptions, setQueryData, TkDodo query keys, query-key-factory, React Query v5, 查询失效"
 locale: zh-CN
 translationOf: '260104'
-sourceHash: 17117d2b3e0941122e8a1bc6cefe3a1816f69ac4f4e1a8f7ef2d3e8f606081a8
+sourceHash: 1d747813023ed1e115ee0bb61dbbebb9b095d2f7d151e46c5714e2718ac6e460
 ---
 
-这篇文章想聊一聊 TanStack Query 的 queryKey。
+用 TanStack Query 用久了，就会纠结 queryKey 应该放在哪里、怎么放。是直接在组件里写成数组，还是集中到常量或 query key factory 里，还是迁移到 v5 的 `queryOptions`。本文先看 queryKey 做什么，再按顺序跟着看管理方式因为哪些问题一路变过来。
 
-本文写给正在使用 TanStack Query、纠结于把 queryKey 保留为内联数组、集中到常量对象或 query key factory，还是迁移到 v5 `queryOptions` 的前端开发者。读完之后，你会知道每种管理方式是为了解决什么问题而出现的，并获得判断当前代码库适合哪个阶段的标准。
+先说结论：每种方式都是为了解决前一种方式带来的问题而出现的。所以与其挑最新的方式，不如看看现在的代码库遇到了什么问题，再据此选择。
 
-我在实际项目中使用 TanStack Query 时，曾多次彻底重构 queryKey 的管理方式。最初，我只是在组件里内联写上 `['user', userId]` 这样的数组；后来每次做缓存失效都要在不同地方重复写相同的键，开始频繁出现拼写错误，于是又把它们迁移到 `QUERY_KEYS` 这样的常量对象中。再后来读了 TkDodo 的文章，转向 query key factory 模式；过了很久，又引入了 `@lukemorales/query-key-factory`；等到 v5 发布，又用 `queryOptions` 重构了一遍。
+笔者也好几次推翻了自己的 queryKey 管理方式。一开始是在组件里直接写 `['user', userId]` 这样的数组。每次失效时都要在好几个地方写同样的键，结果开始出现拼写错误，于是换成了 `QUERY_KEYS` 这样的常量对象。之后读了 TkDodo 的文章，换成 query key factory，又转向 `@lukemorales/query-key-factory` 这个库，v5 出来后又改成了 `queryOptions`。
 
+## 没有 queryKey 的时候
 
-## 没有 queryKey 的时代
-
-如今我们使用 `TanStack Query`、`SWR` 之类的库已经习以为常，但在这些库出现之前，异步数据是怎么处理的？
-
-最常见的方式，大概是把 `useState`、`useEffect`、`fetch`、`axios` 等组合起来。
+没有 TanStack Query 这类库的时候，我们组合 `useState`、`useEffect`、`fetch` 来获取数据。
 
 ```tsx
 function UserProfile({ userId }: { userId: string }) {
@@ -56,18 +53,15 @@ function UserProfile({ userId }: { userId: string }) {
 }
 ```
 
-这段代码的问题很明显：页面上只要有两个查看同一 `userId` 的组件，相同的请求就会发送两次。原因是没有缓存。用户跳转到其他页面后再回来，也会从头重新获取数据。我们无法判断数据是 1 秒前还是 1 小时前获取的，因此也很难模拟“先展示缓存值，再在后台更新”这样的行为。（当然可以自己引入缓存系统来实现，但我认为它的维护成本相当高。）
+这段代码没有缓存。所以如果页面上有两个组件看的是同一个 `userId`，同一个请求就会发出两次。去别的页面再回来，也要从头重新获取。连数据是什么时候获取的都不知道，所以“先显示已有的值，再在后台重新获取”这样的行为也很难做出来。
 
-为了解决这个问题，后来出现了 Redux + redux-thunk（或 redux-saga）的组合。把数据获取逻辑抽到 thunk 中，再把结果存进状态仓库，其他组件就能复用相同的数据。但每次都要定义 action 类型、编写 reducer，并手动管理加载、成功和失败状态。仅仅获取一份数据，就要写大量样板代码。（我正是在这个时期进入职场的，当时一直困惑：“为什么取一份数据要新建这么多个文件？”）
+之后常用的是 Redux 加 redux-thunk 的组合。把获取到的数据放进 store，其他组件也能用同一份数据。代价是为了获取一份数据，每次都得亲手写 action 类型、reducer，以及加载、成功、失败的状态。笔者正是在这个时期开始工作的，一直很疑惑为什么获取一份数据就要建好几个文件。
 
-上述流程的本质归根结底是：**“只有能够识别这个请求究竟是什么请求，才能避免重复发送相同请求。”** 而标识“这是什么请求”的东西，正是 queryKey。
+两种方式碰到的是同一个问题。要想不重复发同一个请求，就得能认出这个请求是哪个请求。SWR 和 TanStack Query 给每个请求加上一个标识，标识相同就共用缓存。这个标识就是 queryKey。
 
-SWR 和 React Query（现 TanStack Query）正面解决了这个问题：“异步请求必须有标识符，相同标识符共享缓存。”就凭这一条简单原则，前面所有的样板代码都消失了。
+## queryKey 的作用
 
-
-## queryKey 的本质
-
-那么，queryKey 究竟是什么？TanStack Query 官方文档是这样定义的。
+TanStack Query 官方文档这样描述 queryKey。
 
 ::::quote
 :::translation
@@ -79,9 +73,9 @@ At its core, TanStack Query manages query caching for you based on query keys. Q
 :::
 ::::
 
-**queryKey 必须可序列化，并且必须对该数据唯一。** 相同的键代表相同的数据，不同的数据必须拥有不同的键。这条简单规则决定了整个缓存系统的行为。
+意思是相同的键代表相同的数据，不同的数据必须有不同的键。缓存就靠这一条规则运转。
 
-queryKey 也扮演依赖数组的角色。就像 React 的 `useEffect` 会在依赖变化时重新执行副作用一样，queryKey 变化后，TanStack Query 会自动获取新数据。
+queryKey 也起着 `useEffect` 依赖数组的作用。就像依赖变化时 effect 会重新执行一样，queryKey 变化时 TanStack Query 会获取新数据。
 
 ```tsx
 const { data } = useQuery({
@@ -90,18 +84,17 @@ const { data } = useQuery({
 });
 ```
 
-当 `userId` 为 `'A'` 和 `'B'` 时，queryKey 彼此不同。不同就意味着缓存未命中，进而触发数据获取，而且这一切都是自动的。得益于这种简洁性，我们无需亲自编写“userId 变了，所以要重新获取”的逻辑。
+`userId` 从 `'A'` 变成 `'B'`，键就变了。缓存里没有这个键，于是重新获取。不需要自己写“userId 变了所以要重新获取”这样的代码。
 
-那么，TanStack Query 如何把每次渲染都新建的数组认作同一个键？它不比较数组的引用，而是把用 `hashKey` 序列化 queryKey 得到的字符串（`queryHash`）作为缓存的键。这个函数在用 `JSON.stringify` 序列化的同时对普通对象的键进行排序，因此对象内部的键顺序不会影响哈希，而数组元素的顺序会影响。值为 `undefined` 的属性会在序列化过程中消失，所以 `{ a: 1, b: undefined }` 和 `{ a: 1 }` 会成为同一个键。结合实现代码梳理这一行为的内容，另外整理在 [queryKey 比较原理](/251230) 中。
-
+虽然每次渲染都会新建一个数组，但仍然被认作同一个键。这是因为 TanStack Query 用数组转成的字符串来比较。这种比较如何运作，另外整理在 [queryKey 比较原理](/251230)里。
 
 ## queryKey 编写规则
 
-理解了 queryKey 既是缓存的标识符又是依赖数组之后，编写规则也就顺理成章了。官方文档推荐的规则可以归纳如下。
+知道 queryKey 既是缓存的名字又是依赖数组，编写规则就顺理成章了。官方文档推荐的规则有三条。
 
-### 始终用数组
+### 数组形式
 
-传入字符串也能工作（内部会转换成数组），但为了保持一致，最好从一开始就使用数组。
+传字符串的话内部也会转成数组，所以能运行。不过从一开始就写成数组更一致。
 
 ```tsx
 // 비권장
@@ -111,7 +104,7 @@ useQuery({ queryKey: 'todos', queryFn });
 useQuery({ queryKey: ['todos'], queryFn });
 ```
 
-### 放入 queryFn 用到的所有变量
+### queryFn 用到的变量
 
 ```tsx
 // 잘못된 예: userId가 쿼리키에 없다
@@ -127,9 +120,9 @@ useQuery({
 });
 ```
 
-思路和 `useEffect` 的依赖完全一样：函数内部使用的所有变量，都必须进入键（也就是依赖）中。违反这条规则，就可能出现用户已经切换，界面上却仍显示前一个用户数据的隐蔽缺陷。
+和 `useEffect` 的依赖数组一样。函数里用到的变量都要放进键里。漏掉的话，就会出现用户已经换了、却仍显示前一个用户数据的 bug，而这种 bug 很难找。
 
-### 从 generic 到 specific 排列
+### 从宽到窄的顺序
 
 ```tsx
 // 좋다
@@ -140,7 +133,7 @@ useQuery({
 [{ filter: 'done' }, 'list', 'todos']
 ```
 
-这种顺序之所以重要，是因为**缓存失效（invalidation）**。TanStack Query 的 `invalidateQueries` 默认采用 prefix matching。
+因为失效，这个顺序很重要。`invalidateQueries` 会让所有以传入的键开头的查询失效。
 
 ```tsx
 // 모든 todos 관련 쿼리 무효화
@@ -152,19 +145,15 @@ queryClient.invalidateQueries({ queryKey: ['todos', 'list'] });
 // → ['todos', 'list', ...]만 매치된다
 ```
 
-把键设计成树状结构后，从“重新获取这个领域的所有数据”到“只重新获取这个确切条目”，都可以用一行代码表达。（初看时可能觉得没什么特别，但只要经历过一次键设计不当、失效范围与预期不符，就会切身体会到它的价值。）
+从宽的部分开始写，从“重新获取全部 todos 数据”到“只重新获取这一项”，都能用一行写出来。一开始看起来是条无关紧要的规则，但只要有一次顺序定错、失效落到了不相干的范围上，就能体会到它的价值。
 
+## queryKey 管理方式的变化
 
-## queryKey 管理方式的演进
-
-到这里，我们讨论了 queryKey 的工作原理和使用方法。接下来看 queryKey 的管理方式是怎样一步步变化过来的。
-
-下面按时间顺序整理我在实际项目中经历过的阶段。
-
+从这里开始，按时间顺序看看笔者在工作中经历过的管理方式。
 
 ### 内联数组
 
-这是最简单的形式：在组件内部组合固定字符串和 props 值。
+这是最简单的方式。在组件里把字符串和 props 的值组合起来。
 
 ```tsx
 function UserProfile({ userId }: { userId: string }) {
@@ -184,14 +173,13 @@ function PostList({ filter }: { filter: PostFilter }) {
 }
 ```
 
-项目刚起步时，这样已经足够。
+一开始这样就够了。
 
-问题会随着代码库扩大而出现。在修改用户信息的 mutation 中需要做缓存失效时，每次都要搜索“用户相关的 query key 到底是什么来着？”有的地方写成 `['user', userId]`，另一些地方却写成 `['users', userId]`（复数）。它们是完全不同的缓存槽，因此失效只会作用于其中一边。
-
+问题随着代码变大而出现。修改用户信息后要做失效，每次都得搜一下用户查询的键是什么。还会出现有的地方写 `['user', userId]`、有的地方写 `['users', userId]` 的情况。这两个是不同的缓存，所以失效只会作用到其中一个。
 
 ### 常量对象
 
-为了避免拼写错误，把 query key 集中到常量中。
+为了防止拼写错误，把键里用到的字符串集中成常量。
 
 ```tsx
 // queryKeys.ts
@@ -208,12 +196,11 @@ useQuery({
 });
 ```
 
-拼写错误消失了，但组装键的责任依然落在使用方。有人把它写成 `[QUERY_KEYS.USER, userId]`，有人写成 `[QUERY_KEYS.USER, userId, 'detail']`，还有人写成 `['user', 'detail', userId]`。到了这个阶段，还得额外记住究竟哪一种才符合约定。
-
+拼写错误没了。但组装键的工作仍然落在使用方身上。有人写 `[QUERY_KEYS.USER, userId, 'detail']`，有人写 `['user', 'detail', userId]`。最后还是得另外约定哪种形状才对，并记住它。
 
 ### Query Key Factory
 
-这一模式在 TkDodo 的 [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys) 一文中得到了具体化：为每个领域定义一个创建键的对象，再用函数表达层级结构。
+这是 TkDodo 在 [Effective React Query Keys](https://tkdodo.eu/blog/effective-react-query-keys) 中整理的方式。每个领域放一个生成键的对象，用函数写出从宽的键到窄的键的关系。
 
 ```tsx
 // features/todos/queries.ts
@@ -235,9 +222,9 @@ queryClient.invalidateQueries({ queryKey: todoKeys.lists() });    // 모든 리�
 queryClient.invalidateQueries({ queryKey: todoKeys.detail(1) });  // 특정 항목
 ```
 
-这个模式的强大之处在于，**层级结构会明确地体现在代码中**。`todoKeys.all` 指向所有 todos 相关查询，`todoKeys.lists()` 指向所有列表型查询，`todoKeys.detail(1)` 则指向某个具体条目。只用一行代码，就能准确表达失效范围。
+现在组装键的规则写在代码里了。使用方只要调用 `todoKeys.detail(1)` 就行，失效的范围也只需在 `all`、`lists()`、`detail(1)` 中选一个。
 
-另一个优点是 **co-location（共置）**。TkDodo 不建议把键全部集中到一个全局文件中，而是建议在功能目录内放置 `queries.ts`，将键和 hook 一起放在其中。
+TkDodo 建议不要把这个对象集中到全局文件里，而是放在功能文件夹里。键和使用这些键的 hook 放在同一个 `queries.ts` 中。
 
 ```
 src/
@@ -247,12 +234,11 @@ src/
         └── queries.ts   # 키와 훅을 모두 여기에
 ```
 
-这样一来，就形成了一个简单的心智模型：“要修改 todos，只看 todos 文件夹就够了。”这正是“把共同变化的内容放在一起”这一原则的忠实实现。
-
+这样一来，改 todos 时只看 todos 文件夹就行。就是把一起变化的东西放在一起。
 
 ### @lukemorales/query-key-factory
 
-如果每次都手写第三种模式，样板代码会逐渐堆积。而当我们想合并管理多个领域的键时，也会需要一个标准化接口。[@lukemorales/query-key-factory](https://github.com/lukemorales/query-key-factory) 正是把这一模式库化后的产物。
+手写 Query Key Factory 时，相似的代码会不断堆积。想把多个领域的键合在一起管理时，没有固定的形状也让人遗憾。[@lukemorales/query-key-factory](https://github.com/lukemorales/query-key-factory) 就是把这种方式做成了库。
 
 ```tsx
 import { createQueryKeys, mergeQueryKeys } from '@lukemorales/query-key-factory';
@@ -286,14 +272,13 @@ queryClient.invalidateQueries(queries.users._def);            // 모든 user 쿼
 queryClient.invalidateQueries(queries.users.detail('abc'));   // 특정 항목
 ```
 
-`createQueryKeys` 会自动添加前缀，`mergeQueryKeys` 可以合并多个领域。还可以通过约定好的 `_def` 属性访问整个领域的键。手写 factory 时每次都要加 `as const`、手动收窄类型的工作也随之消失。
+`createQueryKeys` 会在键前面加上领域名，`mergeQueryKeys` 把各个领域合并起来。整个领域的键用 `_def` 取出。手写时每次都要加的 `as const` 也不需要了。
 
-这个库一度几乎被当作事实标准使用。（我自己也用了很长时间。）但 queryOptions 出现后，情况发生了变化。
+这个库有一阵子几乎被当作标准来用，笔者也用了很久。`queryOptions` 出现后，情况变了。
 
+### queryOptions
 
-### queryOptions（v5 官方）
-
-TanStack Query v5 最重要的变化之一，就是引入 `queryOptions` API。从 v4 升级到 v5 后，所有 hook 的参数统一成了单个对象，而这一变化真正的目的，是让这个对象可以被抽取为可复用单元。
+TanStack Query v5 推出了一个叫 `queryOptions` 的函数。在 v5 中所有 hook 都只接收一个对象作为参数，`queryOptions` 让你把这个对象单独定义好，在多个地方使用。
 
 ```tsx
 import { queryOptions } from '@tanstack/react-query';
@@ -312,16 +297,11 @@ queryClient.prefetchQuery(userDetailOptions('abc'));
 queryClient.setQueryData(userDetailOptions('abc').queryKey, newUser);
 ```
 
-第一眼看到它时，可能会想：“这有什么不同？不就是把对象包进一个函数吗？”TkDodo 在 [The Query Options API](https://tkdodo.eu/blog/the-query-options-api) 一文中也承认了这一点：在运行时，它确实只是把收到的对象原样返回。
-
-真正高效的工作发生在类型系统内部。接下来继续展开。
-
+第一次看会疑惑，这和用函数把对象包一层有什么区别。TkDodo 也在 [The Query Options API](https://tkdodo.eu/blog/the-query-options-api) 中说，运行时它只是把收到的对象原样返回。区别出在类型上。
 
 ## queryOptions 的 DataTag
 
-`queryOptions` 不只是一个普通辅助函数。它会把数据类型信息嵌入返回的 queryKey 中。在 TanStack Query 内部，这套机制叫作 `DataTag`。
-
-大致实现如下。
+`queryOptions` 会给它返回的 queryKey 加上一个标记，表示“用这个键查找，会得到这种类型的数据”。在 TanStack Query 内部，这个标记叫 `DataTag`。大致是这样的形状。
 
 ```typescript
 declare const dataTagSymbol: unique symbol;
@@ -333,29 +313,24 @@ export type DataTag<TType, TValue, TError = unknown> = TType & {
 };
 ```
 
-这是一个使用 `unique symbol` 的 **branded type**。它在运行时不会产生任何影响，只是一个标记；但对 TypeScript 来说，它携带着这样一条信息：“这个数组不是普通数组，而是与 `TValue` 类型数据相连的数组。”
+运行时什么都没有，只是给 TypeScript 看的标记。TypeScript 把这个数组看作与 `TValue` 类型数据关联的数组。`unique symbol` 会生成一个不会与其他任何声明重叠的名字，让这个标记不会和其他代码的属性冲突。
 
-这里使用 `unique symbol` 是有原因的。zenn 的 [Uncovering the unique symbol Behind DataTag](https://zenn.dev/tsuboi/articles/tanstack-query-options-unique-symbol?locale=en) 一文把它比作“类型信息的专属停车位”。如果使用普通字符串键，就可能与其他库或用户代码中的键冲突；而**每个 `unique symbol` 声明本身都会创建独一无二的类型**，所以它不会与其他任何声明成为同一种类型，相当于一个绝不会冲突的标识符。
-
-仅凭这一个机制，就能带来很大的差异。
+有了这个标记，只传键，数据类型也会跟着过来。
 
 ```tsx
 const data = queryClient.getQueryData(['user', 'abc']); // unknown
 const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // User | undefined
 ```
 
-`getQueryData` 和 `setQueryData` 虽然只接收一个 queryKey，但数据类型已经刻在 queryKey 里，因此返回类型可以自动推断。无需手动传入 generic；如果向 `setQueryData` 传入错误类型，编译器也会立即捕获。
+`getQueryData` 和 `setQueryData` 只接收一个键，但这个键带着类型，所以返回类型能被推断出来。不需要自己传泛型，往 `setQueryData` 里放错类型时编译器也会报错。
 
-当然，它也有局限。`getQueriesData` 这类一次获取多个查询的方法，返回结果是异构的元组数组，无法应用这种类型推断。另外，由于使用了 `unique symbol`，在单体仓库环境生成 `.d.ts` 时可能出现 TS4023 错误，可以通过显式导入 `dataTagSymbol` 规避。
+**这种推断只有在 queryKey 和 queryFn 于同一处一起声明时才有效**。因为要把 queryFn 返回的类型附加到 queryKey 上，两者必须在同一个地方。
 
-**queryOptions 的类型推断完全依赖于 queryKey 和 queryFn 在同一处声明。** 要把 queryFn 的返回类型刻进 queryKey，两者就必须在同一个地方定义。
+所以 v5 和之前的方式方向相反。之前的方式重在把 queryKey 单独拆出来管理，v5 则把 queryKey 和 queryFn 重新绑成一个单元。TkDodo 甚至说“把 queryKey 和 queryFn 分开是个错误”。理由是键归根结底是函数所用依赖的集合，两者分不开。
 
-这一点也会影响 query key factory 该如何设计。上一代模式更注重把 queryKey 管理拆分成独立的抽象单元，而 v5 恰好相反，建议重新把 queryKey 和 queryFn 绑定为一个单元。TkDodo 甚至表示，“拆开 queryKey 和 queryFn 是一个错误”。键归根结底是函数依赖的集合，两者本来就无法割裂。
+## 结合 queryOptions 与 factory
 
-
-## 实践中的 queryOptions 组合模式
-
-当 `queryOptions` 与 domain factory 结合时，它的真正价值才会体现出来。v5 官方文档推荐的形式如下。
+`queryOptions` 和按领域划分的 factory 结合时更有用。可以这样写。
 
 ```tsx
 import { queryOptions } from '@tanstack/react-query';
@@ -379,20 +354,29 @@ export const todoQueries = {
 };
 ```
 
-下面逐一解释这个模式的优点。
+### 用于失效的数组与用于查询的选项
 
-### 层级结构与类型推断
-
-`todoQueries.all()` 和 `todoQueries.lists()` 只返回数组，而 `todoQueries.detail(1)` 返回通过 `queryOptions` 创建、带有 data tag 的对象。做缓存失效时使用数组，调用查询时则使用 options 对象。
+`todoQueries.all()` 和 `todoQueries.lists()` 返回数组，`todoQueries.detail(1)` 返回用 `queryOptions` 生成的选项对象。失效用数组，查询用选项对象。
 
 ```tsx
 useQuery(todoQueries.detail(1));                                // 옵션 객체
 queryClient.invalidateQueries({ queryKey: todoQueries.all() }); // 배열
 ```
 
-### 按组件覆盖 options
+如果只想让那一个键精确失效，就传 `exact: true`。这时不会碰以这个键开头的其他查询。
 
-`queryOptions` 的结果归根结底是对象，因此可以在调用时组合一部分 options。
+```tsx
+queryClient.invalidateQueries({
+  queryKey: todoQueries.detail(1).queryKey,
+  exact: true,
+});
+```
+
+这样设计键，失效范围就和代码的含义对上了。要刷新全部 todos 用 `all()`，只刷新列表用 `lists()`，只刷新一项用 `detail(id)`。如果键像 `['todoList']`、`['todoDetail', 1]` 这样分散，为了让全部 todos 失效，就得分别写两行，或者另建一个常量。而且新增键时忘了把它放进那个常量，它就会被漏在失效之外。
+
+### 按组件覆盖选项
+
+`queryOptions` 返回的是对象，所以可以在使用的地方追加选项。
 
 ```tsx
 const { data: title } = useQuery({
@@ -401,52 +385,17 @@ const { data: title } = useQuery({
 });
 ```
 
-这个模式尤其强大的一点是，`select` 的返回类型会被自动推断，`data` 的类型也随之收窄为 `string`。对组件来说，可以只选择自己需要的部分，同时把 domain 定义完整保留在同一处。
+`select` 返回的类型也会被推断出来，`data` 就成了 `string`。领域定义放在一处，组件只挑自己需要的部分来用。
 
-### 越来越少的 `useQuery` 自定义 hook
+### 用 queryOptions 代替自定义 hook
 
-在 v4 时代，常见模式是为每个 domain 创建自定义 hook。
+v4 时经常像 `useTodoDetail` 这样给每个领域写一个自定义 hook。但 hook 不能在组件外调用。所以想在路由的 loader 或事件处理函数里预先获取，就得在 `queryClient.prefetchQuery` 里把键和函数再写一遍。
 
-这种方式的问题在于：一旦需要 prefetch，就必须再写一遍相同定义。`useTodoDetail` 是 hook，无法在组件外调用，因此在 router loader 或 event handler 中，还得重新写一遍 `queryClient.prefetchQuery({ queryKey: [...], queryFn: ... })`。
+用 `queryOptions` 定义好之后，就像前面 `userDetailOptions` 的例子那样，`useQuery` 和 `prefetchQuery` 都可以传同一份定义。所以 TkDodo 建议在 v5 中先定义 `queryOptions`，而不是先写 hook。hook 变成只在需要时薄薄包一层的用途。
 
-使用 `queryOptions` 后，这种重复就消失了。
+## QueryFunctionContext 与依赖
 
-同一份定义可以在任何地方工作。因此，TkDodo 建议“在 v5 中，与其创建 hook，不如定义 queryOptions”。hook 只在需要时作为一层薄封装，而 domain 定义即使没有 hook 也能自成一体。
-
-
-## 变更后的缓存失效
-
-queryKey 的层级结构真正大放异彩的场景，是 mutation 之后的缓存失效。根据 TanStack Query 的 [Query Invalidation](https://tanstack.com/query/v5/docs/framework/react/guides/query-invalidation) 文档，`invalidateQueries` 默认采用 **prefix matching**。
-
-```tsx
-// 모든 todos 관련 쿼리 (list, detail, lists 모두)
-queryClient.invalidateQueries({ queryKey: todoQueries.all() });
-
-// 모든 list만 (detail은 건드리지 않음)
-queryClient.invalidateQueries({ queryKey: todoQueries.lists() });
-
-// 정확히 이 키만 (자식 키 매치 안 함)
-queryClient.invalidateQueries({
-  queryKey: todoQueries.detail(1).queryKey,
-  exact: true,
-});
-
-// 더 복잡한 조건은 predicate으로
-queryClient.invalidateQueries({
-  predicate: (query) =>
-    query.queryKey[0] === 'todos' &&
-    (query.queryKey[2] as any)?.version >= 10,
-});
-```
-
-如果键按层级设计，**缓存失效的范围就会与代码语义一致。** “更新全部 todos”用 `all()` 表达，“只更新列表”用 `lists()` 表达，“只更新这个条目”则用 `detail(id)` 表达。
-
-如果键像 `['todoList']`、`['todoDetail', 1]` 那样扁平地散落各处，要让“整个 todos 领域”失效，就必须分别调用两行代码，或者另行创建并维护前缀常量。（每次新增领域键时，一旦忘记把它加进那个常量，就会发生缓存失效遗漏的问题。）
-
-
-## 在 queryFn 中重新取出 queryKey
-
-最后还有一种模式值得介绍。`queryFn` 实际上会接收一个名为 `QueryFunctionContext` 的对象作为参数，其中原样包含调用时的 queryKey。
+queryFn 接收一个叫 `QueryFunctionContext` 的对象作为参数，里面装着调用时的 queryKey。用它可以避免键和函数的依赖对不上的错误。
 
 ```tsx
 queryOptions({
@@ -458,7 +407,7 @@ queryOptions({
 });
 ```
 
-这个模式为什么有用？根据 TkDodo 的 [Leveraging the Query Function Context](https://tkdodo.eu/blog/leveraging-the-query-function-context)，它可以强制同步 queryKey 与 queryFn 的依赖关系。
+先看会出错的代码。这是 [TkDodo 的文章](https://tkdodo.eu/blog/leveraging-the-query-function-context)中的例子。
 
 ```tsx
 const sortBy = 'name';
@@ -469,9 +418,9 @@ queryOptions({
 });
 ```
 
-这段代码存在风险，因为 queryFn 依赖外部变量；而且即便 `sortBy` 发生变化，缓存也不会更新，因为没有把这个依赖放进键。只要 `queryFn` 仍从外部闭包取值，这类失误就随时可能发生。
+queryFn 用了外部变量 `sortBy`，键里却没有。所以即使 `sortBy` 变了，缓存也不会更新。只要 queryFn 去拿外部变量来用，这种错误随时都会发生。
 
-解决方案很简单：不要让 `queryFn` 依赖外部变量。如果所有依赖都从 queryKey 中取出，那么没有放进 queryKey 的变量，从一开始就无法在函数内部使用。
+所以要让 queryFn 不使用外部变量。如果需要的值全都从 queryKey 里取，那么没放进键的值就没法在函数里使用。
 
 ```tsx
 queryOptions({
@@ -480,26 +429,15 @@ queryOptions({
 });
 ```
 
-采用这种写法后，出现新依赖时，如果不把它加入 queryKey，函数内部就根本无法使用。编译器会直接提示：“键里没有这个属性。”也就是说，我们把键与函数的同步从编码约定交给了类型系统。
+想不放进键就使用新的依赖时，编译器会指出没有这样的值。等于把让键和函数保持一致的工作，从团队约定交给了类型检查。
 
+## 结语
 
-## 应当拆分到什么程度
+queryKey 是 TanStack Query 识别并缓存数据的单位。这个小小的数组同时承担缓存的名字、依赖数组和失效范围，从 v5 开始还带上了数据类型。正因为承担的事情多，怎么写、怎么管理它，会让整个代码库变得好读或难读。
 
-读到这里，可能会有一个疑问：“那么，所有查询都应该抽成 `queryOptions` 吗？”
+管理方式的每个阶段，都是对当时有人真实遇到的问题的回答。但这并不意味着所有查询都要抽到 `queryOptions` 里。把只用一次的查询抽到领域 factory 里，只会让读代码的人在两个文件之间来回跳。需要的时候再一步一步往上走就行。
 
-我的回答一如既往：“视情况而定。”
-
-**抽象并不总是好事**。对于只使用一次的查询，如果也硬要抽进领域工厂，只会让读代码的人不得不在两个文件间来回切换。queryKey 管理模式的演进并不意味着“始终都要使用更精细的工具”，而应该理解为：“在需要时，可以选择逐级采用更复杂的方案。”
-
-
-## 总结
-
-总而言之，queryKey 是 TanStack Query 识别并缓存异步数据最根本的单元。这个小数组中浓缩了缓存槽标识符、依赖数组、缓存失效范围；到了 v5，甚至还包含数据类型信息。正因为如此多的责任都聚集在这一点上，queryKey 的编写和管理方式会直接影响整个代码库的认知负担。
-
-每一个阶段，都是对当时某位开发者所遇到真实问题的回答。因此，正确的顺序不是“现在已经是 v5，所以一律只用 `queryOptions`”，而是先看：“我的代码库现在正面临哪一阶段的问题？”对一个内联数组已经足够的项目引入 domain factory，本身就可能是过度设计。
-
-也希望读到这里的各位，能抽时间检查一下自己的项目：queryKey 如何散落在整个代码库中，缓存失效以什么方式进行，以及当前结构是否与团队规模和 domain 复杂度相匹配。
-
+希望你也看看自己的项目。queryKey 在代码各处是怎么分散的，失效是怎么做的，这个结构是否适合现在的团队规模和领域。
 
 :::ref
 - [docs] [TanStack Query, Query Keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)

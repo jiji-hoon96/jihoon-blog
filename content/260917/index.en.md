@@ -3,34 +3,38 @@ emoji: 🎯
 title: "LLM Calibration and Overconfidence"
 seoTitle: "LLM Calibration and ECE: Why Probabilities Drift After RLHF"
 date: "2026-09-17"
-updatedAt: "2026-10-08"
+updatedAt: "2026-12-10"
 categories: AI Calibration
-description: "Calibration is knowing how often you'll be right. How ECE measures the gap, GPT-4's ECE going 0.007 to 0.074 after post-training, and what's known of why."
+description: "Can you trust a model's stated probability? Calibration, how ECE measures the gap in code, GPT-4's ECE going 0.007 to 0.074 after RLHF, and what's known."
 keywords: "model calibration, ECE, expected calibration error, RLHF overconfidence, LLM overconfidence, calibration vs accuracy, GPT-4 calibration"
 locale: en
 translationOf: '260917'
-sourceHash: 854be65b3502f07fb6b029fe8c67889c4d87678c9f981ce7ae655f4610e733dc
+sourceHash: 3426ecfd522d0691c2508fbbfc0e56fc6388ce9c9f06d1adc22bf945c0759d45
 ---
 
-In this post, I want to talk about model calibration and the overconfidence that shows up after RLHF. This is for developers who want to use the probability or confidence a model returns as a decision criterion in code. By the end, you will be able to explain how accuracy and calibration differ, what ECE measures. You will also be able to explain how the probabilities of a model polished on human preference drift from its actual hit rate, and how much of the cause is actually known.
+When a model says "there's a 90% chance this answer is right," can you trust that 90%? This post covers calibration, the concept for checking that, and ECE, which puts the gap into a number. Then it looks at how much is known about why models refined with human feedback report probabilities higher than reality.
 
-I had to sort out these concepts first while testing the claims of Jev, a decision model released by TypeSafe AI. Instead of sentences, Jev returns a probability for each option, and it puts calibration forward as its training objective. To weigh that claim, I first needed to know what calibration is and why it drifts in existing models.
+To give the conclusion first: after GPT-4 was refined with human feedback, its ECE got worse, from 0.007 to 0.074. The cause hasn't been settled. So if you want to use a probability a model returns as a threshold in your code, you have to measure it again on your own data.
+
+I had to sort out this concept first while checking the claims of Jev, a decision model. Jev returns a probability for each option and puts calibration forward as its training goal.
 
 ## Accuracy and calibration
 
-First you have to separate accuracy from :term[calibration]{key="calibration"}. Accuracy is what percentage you get right; calibration is whether you know what percentage you will get right. If you gather only the days a forecast said a 70% chance of rain and it actually rained seven times out of ten, that forecast is well calibrated.
+Accuracy is how often you're right; :term[calibration]{key="calibration"} is whether you know how often you'll be right. A weather forecast makes it easy. If you gather only the days with a 70% chance of rain and it actually rained on seven out of ten of them, that forecast is well calibrated.
 
-That does not mean it is accurate. It means it knows its own limits. **A model that gets only 60% right scores full marks on calibration if it says 60% about itself.**
+**A model that is right only 60% of the time is perfectly calibrated if it says 60% itself.** Good calibration is closer to knowing your own limits than to being highly accurate.
 
-The scale can drift in two directions. When the probability a model states is higher than its actual hit rate, that is overconfidence; when it is lower, underconfidence. Put the stated probability on the horizontal axis and the actual hit rate of each probability bin on the vertical axis, and you can see at a glance where the two split. A plot drawn this way is called a reliability diagram.
+There are two directions to be off. If the stated probability is higher than the actual hit rate, that's overconfidence; if lower, underconfidence. Plot stated probability on the horizontal axis and actual hit rate on the vertical axis, and you can see at a glance which one it is. This plot is called a reliability diagram.
 
-![The horizontal axis is confidence, the probability the model states, and the vertical axis is accuracy, the actual hit rate. The dashed diagonal is perfect calibration; the orange curve sagging below it is overconfidence, and the region above the diagonal is underconfidence](1.png?w=720)
+![The horizontal axis is the probability the model stated, the vertical axis is the actual hit rate, and a curve sagging below the diagonal is overconfidence](1.png?w=720)
 
-A curve on the diagonal means the model got right as often as it said. The further it sags below the diagonal, the less it gets right relative to the probability it states.
+If the curve hugs the diagonal, the model was right as often as it said; the further it sags below the diagonal, the less often it was right than it said.
 
-The metric for that gap is :term[ECE]{key="ece"} (expected calibration error). Following the definition in [Guo et al. 2017](https://arxiv.org/abs/1706.04599), for each probability bin it takes the difference between the "stated probability" and the "actual hit rate," weights it by that bin's share of the samples, and averages; 0 is perfect.
+## ECE
 
-The code below transcribes that formula. It compares a model that gets 6 of 10 questions right when it says 0.6 every time and when it says 0.95 every time.
+The metric that measures this gap as a single number is :term[ECE]{key="ece"} (expected calibration error). You split the probabilities into bins, take the difference between "stated probability" and "actual hit rate" in each bin, and average them weighted by the number of questions in each bin. Zero is perfect. I followed the definition in [Guo et al. 2017](https://arxiv.org/abs/1706.04599).
+
+The code below transcribes that formula. It compares a model that gets 6 of 10 questions right when it says 0.6 every time versus 0.95 every time.
 
 ```js
 // Guo et al. 2017 의 식 (3). 구간은 등간격 10개(논문 실험은 15개), 경계는 왼쪽 닫힘
@@ -54,67 +58,61 @@ console.log(ece(answers.map((a) => ({ ...a, p: 0.6 }))).toFixed(3)) // 매번 0.
 console.log(ece(answers.map((a) => ({ ...a, p: 0.95 }))).toFixed(3)) // 매번 0.95 라고 말할 때
 ```
 
-This is the result of running it with Node v24.16.0 on 2026-10-08.
+Running it gives this.
 
 ```text
 0.000
 0.350
 ```
 
-Accuracy is 0.6 in both cases. Only the stated probability changed, yet ECE rises from 0 to 0.35.
+Accuracy is 0.6 in both cases, but just changing the stated probability raised ECE from 0 to 0.35.
 
-But because the formula takes an absolute value, ECE measures only the size of the gap, not its direction. A model that says 0.25 every time and still gets 6 questions right also gets an ECE of exactly 0.35. Whether it is overconfidence or underconfidence, you have to look at the reliability diagram or at average confidence minus accuracy.
+ECE measures only the size of the gap, not its direction. The formula has an absolute value in it, so if the model says 0.25 every time and still gets 6 questions right, ECE is the same 0.35. To know whether it's overconfidence or underconfidence, you have to look at the reliability diagram or subtract accuracy from average confidence.
 
-## The RLHF objective
+## GPT-4's calibration getting worse
 
-Then why does a model polished with human feedback drift off this scale? First we need to see what :term[RLHF]{key="rlhf"} (reinforcement learning from human feedback) optimizes. The skeleton of building a reward model out of human preference comparisons came from [Christiano et al. 2017](https://arxiv.org/abs/1706.03741). An early carry-over to language models was [Ziegler et al. 2019](https://arxiv.org/abs/1909.08593), and [InstructGPT](https://arxiv.org/abs/2203.02155) applied it to instruction following.
+GPT-4 is the best-known case of this scale drifting in a model refined with human feedback. Figure 8 of the [GPT-4 technical report](https://arxiv.org/pdf/2303.08774v6#page=12) shows reliability diagrams before and after refinement with human feedback side by side. The model's ECE was 0.007 before refinement and 0.074 after, more than ten times worse. The report says in the caption that the refinement process hurt calibration significantly.
 
-The value pushed up is **the score of a reward model that imitates human preference**. The language-model work adds a KL penalty to the reward to keep the model from straying too far from where it stood before reinforcement learning began, and InstructGPT also mixed in gradients from the pretraining data (PPO-ptx), but what it pushes up is still that score.
+This value was measured on MMLU, a multiple-choice exam, using the probability the model assigned to each of options A, B, C, and D. That's a different method from the code above, which measures with the probability of the one chosen answer, so I don't put 0.074 and 0.35 on the same scale for comparison.
 
-For a chatbot, human preference is the right objective. The trouble is that this preference leans away from wording that reveals uncertainty.
+The shape of the plot is also a bit different from plain overconfidence. Bins at probability 0.4 and above sit below the diagonal, but bins between 0.1 and 0.3 sit above it. It's a shape where the actual hit rate barely rises as the probability the model states goes up.
 
-[Zhou et al. 2024](https://arxiv.org/abs/2401.06730) showed, on four public preference datasets, that annotators chose answers containing weakeners such as "I'm not sure, maybe" less often. The difference was small but significant. That said, they did not choose answers with strengthened, emphatic certainty more often. [Leng et al. 2025](https://arxiv.org/abs/2410.09724) showed that reward models give higher scores to answers that state a high confidence score regardless of their actual quality. Both results concern expressions of confidence in text (verbalized confidence) instead of token probabilities.
+## The score RLHF pushes up
 
-TypeSafe, which offers a training method meant to replace RLHF, also notes in its own [primer](https://docs.typesafe.ai/introduction/machine-learning-primer) that RLHF can reward confident-sounding hallucinations. That is the position of a vendor selling the alternative.
+The method of refining a model with human feedback is called :term[RLHF]{key="rlhf"} (reinforcement learning from human feedback). You have people pick which of two answers is better, build a scoring model that imitates those choices, then train the language model to raise that scoring model's score. [InstructGPT](https://arxiv.org/abs/2203.02155) used this method to build a model that follows instructions.
 
-## GPT-4's calibration curves
+So what the model pushes up is a score that imitates human preference. That's the right goal for a chatbot. The problem is that human preference leans away from uncertain-sounding wording.
 
-A drift in the same direction has been observed in token probabilities too. Figure 8 in the main body of the [GPT-4 technical report](https://arxiv.org/pdf/2303.08774v6#page=12) places the reliability diagrams of the pre-trained model and the post-trained model side by side, and the caption reads:
+[Zhou et al. 2024](https://arxiv.org/abs/2401.06730) showed in four public preference datasets that people pick answers containing phrases like "I'm not sure, but probably" less often. The difference was small but statistically significant. However, people did not pick answers containing confidence-emphasizing phrases more often.
 
-> Right: Calibration plot of the post-trained GPT-4 model on the same subset of MMLU. The post-training hurts calibration significantly.
+[Leng et al. 2025](https://arxiv.org/abs/2410.09724) showed that scoring models give higher scores to answers that state high confidence, regardless of the answer's actual quality.
 
-The horizontal axis is the probability (logprob) the model assigned to each of the choices A, B, C, and D on MMLU multiple-choice questions, and the vertical axis is the actual hit rate in that bin. By the numbers printed on Figure 8, the pre-trained model's ECE is **0.007**. The model tuned with PPO (the reinforcement learning algorithm used in RLHF to update the model toward higher reward-model scores) is **0.074**. More than ten times worse.
+Both studies dealt with confidence expressions written in the answer text. GPT-4's Figure 8 measured the probability the model assigns to each token, so the two are different values.
 
-In the right-hand (PPO) panel of Figure 8, bars at 0.4 and above sit below the diagonal, but the bins between 0.1 and 0.3 actually sit above it. The bars between 0.1 and 0.9 are bunched flat at an actual hit rate of roughly 0.3 to 0.5, so as the probability the model states goes up, the hit rate barely follows. Those underconfident bins are mixed into the 0.074 as well.
+The clue closest to the cause is Anthropic's [Kadavath et al. 2022](https://arxiv.org/abs/2207.05221). When they applied RLHF to their own model, calibration got much worse. The paper says this isn't surprising, since this kind of training tends to push predictions toward the answer that gets the most reward.
 
-And as Guo et al. point out, a reliability diagram does not show how many samples fall in each bin. So the distance of a bar from the diagonal cannot be assumed proportional to the share that bin contributes to ECE.
+In the same paper, applying the same temperature of 2.5 to every evaluation mostly fixed the calibration problem on three evaluations. Temperature is a value that sets how much the model's probabilities are pushed to one side; setting it above 1 spreads the probabilities out evenly while keeping the order of answers the same.
 
-This panel differs from the concept diagram above in two ways. First, it does not just sag below the diagonal like the curve in the concept diagram; it crosses the diagonal once. Second, it puts the probabilities of all four choices into the bins, so it also differs from the definition in the code above, which measures the probability of the single chosen answer. So I do not compare 0.074 with the 0.35 from the code above on the same scale.
+I read the result that one value mostly fixed it as meaning the probabilities were skewed to one side across the board. But the paper adds that stronger training might break it in a way that can't be fixed like this.
 
-So why did it get worse? The report's main text says only that the pre-trained model was well calibrated and that calibration was reduced after post-training; it does not state a cause. A clue lies in Anthropic's [Kadavath et al. 2022](https://arxiv.org/abs/2207.05221). The RLHF policies they trained from their own language models looked very poorly calibrated at face value. The paper said this result was not surprising, because RL fine-tuning tends to push predictions toward the behaviors that receive the most reward.
+This is a result from Anthropic's model, so you can't say directly that it's the cause for GPT-4. There's also no evidence yet that directly connects the research showing people avoid uncertain wording to the drift in token probabilities. OpenAI didn't write a cause in its report either.
 
-The paper added a short experiment separately from its main discussion. Yet applying a single temperature, T=2.5, to every evaluation largely fixed the calibration problems on three evaluations. Temperature is a value that divides the logits; when it is greater than 1, it leaves the order of answers intact and only flattens the probability distribution.
+## Two kinds of probability your code gets
 
-I read the fact that one value largely fixed it as meaning the drift was not concentrated in a few bins, but took the form of the whole distribution being narrowed to one side. The paper also added the caveat that more intensive RL training might distort calibration in ways that cannot be fixed like this.
+There are two ways for code to get a model's confidence. One is to ask the API for per-token probabilities. Per the [spec](https://github.com/openai/openai-openapi/blob/506aff0a8099581b50e119b87f8f2692cdad043f/openapi.yaml), OpenAI's Chat Completions returns each token's probability when you set `logprobs` to `true`. The other is to have the model state its confidence as a number along with the answer. They're different values, and their calibration comes out differently too.
 
-This is a result on Anthropic's models, so it cannot be carried over directly as the cause of Figure 8. The studies in the previous section also dealt with expressions of confidence in text. I could not find a primary source that directly links the finding that people avoid uncertain wording to the drift in token probabilities.
+[Tian et al. 2023](https://arxiv.org/abs/2305.14975) reported that in RLHF models like ChatGPT, GPT-4, and Claude, stated confidence was generally better calibrated than the model's internal probability. In this study, though, the probability for models whose weights aren't public was estimated not from API token probabilities but by asking the same question 10 times and taking the share of times that answer came up.
 
-## The probability your code receives
+On the other hand, Leng et al. reported that compared with pre-RLHF models, RLHF models are more overconfident in stated confidence. The two studies compared different pairs, so both results can hold at once.
 
-The probability in Figure 8 is a token log probability. To receive the same kind of value, following the [OpenAI API specification](https://github.com/openai/openai-openapi/blob/506aff0a8099581b50e119b87f8f2692cdad043f/openapi.yaml), you set `logprobs` to `true` in a Chat Completions request and use `top_logprobs` to choose, between 0 and 20, how many candidates to receive at each token position. A value you get by having the model state a confidence number along with its answer is confidence stated in words, and it is a different value from the token probability.
-
-Studies of the two values compare different pairs. [Tian et al. 2023](https://arxiv.org/abs/2305.14975) reported that inside RLHF models such as ChatGPT, GPT-4, and Claude, confidence stated in words was typically better calibrated than conditional probabilities. They added that this often reduced ECE by a relative 50% or so across three benchmarks. But in this comparison, the conditional probability of models whose weights are not public was not the API's token probability but an estimate: the share of 10 samples of the same question that produced the answer.
-
-Leng et al., seen above, reported that compared with pre-RLHF models, RLHF models are more overconfident in the confidence they state in words. The two results can both hold. And 0.074 is the value the 2023 GPT-4 post-trained model produced on a subset of MMLU, so it cannot be carried over as is to the models you call through the API today.
+And 0.074 is a value from the 2023 GPT-4 on part of MMLU, so you can't carry it over as is to the models you call through the API today.
 
 ## Wrapping up
 
-To sum up, calibration is not about what percentage you get right but whether you know what percentage you will get right, and ECE is the number that measures the size of the gap. For the direction, you have to look at the reliability diagram or at average confidence minus accuracy.
+Calibration is less about how often you're right and more about whether you know how often you'll be right, and ECE is a number that measures the size of that gap. Which direction it's off has to be checked separately with the plot or with the difference between average confidence and accuracy.
 
-RLHF pushes up the score of a reward model that imitates human preference. Kadavath et al. see that optimization as tending to narrow predictions toward what earns the most reward. There is research showing that people choose answers that reveal uncertainty less often, and that reward models give higher scores to answers stating a high confidence score regardless of quality.
+After GPT-4 was refined with human feedback, its ECE got worse from 0.007 to 0.074. There's an explanation that RLHF pushes predictions toward high-reward answers, and research showing that people and scoring models prefer confident answers, but the cause hasn't been settled. Results also differ depending on whether the value your code gets is a token probability or stated confidence.
 
-In GPT-4, ECE went from 0.007 to 0.074 after post-training, but OpenAI did not go as far as stating the cause. Calibration also comes out differently depending on whether the probability your code receives is a token probability or confidence stated in words, so whichever it is, you need to measure it again on your own data.
+Whether the probabilities of Jev, a decision model that puts calibration forward as its training goal, are actually trustworthy is covered in [Decision Models, Jev and Kev](/260922).
 
-Whether the probabilities of Jev, a decision model that puts calibration forward as its training objective, are actually honest is covered in [Decision Models, Jev and Kev](/260922).
-
-Before you hard-code a model's probability as a threshold, I hope you will check at least once what that model was trained to aim for, and measure whether its scale holds on your own data.
+Before you hard-code a probability a model returns as a threshold in your code, I recommend measuring once whether that probability matches the actual hit rate on your own data.

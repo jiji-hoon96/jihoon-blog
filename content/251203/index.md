@@ -5,7 +5,7 @@ seoTitle: "프론트엔드 ErrorBoundary 배치, 라우트와 화면과 영역�
 date: '2025-12-03'
 updatedAt: '2026-12-10'
 categories: 프론트엔드 React TanStack-Query 에러핸들링
-description: "React Router 와 TanStack Query 를 쓰는 화면에서 ErrorBoundary 를 어디에 몇 개 둘지 정하는 기준을 정리했다. 실패했을 때 화면에 무엇이 남아야 하는지로 층을 나누고, 층마다 fallback 을 하나로 맞추고, 재시도 버튼과 재시도 조건을 고른다."
+description: "React Router 와 TanStack Query 를 쓰는 화면에서 ErrorBoundary 를 어디에 몇 개 둘지 정하는 기준을 정리했다. 실패했을 때 화면에 무엇이 남아야 하는지로 층을 나누고, 층마다 fallback 과 재시도 방식을 고른다."
 keywords: "React ErrorBoundary 위치, 중첩 라우트 ErrorBoundary, ErrorBoundary 설계, fallbackRender, useRouteError, revalidate, useSuspenseQuery 에러 처리, TanStack Query retry 조건"
 ---
 

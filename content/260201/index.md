@@ -270,7 +270,7 @@ Toast.Progress = ({ value }: { value: number }) => {
 
 ### 이름과 타입
 
-잘 추상화된 모듈은 소스 코드를 열어 보지 않아도 무엇을 하는지 알 수 있어야 한다. Kent Beck 은 이것을 "의도를 드러내는 이름(Intention-Revealing Name)" 이라고 불렀고, 이름을 간결하게 지을 수 없다면 추상화 자체를 다시 생각해 보라고 했다. 이때 쓸 수 있는 도구가 이름과 타입이다.
+잘 추상화된 모듈은 소스 코드를 열어 보지 않아도 무엇을 하는지 알 수 있어야 한다. Kent Beck 은 『Implementation Patterns』에서 이것을 "의도를 드러내는 이름(Intention-Revealing Name)" 이라고 불렀다. 이때 쓸 수 있는 도구가 이름과 타입이다.
 
 ```typescript
 // 도대체 뭘 하는 건지 알 수 없는 함수

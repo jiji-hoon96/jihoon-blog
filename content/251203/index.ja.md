@@ -3,95 +3,69 @@ emoji: 🧱
 title: 'ErrorBoundary の配置'
 seoTitle: "ErrorBoundary はどこに置くか、ルートと画面と領域で分ける基準"
 date: '2025-12-03'
-updatedAt: "2026-10-08"
+updatedAt: '2026-12-10'
 categories: フロントエンド React TanStack-Query エラーハンドリング
-description: "React Router と TanStack Query を使う画面で、ErrorBoundary をいくつ、どこに置くかを決める基準をインストール済みのソースで確かめる。ルート、画面、領域ごとに受けるエラーと戻し方、fallback をひとつにそろえる方法、再試行の条件まで扱う。"
-keywords: "React ErrorBoundary 配置, ネストルート ErrorBoundary, ErrorBoundary 設計, fallbackRender, useRouteError, revalidate, useSuspenseQuery エラー処理, TanStack Query retry 条件"
+description: "React Router と TanStack Query を使う画面で ErrorBoundary をどこにいくつ置くかを決める基準をまとめた。失敗したときに画面に何が残るべきかで層を分け、層ごとに fallback を一つにそろえ、再試行ボタンと再試行の条件を選ぶ。"
+keywords: "React ErrorBoundary 配置, ネストしたルート ErrorBoundary, ErrorBoundary 設計, fallbackRender, useRouteError, revalidate, useSuspenseQuery エラー処理, TanStack Query retry 条件"
 locale: ja
 translationOf: '251203'
-sourceHash: b868987f06fcc5e8927a8e2d1129ab9975e54dc4c6e0fa64f749a5d2d0bd2747
+sourceHash: 08d958cc3aeddda447236522a832086452cc2ddf1c4726d0d0190819e9f1f786
 ---
 
-今回の記事では、`ErrorBoundary` をいくつ置き、どこに置くのかについて話してみたい。React Router と TanStack Query で画面を作りながら、失敗をルートの `ErrorBoundary`、`react-error-boundary`、`useQuery` の `isError` のどこで受けるかに悩んでいるフロントエンド開発者に向けた記事である。最後まで読めば、`ErrorBoundary` を置く場所を決める基準と、場所ごとに fallback と再試行の条件を合わせる方法が得られる。
+React Router と TanStack Query で画面を作っていると、失敗をルートの `ErrorBoundary` で受け取るのか、`react-error-boundary` で受け取るのか、`useQuery` の `isError` で受け取るのかを決める必要がある。この記事では、`ErrorBoundary` をどこにいくつ置くかを決める基準と、場所ごとに fallback と再試行をそろえる方法をまとめる。
 
-先に結論を書くと、`ErrorBoundary` の数は好みではなく二つのことが決める。何が投げるのかと、それが死んだときに画面に何が残らなければならないのかだ。この記事は後者から始め、前者は必要な場所で触れる。
+結論から言うと、`ErrorBoundary` の数は二つのことで決まる。それが失敗したときに画面に何が残るべきか、そして何がエラーを投げるかだ。
 
+## 残すべき画面の範囲
 
-## 明け渡してよい範囲
+`ErrorBoundary` をどこに置くかを考えるとき、ふつうはどのコンポーネントを包むかを考える。ところが包めるコンポーネントはいつも複数あり、どれを選んでもコードは動く。だからこの問いでは答えが出ない。
 
-`ErrorBoundary` をどこに置くかと問うと、たいていはどのコンポーネントを包むかを考える。その問いでは答えが出ない。包めるコンポーネントはいつも複数あり、どれを選んでもコードは動くからだ。
+代わりに「これが失敗したら画面に何が残るべきか」を問う。失敗すると、`ErrorBoundary` が包んだ部分が丸ごと fallback に変わるからだ。包んだ分だけ消えるので、`ErrorBoundary` の位置は消えてもかまわない範囲で決める。
 
-問い方を変えなければならない。これが死んだら画面に何が残らなければならないか。
+答えは場所ごとに違う。画面の骨組みになるデータがなければ、その画面は意味がない。逆に、脇にある一覧が一つ失敗しただけで画面全体を覆うと、ユーザーは問題なく見られたはずの残りを失う。元に戻しにくい操作が失敗したなら、ボタンを押したその場所で知らせるべきだ。
 
-この問いには場所ごとに違う答えがある。画面の骨格になるデータがなければ、その画面は成立しない。名前も状態もないのに操作ボタンだけをぽつんと置くのは意味がない。逆に、脇役の一覧ひとつが失敗したからといって画面全体を覆えば、ユーザーは問題なく見られたはずの残りをすべて失う。取り消しにくい操作はまた違う。失敗したという事実を、押したその場で知らせなければならない。
+そこで受け取る場所を四つの段階に分ける。
 
-**`ErrorBoundary` がやることは失敗を捕まえることではなく、fallback が描かれる範囲を決めることだ。** fallback とは、失敗したときに元の画面の代わりに描くものだ。包んだ分だけが消える。だから `ErrorBoundary` の位置は、明け渡してよい範囲で決まる。
-
-その範囲が四段階に分かれる。
-
-| 層の名前 | 何を受けるか | 何で戻すか |
+| 層 | 何を受け取るか | 何で元に戻すか |
 |---|---|---|
-| ルート | loader が投げたもの、下で誰も捕まえなかったもの | `revalidate()` |
-| 画面 | レンダー中に投げられたもの | `resetErrorBoundary()` |
-| 領域 | その中で投げられたもの | `resetErrorBoundary()` |
-| コンポーネントの中 | `useQuery` の失敗、mutation の失敗 | `refetch()`、トースト |
+| ルート | loader が投げたもの、下で誰も受け取らなかったもの | `revalidate()` |
+| 画面 | レンダー中に投げたもの | `resetErrorBoundary()` |
+| 領域 | その領域の中で投げたもの | `resetErrorBoundary()` |
+| コンポーネントの中 | `useQuery` と mutation の失敗 | `refetch()`、トースト |
 
-![ルート ErrorBoundary の中に画面 ErrorBoundary があり、その中に領域 ErrorBoundary とコンポーネントの中が並んで置かれた入れ子の四角形。左から、loader が投げたものはルート ErrorBoundary へ、レンダー中に投げられたものは画面 ErrorBoundary へ、その領域の失敗は領域 ErrorBoundary へ、投げないものはコンポーネントの中へ矢印が入ってくる。コンポーネントの中から上へ向かう矢印には赤いバツ印と、上がらないという表示が付いている](1.png?w=720)
+![ルート、画面、領域の ErrorBoundary が重なって置かれ、失敗ごとに受け取る層が違うことを示す図](1.png?w=720)
 
-名前は四つだが種類は二つだ。ルート `ErrorBoundary` だけがルーターのもので、残りの二つはツリーに置く `ErrorBoundary` だ。画面 `ErrorBoundary` と領域 `ErrorBoundary` は同じコンポーネントであり、付いている場所だけが違う。いちばん下のコンポーネントの中は、`ErrorBoundary` ではなく、コンポーネントが直接描く分岐だ。
+ルート層だけがルーターの提供する `ErrorBoundary` だ。画面と領域は同じ `react-error-boundary` を別の場所に置いたもので、コンポーネントの中は `ErrorBoundary` なしでコンポーネントが自分で失敗画面を描くものだ。
 
-以下の節では、この表の各行をなぜ消せないのかを見る。
+## 三つの層がすべて必要な理由
 
+`react-error-boundary` を使うと、ルートの `ErrorBoundary` は消してもよさそうに見える。名前が同じなので、やることも同じに見える。ところがルート、画面、領域のどれを消しても問題が起きる。
 
-## 消せない三つの層
+### loader の失敗
 
-`react-error-boundary` をインストールすると、ルーター側は消してもよさそうに見える。名前が同じなのでやることも同じに見える。ところが、どれひとつ消してはいけない理由が三つある。ここで数える三つは上の表のルート、画面、領域だ。コンポーネントの中は `ErrorBoundary` ではないので外れる。
+`react-error-boundary` は React ツリーの中で投げたエラーだけを受け取る。loader は画面を描く前にツリーの外で実行される関数なので、いくら包んでも loader の失敗は受け取れない。エラーが投げた場所によってどこへ行くのかは [エラーの伝播](/251117)にまとめておいた。
 
-### ErrorBoundary の外にいる loader
+だから loader を使うルートが一つでもあれば、ルートの `ErrorBoundary` は消せない。消すとその失敗は受け取る場所がない。
 
-`ErrorBoundary` は `getDerivedStateFromError` と `componentDidCatch` で作られたクラスなので、React のツリーの中で捕まったものだけが来る。loader はレンダーが始まる前にツリーの外で走る関数だ。そこで投げたものは React を経由しないので、いくら包んでも見えない。同じエラーをいくつもの場所から投げて到着地を確かめた過程は、[エラーの伝播](/251117)にまとめておいた。
+### クエリキャッシュ
 
-だから loader を使うルートがひとつでもあれば、ルート `ErrorBoundary` は消せない。消した瞬間、その失敗は行き場をなくす。
+逆に、ルートの `ErrorBoundary` だけでも足りない。ルートの `ErrorBoundary` の再試行は `revalidate()` だが、この関数は loader を実行し直すだけで、クエリキャッシュには触れない。
 
-### revalidate が解けないキャッシュ
+loader のない画面で `useSuspenseQuery` が失敗すると、そのエラーも結局はルートの `ErrorBoundary` が受け取りはする。しかし再試行を押しても実行し直す loader がなく、キャッシュに残ったエラーもそのままだ。**受け取ることと元に戻すことは別々に面倒を見る必要がある**。二つを一緒に見ないと、受け取りはするが誰も元に戻せない fallback が生まれる。
 
-逆方向もふさがっている。ルート `ErrorBoundary` の復旧手段は `revalidate()` だが、これは loader をもう一度走らせるだけで、クエリキャッシュには触らない。
+### 下の ErrorBoundary
 
-loader のないルートを考えてみよう。画面の中で `useSuspenseQuery` が失敗すれば、それも結局ルート `ErrorBoundary` が受けはする。ルーターがルートツリーを `RenderErrorBoundary` という自前のクラスで包んでおり、そのクラスも `getDerivedStateFromError` を持っているからだ。ところが、その `ErrorBoundary` の再試行を押したところで、もう一度走らせる loader もなく、キャッシュに刺さったエラーもそのままだ。受けはしたが、戻す手段がない。
+三つ目は、失うものが多すぎる問題だ。ルーターは失敗したルートから上へ上がりながら `ErrorBoundary` を持つ最初のルートを選び、どこにもなければルートのものを使う。
 
-**受けることと戻すことは別の仕事だ。** `ErrorBoundary` を配置するときにこの二つを一緒に見なければ、受けはするが誰も解けない fallback ができる。
+ルートが受け取ると画面全体が消える。失敗したのは内側の領域一つだけなのに、ヘッダーやメニューまで一緒になくなる。子ルートに `ErrorBoundary` を付ければ、fallback はその子ルートの場所にだけ描かれる。
 
-### 範囲を狭める下の ErrorBoundary
+だから下にもう一つ `ErrorBoundary` を置くことは、同じ失敗を二回受け取ることではない。どこまで消すかを決めることだ。
 
-三つめはふさがるのではなく、失いすぎることだ。
+## 領域の ErrorBoundary と useQuery
 
-ルーターは失敗したとき `ErrorBoundary` をひとつ選ぶ。その選び方がソースにある。
+層を分けたら、最後に決めることがある。なくても画面が成り立つ領域一つを `ErrorBoundary` で受け取るのか、そのコンポーネントの中で受け取るのかだ。どちらにしてもその領域だけを失い、残りは守る。違うのは、その場所に代わりに何を描くかだ。
 
-```js
-function findNearestBoundary(matches, routeId) {
-  let eligibleMatches = routeId ? matches.slice(0, matches.findIndex((m) => m.route.id === routeId) + 1) : [...matches];
-  return eligibleMatches.reverse().find((m) => m.route.hasErrorBoundary === true) || matches[0];
-}
-```
-
-マッチしたルートを後ろから辿り、`ErrorBoundary` を持つ最初のルートを選び、なければ先頭へ送る。ネストしたルートの子に `ErrorBoundary` がなければその役を親が引き受け、親にもなければルートが引き受ける。
-
-ルートが引き受けると画面がまるごと消える。失敗したのは内側の領域ひとつなのに、ヘッダーもナビゲーションも一緒になくなる。子ルートに `ErrorBoundary` を付ければ、fallback は `<Outlet />` の位置にだけ描かれる。
-
-だから下に `ErrorBoundary` をもうひとつ置くのは、同じ失敗を二度捕まえることではない。どこまで消すかを変えることだ。三つを重ねて置いているように見える配置は、実は異なるものを異なる範囲で受けさせているのだ。
-
-
-## 領域 ErrorBoundary とコンポーネントの中のあいだ
-
-層を四つに分けたあと、最後の分かれ目が残る。なくても画面が成立する領域ひとつを、`ErrorBoundary` に引き上げるか、その場で受けるかだ。
-
-どちらにしてもその領域だけを失い、残りは守られる。分かれるのは、その場所に何を代わりに描くかだ。
-
-`ErrorBoundary` に引き上げるとコードが減る。中で `useSuspenseQuery` を呼べば、そのコンポーネントには `isPending` も `isError` もない。待機は外側の `Suspense` が、失敗は外側の `ErrorBoundary` が受ける。コンポーネントはデータがある場合だけを描く。
-
-下の `QueryAsyncBoundary` は、その `Suspense` と `ErrorBoundary` をひとつにまとめたコンポーネントだ。`QueryErrorResetBoundary` の中に `ErrorBoundary` を置いて `onReset` に `reset` をつなぎ、その中を `Suspense` で包んである。
-
-名前に `Query` を付けたのは意図的だ。`AsyncBoundary` と呼ぶと、どんな非同期にも使えるように読めるが、中に `QueryErrorResetBoundary` が入っているのでそうではない。同じ理由で `pendingFallback` に既定値を置かなかった。既定値があると、呼び出し地点の一行だけを見ても何が敷かれるのか分からない。
+`ErrorBoundary` で受け取るとコードが減る。中で `useSuspenseQuery` を使えば、ローディングは外側の `Suspense` が、失敗は外側の `ErrorBoundary` が受け持つので、コンポーネントはデータがあるときだけ描けばよい。下の `QueryAsyncBoundary` は、`Suspense` と `ErrorBoundary`、そして再試行に必要な TanStack Query の `QueryErrorResetBoundary` を一つにまとめたコンポーネントだ。
 
 ```tsx
 <section>
@@ -102,13 +76,11 @@ function findNearestBoundary(matches, routeId) {
 </section>
 ```
 
-その代わり、その領域がまるごと fallback に変わる。一覧のように、まるごと消えても残すものがない場所なら損はない。
+その代わり、失敗するとその領域が丸ごと fallback に変わる。一覧のように丸ごと消えても残すものがない場所なら問題はない。
 
-その場で受けると逆になる。`useQuery` を呼び、四つの状態(待機、失敗、空の結果、結果)を自分で描く。分岐が増える代わりに、その場所に合わせた文言と動作を置ける。失敗した行にだけ小さな再試行ボタンを付けたいなら、こちらだ。`ErrorBoundary` に引き上げると、その行の見た目は fallback コンポーネントが決めることになるが、その fallback はたいてい画面 `ErrorBoundary` と共有するものなので、一行分の失敗には重すぎる。
+コンポーネントの中で受け取ると逆になる。`useQuery` を使い、ローディング、失敗、空の結果、結果の四つを自分で描く。分岐は増えるが、その場所に合った文言とボタンを置ける。失敗した一行にだけ小さな再試行ボタンを付けたいなら、こちらだ。
 
-基準はこう整理される。**領域がまるごと消えてもよいなら `ErrorBoundary` がよく、その場所に合わせた文言や動作が必要なら `useQuery` がよい。** `ErrorBoundary` はコンポーネントから分岐を取り除いてくれるが、画面を決める自由も一緒に持っていく。
-
-`ErrorBoundary` に引き上げないと決めたなら、四つの状態をすべて扱わなければならない。
+**領域が丸ごと消えてもよければ `ErrorBoundary` で、その場所に合わせた文言や動作が必要なら `useQuery` で受け取る**。`useQuery` で受け取ると決めたなら、四つの状態をすべて扱う必要がある。
 
 ```tsx
 const { data, isPending, isError, refetch, isRefetching } = useQuery(commentsOptions(postId))
@@ -127,18 +99,13 @@ if (isError) {
 if (data.length === 0) return <p>아직 댓글이 없어요</p>
 ```
 
-`isError` を落とすと、失敗が静かに空の状態へ流れ込む。失敗したクエリの `data` は `undefined` なのに、`data == null || data.length === 0` のような検査はその `undefined` と空の配列を区別しないからだ。画面にはまだコメントがないと出て、サーバーはその瞬間 500 を返している。
+`isError` を抜かすと、失敗が空の結果のように見える。失敗したクエリの `data` は `undefined` だが、`data == null || data.length === 0` のような検査は `undefined` と空の配列を区別しないからだ。サーバーが 500 を返しているのに、画面には「まだコメントがありません」と出る。
 
-`isError` を先に取り除けば、その下で `data` が配列に絞られ、`== null` の検査が消える。
+## 層ごとに同じ fallback
 
+層を四つに分けると、ユーザーが見る失敗画面も四つになりうる。そこで fallback コンポーネント一つをすべての層で共有するようにする。ルートの `ErrorBoundary` と `react-error-boundary` はエラーの渡し方が違うので、その違いをそろえる必要がある。
 
-## 層ごとに違う fallback
-
-層を置いたので、各層が画面に何を描くかを決める。ここでルート `ErrorBoundary` とツリーに置く `ErrorBoundary` がまた分かれるのだが、選ぶ基準は、その層がエラーをどう受け渡されるかだ。
-
-### 自分で読むルート ErrorBoundary
-
-ルート `ErrorBoundary` は fallback にエラーを渡す必要がない。コンポーネントが `useRouteError()` で直接読み、復旧手段も自分で持ってくる。
+ルートの `ErrorBoundary` はエラーを渡されず、`useRouteError()` で直接読む。再試行の関数も自分で取ってくる。
 
 ```tsx
 export function RootErrorBoundary() {
@@ -149,31 +116,13 @@ export function RootErrorBoundary() {
 }
 ```
 
-だからルートにはコンポーネントを差し込むだけでよい。子ルートの `ErrorBoundary` も同じかたちで、同じフックを使う。二つは付いているルートだけが違い、どのルートに付いたかが、そのまま fallback の描かれる範囲になる。
+`react-error-boundary` は逆に、エラーと再試行の関数を自分で持っているので、fallback に渡す必要がある。渡し方は三つある。
 
-### 受け渡す ErrorBoundary
+- **`fallback`**: 完成したエレメントをそのまま描く。エラーも再試行の関数も渡さないので、固定の文言だけを見せるときに使う
+- **`FallbackComponent`**: コンポーネントに `error` と `resetErrorBoundary` を props で渡す。props の名前が決まっているので、受け取る側はその名前を使う必要がある
+- **`fallbackRender`**: 関数を受け取ってその場で描く。渡すときに名前を変えられる
 
-`react-error-boundary` の `ErrorBoundary` は逆だ。エラーも reset 関数も自分が持っているので、fallback 側へ渡さなければならない。だから三つの prop があり、型定義がその三つを互いに排他として縛っている。
-
-**`fallback`** は完成した要素をそのまま受け取る。`fallback={<p role="alert">댓글을 불러오지 못했어요</p>}` のように書く。エラーも reset 関数も渡さない。メッセージが固定で、再試行する方法もないときだけ使える。
-
-**`FallbackComponent`** はコンポーネントを受け取り、`error` と `resetErrorBoundary` を props として渡す。複数の `ErrorBoundary` が同じ fallback を共有するときはきれいだが、props の名前が `resetErrorBoundary` に固定なので、受け取る側がその名前を知っていなければならない。
-
-```tsx
-function CommentsFallback({ error, resetErrorBoundary }: FallbackProps) {
-  return <ErrorFallback error={error} onRetry={resetErrorBoundary} />
-}
-
-<ErrorBoundary onReset={reset} FallbackComponent={CommentsFallback}>
-  <CommentList postId={postId} />
-</ErrorBoundary>
-```
-
-コードの `reset` は、TanStack Query の `QueryErrorResetBoundary` が渡す関数だ。エラー状態で残ったクエリを解いて再試行が再リクエストするようにするもので、なぜ必要なのかは[再試行ボタンが効かない理由](/251128)でソースを追って確かめる。
-
-`ErrorFallback` は `onRetry` を受け取るので名前が合わない。そのため、名前を移すためだけのコンポーネントがもうひとつ要る。
-
-**`fallbackRender`** は関数を受け取り、その場でレンダーする。
+筆者は `fallbackRender` を選んだ。その場で `resetErrorBoundary` を `onRetry` に変えて渡せるからだ。
 
 ```tsx
 <ErrorBoundary
@@ -184,25 +133,22 @@ function CommentsFallback({ error, resetErrorBoundary }: FallbackProps) {
 >
 ```
 
-筆者は、その場で名前を差し替えられるのでこれを選んだ。上で `resetErrorBoundary` が `onRetry` に変わった。おかげで `ErrorFallback` は `error` と `onRetry` だけを知るコンポーネントになり、復旧手段が `revalidate` であるルート `ErrorBoundary` と、`resetErrorBoundary` である `ErrorBoundary` が同じ fallback を使う。
+こうすると `ErrorFallback` は `error` と `onRetry` だけを知っているコンポーネントになる。再試行が `revalidate` のルート層と、`resetErrorBoundary` の画面、領域の層が同じ fallback を使うので、層が四つあってもユーザーが見る失敗画面は一つだ。
 
-**二つの層の画面が食い違わないことが、この選択の値打ちだ。** 層を四つに分けると、ユーザーが見る失敗画面も四つになりかねないが、名前を一度差し替えるだけでひとつになる。
-
+コードの `reset` は `QueryErrorResetBoundary` が渡してくれる関数だ。これを `onReset` につながないと、再試行を押してもクエリはリクエストし直されない。
 
 ## 再試行を付けない失敗
 
-fallback に再試行ボタンを付けても、すべての失敗が解けるわけではない。`ErrorBoundary` は自分の状態しか戻さないからだ。クエリのエラーは `QueryErrorResetBoundary` の `reset` を `onReset` につないで初めて再リクエストされ、サーバーが 200 で返した想定外の値を読んで起きたレンダーエラーは `queryFn` で先に検査してクエリのエラーに変えて初めて解け、`React.lazy` のチャンク読み込みの失敗は再読み込みでしか解けない。
+再試行ボタンを付けても、すべての失敗が解けるわけではない。`ErrorBoundary` は自分の状態だけを元に戻し、失敗した状態はエラーを投げた側に残るからだ。クエリのエラーは `reset` をつながないと解けず、サーバーが返した値を読んで出たレンダーエラーは `queryFn` で前もって検査しないと解けず、`React.lazy` のチャンク読み込み失敗は再読み込みでしか解けない。三つの場合は [再試行ボタンが効かない理由](/251128)に別にまとめた。
 
-三つの場合をソースで確かめた過程は、先にリンクした「再試行ボタンが効かない理由」に別途まとめておいた。このように復旧できる失敗とできない失敗が分かれるので、ボタンも分けなければならない。
+解けない失敗に再試行ボタンを見せると、ユーザーに無駄な操作をさせることになる。404 で再試行を押しても同じ 404 が来るし、権限がなくて受け取った 403 も同じだ。
 
-すべての失敗に同じボタンを見せるのは、ユーザーにできない行動を案内するようなものだ。404 で再試行を押しても同じ 404 が返ってくる。権限がなくて受け取った 403 も同じだ。チャンク読み込みの失敗は、上で見たとおりそもそも効かない。
-
-共有する fallback の中で一度だけ分けておけばよい。
+そこで共有する fallback の中で、失敗を一度分ける。
 
 ```tsx
 function describe(error: unknown) {
   if (isChunkLoadError(error)) {
-    return { title: '새 버전이 배포됐어요', description: '새로 고침하면 이어서 볼 수 있어요.', action: 'reload' }
+    return { title: '페이지를 새로 고쳐 주세요', description: '새로 고침하면 이어서 볼 수 있어요.', action: 'reload' }
   }
 
   const status = isHttpError(error) ? error.status : isRouteErrorResponse(error) ? error.status : undefined
@@ -217,32 +163,17 @@ function describe(error: unknown) {
 }
 ```
 
-`isRouteErrorResponse` も一緒に使う。ルート `ErrorBoundary` とツリーに置く `ErrorBoundary` が fallback を共有するので、この関数が二種類のエラーをどちらも受ける。ルーターが投げた `Response` と自分で作った HTTP エラーとでは、ステータスコードを読む方法が違うので、両方を見る。
+ルート層と他の層が fallback を共有するので、この関数はルーターが投げたエラーと自分で作った HTTP エラーの両方を受け取る。二つはステータスコードの読み方が違うので、`isRouteErrorResponse` も一緒に使う。
 
-巨大な分岐を最初から作る必要はない。**もう一度押して結果が変わる失敗と、そうでない失敗**だけ分けておけばよい。
+最初から分岐を大きくする必要はない。もう一度押せば結果が変わりうる失敗と、そうでない失敗だけを分けておけばよい。
 
+## 再試行の条件
 
-## ErrorBoundary が失敗を見る時刻
+`ErrorBoundary` は、TanStack Query の自動再試行がすべて終わった後でようやく失敗を見る。だから何回、どの失敗を再試行するかも `ErrorBoundary` の設計に含まれる。
 
-`ErrorBoundary` をすべて置いたが、まだひとつ残っている。`ErrorBoundary` はいつ見るのか。
+デフォルト値はクエリと mutation で違う。クエリはブラウザで三回再試行し、mutation は再試行しない。元に戻しにくい操作に再試行がないのは安全なデフォルト値だ。ただ、同じリクエストを二回送っても結果が同じ操作なら、もう一回くらい送るほうがユーザーにとってよい。
 
-層は上から下へ決めたが、実行の順序は逆だ。再試行がすべて尽きたあとで、ようやく `ErrorBoundary` が何かを見る。だから再試行の条件は **`ErrorBoundary` 設計の一部**だ。
-
-既定値が場所ごとに違う。どちらも同じ `createRetryer` を使うが、渡す値が違う。クエリは何も渡さないので `retryer.js` の既定を受け取る。
-
-```js
-const retry = config.retry ?? (isServer() ? 0 : 3);
-```
-
-mutation は `mutation.js` で直接 0 を入れる。
-
-```js
-retry: this.options.retry ?? 0,
-```
-
-mutation が 0 だというのは、リクエストが一度エラーで終われば、その操作がすぐ失敗するという意味だ。取り消しにくい操作に再試行がないのは安全な既定値だが、その操作が冪等なら、もう一度送るほうがユーザーにはよい。
-
-両方に同じ条件を明示するほうがよい。
+そこでクエリと mutation に同じ条件を書いておく。
 
 ```ts
 const MAX_RETRY = 2
@@ -253,37 +184,19 @@ export function retryOnServerError(failureCount: number, error: unknown): boolea
 }
 ```
 
-`failureCount` は 0 から始まり、最初の失敗のときに 0 で問い合わせる。だから `MAX_RETRY` が 2 なら、合計三回送って止まる。再試行の回数であって、試行の回数ではない。
+`failureCount` は最初の失敗のとき 0 なので、`MAX_RETRY` が 2 なら最初のリクエストを含めて三回送って止まる。
 
-この条件は 4xx を再試行から外す。リクエスト自体が誤っているので、何度送っても同じ答えが返ってくる。ところが外す理由は無駄だけではない。既定の遅延が指数的に伸びる。
+この条件は 4xx を再試行しない。リクエスト自体が間違っているので、何回送っても同じ答えが来る。それに再試行の間の待ち時間が 1 秒、2 秒と伸びるので、二回再試行するだけで 3 秒が過ぎる。4xx まで再試行すると、直せない失敗をユーザーに 3 秒遅れて見せることになる。
 
-```js
-function defaultRetryDelay(failureCount) {
-	return Math.min(1e3 * 2 ** failureCount, 3e4);
-}
-```
+レンダーエラーとチャンクの失敗にはこの待ちがない。リクエストを送り直さないので、投げた瞬間に `ErrorBoundary` が受け取る。だから同じ fallback が、ある失敗では 3 秒後に、ある失敗ではすぐに出る。
 
-最初の再試行が 1 秒、その次が 2 秒なので、二回再試行するだけで 3 秒が過ぎる。4xx を除かなければ、直せない失敗を 3 秒のあいだ隠すようなものだ。
+再試行を有効にする前に、そのリクエストを二回送っても大丈夫かを確認する。サーバーがそれを保証しないなら、再試行はかえってバグを生む。
 
-レンダーのエラーとチャンクの失敗には、この時間がない。リクエストを送らないので再試行そのものがなく、投げた瞬間に `ErrorBoundary` が見る。だから同じ fallback が、ある失敗では 3 秒後に、ある失敗では即座に出る。
+## まとめ
 
-再試行を有効にする前に、そのリクエストが冪等かを確かめる。同じリクエストを二度送っても結果が同じでなければならない。サーバーがそれを保証しないなら、再試行はバグを作る機能だ。
+`ErrorBoundary` の位置は、失敗したときに消えてもかまわない範囲で決める。ルート、画面、領域の三つの層は、それぞれ受け取る失敗と元に戻す方法が違うので、どれか一つを消すと隙間ができる。領域は、丸ごと消えてもよければ `ErrorBoundary` で、その場所の文言が必要なら `useQuery` で受け取る。`fallbackRender` で再試行の関数の名前をそろえれば、層が違っても fallback は一つになり、その fallback の中で、もう一度押せば解ける失敗にだけ再試行ボタンを見せる。
 
-
-## おわりに
-
-この記事では、失敗を受ける場所ごとに何を置くかを決めた。内容をまとめると次のようになる。
-
-- `ErrorBoundary` の位置は、明け渡してよい範囲で決まる。何を包むかではなく、これが死んだら何が残らなければならないかで問う。
-- 三つの層の `ErrorBoundary` は、どれひとつ消せない。loader が投げたものはツリーの `ErrorBoundary` が受けられず、`revalidate` はクエリキャッシュを解けず、下にもうひとつ置くのは範囲を狭める仕事だ。
-- 領域をまるごと捨ててよいなら `ErrorBoundary`、その場所の文言が必要なら `useQuery` だ。後者を選ぶなら、四つの状態をすべて扱わなければならない。
-- `fallbackRender` で名前を差し替えれば、層が違っても fallback がひとつになる。
-- 再試行は、投げた側の状態を解いてはじめて効く。クエリは `reset`、レンダーのエラーは `queryFn` へ引き上げて、チャンクは再読み込みだ。
-- `ErrorBoundary` が失敗を見る時刻は、再試行の条件が決める。4xx を除かなければ、直せない失敗を数秒隠すことになる。
-
-`ErrorBoundary` ひとつとトーストで十分ではないかと問うこともできる。画面が二つか三つの製品ならもっともな話で、実際、層の数は製品が決める。画面が一枚なら明け渡すものも一枚だけなので、範囲の差が見えない。画面の中に独立した領域が増えるほど、その差は大きくなる。
-
-ただし数とは無関係に残るものがある。ツリーに `ErrorBoundary` をいくつ置いても `loader` が投げたものはそこへは行かず、再試行は投げた側の状態を解かないかぎり効かない。**減らせるのは層であって、これらの事実ではない。**
+画面が一つか二つの製品なら、`ErrorBoundary` 一つとトーストで十分なこともある。層の数は製品が決める。ただ、いくつ置いても loader の失敗はツリーの `ErrorBoundary` には行かず、再試行は投げた側の状態を解かないと効かない。層は減らせても、この二つはそのまま残る。
 
 :::ref
 - [docs] [TanStack Query, QueryErrorResetBoundary](https://tanstack.com/query/latest/docs/framework/react/reference/QueryErrorResetBoundary)

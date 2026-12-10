@@ -1,37 +1,40 @@
 ---
 emoji: 🧩
 title: "Modelo de domínio"
-seoTitle: "Guia de modelagem de domínio no frontend: aplicando DDD"
+seoTitle: "Guia de design de modelo de domínio no frontend com DDD"
 date: "2026-04-18"
-updatedAt: "2026-10-08"
+updatedAt: "2026-12-10"
 categories: frontend arquitetura DDD
-description: "Onde a lógica de domínio deve ficar no frontend, com um exemplo de impostos: funções puras, modelo anêmico, mappers, ViewModel e onde parar."
+description: "Onde colocar regras de negócio como o cálculo de impostos no frontend: funções puras, modelo anêmico, mappers, ViewModel, classes e quando parar."
 keywords: "modelo de domínio no frontend, design orientado a domínio, DDD no frontend, Frontend DDD, separação da lógica de domínio, Anemic Domain Model, modelo de domínio anêmico, Clean Architecture no frontend, Martin Fowler, padrões de design React, arquitetura frontend, separação de ViewModel, Bounded Context"
 locale: pt-BR
 translationOf: '260418'
-sourceHash: 870b6e79392fe5df1ad8c1b7b974e8076bf5e63402f6503c4a76b78149e7ad3b
+sourceHash: 62fb5844055f27f452fe9ba9c401e64993d057b0e7e705437f00b75b1c84c146
 ---
 
-Neste post, quero falar sobre onde a lógica de domínio deve ficar no frontend.
+Quando regras como o cálculo de impostos ou a verificação do status de uma declaração estão espalhadas por componentes, hooks e utils, cada mudança de regra obriga você a caçar e corrigir vários arquivos. Este artigo é sobre onde colocar essas regras no código frontend.
 
-É para desenvolvedores frontend cujas regras de negócio, como o cálculo de impostos ou a verificação do status de uma declaração, estão espalhadas por componentes, hooks e utils, de modo que cada mudança de regra exige procurar e corrigir vários arquivos. Ao final, você saberá como mover essas regras para funções puras que não dependem do React e com que critério decidir onde essa separação deve parar.
+Minha resposta é esta. Tire as regras dos componentes e coloque-as ao lado dos tipos, como funções puras que não têm nada a ver com React. Converta as respostas da API em tipos do frontend em um só lugar, e deixe separadas as conversões feitas para exibir dados na tela. Também vou tratar de onde parar essa separação.
 
-Todos os exemplos usam o cálculo do imposto de renda, um domínio que me interessa.
+Todos os exemplos usam o cálculo do imposto de renda global da Coreia. É um domínio que me interessa.
 
-## Onde a lógica de domínio deve ficar no frontend?
+## Lógica de domínio no frontend
 
-Antes de responder, vamos alinhar um termo. Neste post, um **modelo de domínio** reúne os conceitos de negócio junto com as regras que operam sobre eles. Ele é diferente de um **modelo de dados**, como o tipo de uma resposta da API, que só define o formato em que os dados trafegam. Essa diferença também explica por que, quando os componentes dependem diretamente da estrutura da resposta, todo o frontend balança a cada mudança no schema do backend. Como os quatro termos (domínio, modelo de domínio, objeto de domínio e modelo de objetos de domínio) se diferenciam está explicado à parte em [Termos de domínio](/260413).
+Primeiro, vamos alinhar um termo. Neste artigo, um **modelo de domínio** é o código que reúne um conceito de negócio e as regras desse conceito. É diferente de um modelo de dados, como o tipo de uma resposta de API, que só define o formato em que os dados trafegam. As diferenças entre quatro termos de domínio estão explicadas à parte em [Termos de domínio](/260413).
 
-[Khalil Stemmler](https://khalilstemmler.com/about/), que se interessa profundamente por design de software, primeiro defendeu que "a lógica de negócio não pertence ao frontend". Mais tarde, reviu sua posição e afirmou: "Podemos e devemos fazer no frontend quase tudo o que fazemos arquiteturalmente no backend."
+Há quem diga que as regras de negócio são responsabilidade do backend. É verdade. A fonte final da verdade das regras deve ficar no backend.
 
-Concordo com essa posição. É claro que o frontend não deve ser a fonte única da verdade (Single Source of Truth) da lógica de negócio. Esse é o papel do backend. Mas também existe, sem dúvida, lógica de domínio própria do frontend.
+[Khalil Stemmler](https://khalilstemmler.com/about/), que escreve sobre design de software, também disse no início que a lógica de negócio não pertence ao frontend. Depois mudou de posição: quase tudo o que fazemos no design do backend pode e deve ser feito também no frontend.
 
-Pense no caso em que "é preciso mostrar em tempo real a restituição estimada com base nas informações inseridas pelo usuário". Se essa lógica de cálculo existir apenas no backend, será necessário chamar a API toda vez que o usuário corrigir um único caractere no valor da renda. A UI ficará parada durante o tempo de ida e volta pela rede e, se o usuário digitar rápido, o volume de solicitações desnecessárias crescerá de forma explosiva. Mesmo com debounce, um atraso de algumas centenas de milissegundos já é suficiente para comprometer a experiência de uma "prévia em tempo real". **No fim, cálculos que exigem feedback imediato precisam ser executados diretamente pelo frontend, e passam a existir lógicas que só podem ser executadas nele.**
+Eu também concordo com a nova posição dele. Porque existe lógica de domínio que só deve existir no frontend.
 
+Pense numa tela que mostra na hora a restituição estimada enquanto o usuário digita a renda. Se esse cálculo só existir no backend, cada dígito alterado exige uma chamada à API.
 
-### Quando a lógica de domínio se mistura ao componente
+A tela fica esperando até a resposta chegar, e com um usuário que digita rápido as requisições se multiplicam à toa. Mesmo com debounce, é difícil dizer que uma tela que muda com centenas de milissegundos de atraso "mostra na hora". **Por isso, um cálculo cujo resultado precisa aparecer imediatamente deve ser feito pelo próprio frontend.**
 
-Tomemos como exemplo uma tela de prévia do imposto de renda global. Nela, quando o usuário informa seus rendimentos, o imposto estimado é exibido em tempo real. Abaixo está um código comum em que a lógica de domínio e a lógica de UI estão misturadas.
+### Cálculo de impostos misturado no componente
+
+Abaixo está uma tela que mostra o imposto estimado quando você informa a renda. As regras tributárias e o código da tela estão misturados em um só componente.
 
 ```tsx
 function TaxPreviewPage() {
@@ -64,28 +67,15 @@ function TaxPreviewPage() {
 }
 ```
 
-Você consegue ver o problema desse código? Regras de negócio definidas pela legislação tributária, como "dedução pessoal de 1,5 milhão de won por pessoa", "alíquota progressiva em oito faixas" e "retenção na fonte de 3,3%", estão inseridas diretamente no componente React. A legislação tributária muda todos os anos; se essas regras estiverem espalhadas pelos componentes, será preciso caçar todos os lugares que devem ser corrigidos a cada revisão. E, se houver cenários E2E mantidos não só por quem desenvolve, mas também pela equipe de QA, o custo dos testes também não será pequeno.
+"Dedução pessoal de 1,5 milhão de wons por pessoa", "faixas da alíquota progressiva" e "retenção na fonte de 3,3%" são regras definidas pela lei tributária, mas estão do jeito que são dentro de um componente React. A lei tributária muda todo ano. Se regras assim estão espalhadas por vários componentes, a cada mudança na lei você sai procurando os lugares para corrigir.
 
-Com isso, fica difícil distinguir lógica de View e lógica de negócio, e tudo acaba emaranhado em inúmeras condicionais e hooks customizados.
+Com o tempo fica difícil distinguir onde termina o código da tela e onde começam as regras tributárias. Condicionais e hooks customizados se embaraçam uns nos outros.
 
+### Separar em funções puras
 
-### Separação da lógica de domínio
+A solução é tirar as regras tributárias para funções puras que não sabem nada de React. Alex Bespoyasov descreve o domínio como a parte que não muda mesmo que você troque React por Angular. O cálculo de impostos é exatamente esse tipo de parte.
 
-Tomemos emprestado o princípio central da abordagem de Clean Architecture de Alex Bespoyasov: separar a lógica de domínio em funções puras que não dependem de framework.
-
-::::quote
-:::translation
-O domínio é o núcleo que distingue uma aplicação de outra. Podemos pensar no domínio como algo que não mudaria se migrássemos do React para o Angular.
-:::
-
-:::original
-The domain is the core that distinguishes one application from another. You can think of the domain as something that won't change if we move from React to Angular.
-:::
-::::
-
-Vamos refatorar o exemplo de cálculo de impostos acima.
-
-Primeiro, definimos os tipos e as regras do domínio para manter as informações relacionadas coesas.
+Primeiro, reúna num arquivo os tipos e constantes usados no imposto.
 
 ```typescript
 export interface Income {
@@ -107,11 +97,9 @@ const TAX_BRACKETS = [
 ] as const;
 ```
 
-Depois, separamos a lógica de domínio em funções puras.
+Depois leve o processo de calcular renda, deduções, base de cálculo, imposto e restituição para uma função chamada `computeFullTax`. Cada etapa é dividida de novo em funções puras pequenas. Se você inferir o tipo do resultado com `ReturnType<typeof computeFullTax>`, não precisa declará-lo à parte.
 
-Separamos na função `computeFullTax` as lógicas de cálculo de renda, deduções, base tributável, imposto e restituição mencionadas anteriormente. Cada etapa volta a ser dividida em pequenas funções puras. Se o tipo do resultado for inferido com `ReturnType<typeof computeFullTax>`, não será necessário declarar uma interface separada.
-
-Depois disso, o componente apenas "usa" a lógica de domínio.
+O componente só chama essa função.
 
 ```tsx
 import { computeFullTax } from "../domain/tax";
@@ -139,23 +127,15 @@ function TaxPreviewPage() {
 }
 ```
 
-O que mudou?
+Dividindo assim, quando uma alíquota muda, basta corrigir `domain/tax.ts`. O componente só se preocupa em como mostrar o resultado. Mesmo que mais tarde você migre para um framework que não seja React, pode levar `domain/tax.ts` do jeito que está. Juntei tudo numa função por ser um exemplo, mas num projeto real é melhor dividir ainda mais o cálculo de renda, deduções e imposto por finalidade.
 
-- A tabela das oito faixas progressivas (`TAX_BRACKETS`) está reunida em um só lugar; quando a legislação mudar, basta alterar `domain/tax.ts`.
-- O pipeline de cálculo está coeso em uma única função, `computeFullTax`, permitindo visualizar o fluxo completo de uma vez. (Agrupamos tudo para manter o exemplo simples, mas, em um projeto real, convém subdividir ainda mais por finalidade, como cálculo de renda, cálculo de deduções e apuração do imposto.)
-- O componente se concentra apenas em "como exibir". Mesmo que a alíquota mude, não é preciso alterar o componente.
-- Mesmo que haja uma migração do React para outro framework, `domain/tax.ts` não muda.
+Os testes também ficam mais fáceis. Uma função pura não precisa de `render` nem de `screen.getByText`: você passa uma entrada, confere o resultado e pronto. Casos como "alíquota de 6% até 14 milhões de wons" e "se a base de cálculo for zero, o imposto também é zero" cabem cada um num `it` de uma linha. Num serviço de impostos isso é especialmente importante, porque se o cálculo estiver errado, o dinheiro do usuário está errado.
 
-Quando a lógica de domínio é separada, os testes se tornam surpreendentemente simples. Isso é especialmente importante no domínio tributário, pois a precisão dos cálculos é o próprio dinheiro do usuário.
+## Modelo de domínio anêmico
 
-Funções puras que contêm cálculos tributários não precisam de React Testing Library, `render` nem `screen.getByText`. Basta fornecer a entrada e verificar a saída. Casos como "alíquota de 6% até 14 milhões de won", "imposto igual a zero quando a base tributável é zero" e "restituição sobre uma renda de 30 milhões de won de um profissional autônomo" podem ser expressos em um `it` de uma única linha. Os testes unitários do domínio estabelecem naturalmente os critérios de separação dos componentes, e o código de teste ainda funciona como documentação.
+Ao separar regras, é fácil cometer o erro de mover só os tipos e deixar as regras espalhadas como estavam. Martin Fowler chama esse estado de **modelo de domínio anêmico (Anemic Domain Model)**. Os tipos estão bem definidos na linguagem do domínio, mas as regras que lidam com eles ficam do lado de fora, aqui e ali.
 
-
-## Modelo de domínio anêmico (Anemic Domain Model)
-
-Na seção anterior, separamos a lógica de cálculo. Mas a lógica de domínio também inclui regras de transição de estado e decisões de permissão. Perguntas como "é possível editar esta declaração agora?", "ela pode ser enviada?" e "é possível mudar o tipo de solicitação?" fazem parte disso. Ao separar essas regras, é fácil cair em uma armadilha que Martin Fowler chamou de **modelo de domínio anêmico (Anemic Domain Model)**.
-
-Um modelo de domínio anêmico é uma situação em que os tipos estão bem definidos na linguagem do domínio, mas as regras que operam sobre eles ficam espalhadas para fora do domínio. Vejamos o domínio de declaração de impostos (Filing). Os tipos estão bem organizados.
+Lógica de domínio não é só cálculo. Decisões como "Esta declaração pode ser editada agora?" ou "Pode ser enviada?" também são lógica de domínio. Vamos tomar como exemplo o tipo de uma declaração de imposto. O tipo em si é limpo.
 
 ```typescript
 // types/filing.ts
@@ -168,7 +148,7 @@ export interface TaxFiling {
 }
 ```
 
-Mas as regras de decisão e as regras de transição desse tipo estão inseridas em outros lugares.
+Mas as decisões sobre esse tipo estão espalhadas por outros arquivos.
 
 ```typescript
 // utils/filingHelpers.ts
@@ -190,9 +170,9 @@ export function handleSubmitFiling(filing: TaxFiling) {
 }
 ```
 
-A mesma regra de domínio existe em três lugares — utils, componente e hook —, cada um com uma forma diferente. Se surgir um requisito dizendo "as condições para solicitação serão alteradas", será necessário procurar todos os pontos que precisam mudar; qualquer um que for esquecido passará a tomar uma decisão incorreta em algum lugar do site. Fowler criticou esse tipo de código afirmando que "ele não difere de código procedural revestido apenas com uma aparência orientada a objetos".
+A mesma regra está em três lugares, utils, um componente e um hook, cada um com um formato diferente. Se a condição de edição mudar, é preciso achar e corrigir os três, e se você esquecer um, só aquela tela toma a decisão errada. Fowler criticou esse tipo de código por parecer orientado a objetos mas, na prática, não ser diferente de código procedural.
 
-A solução é a mesma aplicada à lógica de cálculo na seção anterior: **colocar as regras ao lado do tipo**.
+**A solução é a mesma da seção anterior: colocar as regras ao lado do tipo.** Reunindo num arquivo o tipo da declaração e suas regras de decisão, fica assim.
 
 ```typescript
 export interface TaxFiling {
@@ -226,14 +206,13 @@ export function canAmend(filing: TaxFiling): boolean {
 }
 ```
 
-Agora, as regras relacionadas às declarações são gerenciadas em um único lugar: `domain/filing.ts`. Qualquer componente pode chamar `canAmend(filing)`, e, se a regra mudar, basta alterar esse arquivo. O tipo e as regras que operam sobre ele devem ser vistos como um único conjunto. Uma separação parcial que coloca apenas o tipo na pasta de domínio e envia as regras para utils pode parecer organizada por fora, mas continua anêmica.
+Agora as regras da declaração estão num só arquivo, `domain/filing.ts`. Em qualquer componente basta chamar `canAmend(filing)`, e quando uma regra muda, basta corrigir esse arquivo. Se você colocar só os tipos na pasta de domínio e deixar as regras em utils, pode parecer organizado, mas continua anêmico.
 
+## Camada de conversão das respostas da API
 
-## Camada de transformação entre a resposta da API e o modelo de domínio
+A estrutura de uma resposta da API do backend muitas vezes difere do formato que o frontend quer usar. Ainda mais num serviço de impostos integrado ao Hometax, o portal da Receita Federal da Coreia. Os dados do Hometax têm muitas abreviações e códigos, então é provável que não cheguem num formato cômodo para o frontend.
 
-No trabalho real, a estrutura da resposta da API do backend nem sempre coincide com o modelo de domínio do frontend. Isso é ainda mais verdadeiro em um serviço tributário integrado a órgãos governamentais. Os dados de integração do Hometax, o serviço da Receita Nacional da Coreia, estão cheios de abreviações e códigos; dificilmente chegarão no mesmo formato do modelo de domínio do frontend.
-
-É aí que entra uma **camada de transformação (Mapper)**. Em vez de deixar o tipo da resposta da API fluir diretamente até o componente, primeiro o refinamos para o tipo do domínio e só então o utilizamos. Uma única função pura é suficiente.
+Por isso, em vez de passar a resposta da API direto até os componentes, nós a convertemos uma vez num tipo do frontend e usamos esse. A função que faz essa conversão se chama mapper. Uma função pura basta.
 
 ```typescript
 import type { Income } from "../domain/tax";
@@ -247,20 +226,17 @@ interface HometaxIncomeResponse {
 
 export function toIncome(response: HometaxIncomeResponse): Income {
   return {
-    총수입_금액: response.총수입금액,
-    경비_비율: response.경비율,
+    grossAmount: response.총수입금액,
+    expenseRate: response.경비율,
   };
 }
 ```
 
-Assim, abreviações como `총수입금액` e `경비율` e classificações baseadas em códigos da resposta da API são transformadas em um só lugar para se adequar ao domínio do frontend. Valores como o código do tipo de renda, que precisam ser convertidos para enum, podem ser tratados com uma pequena lookup table dentro do mapper. Mesmo que o nome de um campo da API do Hometax mude, basta alterar um único mapper.
-
+Se o Hometax mudar o nome de um campo, basta corrigir aquele mapper. Para um campo como o código do tipo de renda, cujos códigos precisam virar valores com significado, basta manter uma pequena tabela dentro do mapper.
 
 ## Funções utilitárias e lógica de domínio
 
-Ao separar a lógica de domínio, surge inevitavelmente uma pergunta: "isto não é uma função utilitária?"
-
-Observe as duas funções abaixo.
+Ao separar regras, muitas vezes surge a pergunta "Isso não é só uma função utilitária?". Veja as duas funções abaixo.
 
 ```typescript
 function formatCurrency(amount: number): string {
@@ -273,24 +249,18 @@ function calculateTax(taxableBase: number): number {
 }
 ```
 
-`formatCurrency` é uma lógica pura de **apresentação (Presentation)** que transforma um número em string. Acrescentar a unidade "won" e separar milhares por vírgulas não é uma regra de negócio, mas uma questão de como apresentar o valor ao usuário. Já `calculateTax` contém uma regra de negócio baseada na legislação tributária: a aplicação de oito faixas progressivas. É uma regra do domínio que precisa continuar igual mesmo sem UI.
+`formatCurrency` coloca vírgulas num número e acrescenta "won". É lógica de apresentação, sobre como mostrar algo ao usuário. `calculateTax` contém uma regra da lei tributária, a alíquota progressiva. É lógica de domínio que precisa valer do mesmo jeito mesmo sem tela.
 
-Este é o critério que uso no trabalho:
+**O critério que uso no trabalho é: "Se essa lógica sumisse, o negócio quebraria ou só a tela?"** Se o negócio quebra, é lógica de domínio; se só a tela quebra, é lógica de apresentação. A maioria dos casos se resolve com essa única pergunta.
 
-> **Se essa lógica desaparecer, o negócio quebra ou apenas a tela quebra?**
+| Critério                              | Lógica de domínio                                 | Lógica utilitária/de apresentação  |
+| ------------------------------------- | ------------------------------------------------- | ---------------------------------- |
+| O que quebra sem ela?                 | Erro no cálculo do imposto                        | A tela (UI) fica estranha          |
+| E se o framework mudar?               | Continua igual                                    | Pode mudar                         |
+| Está na especificação?                | "Base de cálculo × alíquota − dedução progressiva"| "Valores com separador de milhar"  |
+| A mesma lógica existe no backend?     | Existe ou deveria existir                         | Não (preocupação só do frontend)   |
 
-Se o negócio quebra, é lógica de domínio; se apenas a tela quebra, é lógica de apresentação. Essa única pergunta permite distinguir a maioria das fronteiras.
-
-| Critério                               | Lógica de domínio                              | Lógica utilitária/de apresentação       |
-| -------------------------------------- | ---------------------------------------------- | --------------------------------------- |
-| O que quebra se ela não existir?       | O cálculo do imposto fica incorreto            | A tela (UI) fica estranha               |
-| E se o framework mudar?                | Permanece igual                                | Pode mudar                              |
-| Está especificada nos requisitos?      | "base tributável × alíquota - dedução progressiva" | "valores separados por vírgulas"  |
-| Existe a mesma lógica no backend?       | Existe ou deveria existir                      | Não (é uma preocupação só do frontend)  |
-
-Mas a realidade não é tão bem delimitada. O caso mais difícil é quando algo parece lógica de domínio, mas na verdade é lógica de apresentação.
-
-Observe o código abaixo. Como recebe o conceito de domínio FilingStatus como argumento, ele foi classificado como lógica de domínio. Mas será que realmente é?
+O mais confuso é a lógica de apresentação que parece lógica de domínio. As duas funções abaixo recebem um `FilingStatus`, por isso foram colocadas em `domain/filing.ts`.
 
 ```typescript
 // domain/filing.ts
@@ -317,12 +287,11 @@ function getStatusDisplayText(status: FilingStatus): string {
 }
 ```
 
-Embora `getStatusBadgeColor` e `getStatusDisplayText` usem o conceito de domínio `FilingStatus`, o que fazem é apresentação de tela. Se a cor do badge mudar, o negócio não quebra de forma alguma. Colocar essas funções em `domain/filing.ts` faz o módulo de domínio crescer cada vez mais e mistura a verdadeira lógica de domínio com a lógica de apresentação.
-
+Mas a cor de um badge mudar não quebra o negócio. As duas funções só recebem um conceito do domínio; o que elas fazem é apresentação na tela. Se você continuar colocando funções assim em `domain/filing.ts`, esse arquivo cresce cada vez mais e as regras de verdade se misturam com código de apresentação.
 
 ## Separando o modelo de domínio e o ViewModel
 
-A solução prática para esse problema é separar o ViewModel em outro arquivo dentro da mesma pasta de domínio. Em vez de `.ui.ts`, usar o nome `.viewModel.ts` cria uma conexão natural com o conceito de ViewModel do padrão MVVM. O próprio nome deixa evidente o papel de "camada que transforma os dados do domínio para a tela".
+Por isso o código de apresentação vai para outro arquivo na mesma pasta. Eu dou a esse arquivo o nome `.viewModel.ts`, porque o nome deixa claro que é ali que os dados do domínio são adaptados para a tela. Ele tem o mesmo papel do ViewModel no padrão MVVM.
 
 ```
 domains/
@@ -333,25 +302,22 @@ domains/
     └── filingMapper.ts        # API ↔ 도메인 변환
 ```
 
-Movemos `getStatusBadgeColor` e `getStatusDisplayText`, vistos anteriormente, diretamente para `filing.viewModel.ts`. Outras transformações, como `getFilingTypeLabel(type: FilingType): string`, que convertem o tipo de declaração em um rótulo em coreano, também ficam reunidas ali. `filing.ts` fica responsável apenas pelas regras de negócio; `filing.viewModel.ts`, apenas pela apresentação na tela.
+As funções `getStatusBadgeColor` e `getStatusDisplayText` que vimos antes vão para `filing.viewModel.ts`. Funções como `getFilingTypeLabel(type: FilingType): string`, que transforma o tipo de declaração num rótulo em coreano, também ficam aqui. `filing.ts` cuida só das regras de negócio, e `filing.viewModel.ts` só da apresentação na tela.
 
-**A dependência flui em uma só direção, da apresentação para o domínio.** `filing.viewModel.ts` importa `filing.ts`, mas `filing.ts` jamais importa `filing.viewModel.ts`. O domínio não conhece a apresentação; a apresentação conhece o domínio. Isso pode ser visto como uma versão em miniatura da regra de dependência (Dependency Rule) de Robert C. Martin.
+**Os imports vão numa só direção.** `filing.viewModel.ts` usa `filing.ts`, mas `filing.ts` não importa `filing.viewModel.ts`. Assim, mudar a apresentação na tela não afeta as regras de negócio.
 
-Coloquei esses arquivos na mesma pasta porque acredito que arquivos que mudam juntos devem ficar no mesmo diretório. Se o tipo `FilingStatus` receber um novo valor (por exemplo, `'rejected'`), tanto `filing.ts` quanto `filing.viewModel.ts` precisarão ser alterados. Como estão na mesma pasta, o escopo da mudança fica visível de imediato.
+Os dois arquivos ficam na mesma pasta porque mudam juntos. Se `FilingStatus` ganhar um valor novo como `'rejected'`, é preciso corrigir tanto `filing.ts` quanto `filing.viewModel.ts`. Estando na mesma pasta, o alcance da correção fica visível de relance.
 
+## Onde dividir os tipos
 
-## Fronteiras e coesão
+Onde dividir os tipos importa tanto quanto onde colocar as regras. Os dados com que o frontend lida vêm, grosso modo, de quatro lugares.
 
-Tão importante quanto separar a lógica de domínio é decidir onde traçar as fronteiras. A seguir, organizo alguns problemas de delimitação que encontro com frequência no trabalho.
+- **Dados do servidor**: o que veio numa resposta da API
+- **Dados derivados**: o que foi calculado a partir dos dados do servidor
+- **Estado da UI**: o que serve para controlar a tela, as ações do usuário
+- **Entrada do usuário**: o que está sendo digitado num formulário
 
-Os dados tratados no frontend vêm, aproximadamente, de quatro fontes.
-
-- **Dados do servidor**: recebidos como resposta da API
-- **Dados derivados**: calculados a partir dos dados do servidor
-- **Estado da UI**: usado para controlar a tela e as interações do usuário
-- **Entrada do usuário**: dados que estão sendo preenchidos em um formulário
-
-Misturar esses quatro tipos em um único tipo contamina o modelo de domínio.
+Misture esses quatro num só tipo, e o modelo de domínio fica à mercê das necessidades da tela.
 
 ```typescript
 // 안티패턴: 모든 것이 섞인 타입
@@ -374,33 +340,23 @@ interface TaxFiling {
 }
 ```
 
-Nesse tipo, conceitos do domínio, estado da UI e dados temporários estão todos no mesmo recipiente. Sempre que `activeStep` muda, é como se o domínio da declaração fosse atualizado. (A mudança de etapa de um formulário não é um evento de negócio.)
+Com esse tipo, basta a etapa do formulário (`activeStep`) mudar para o objeto da declaração mudar. Isso mesmo que avançar uma etapa do formulário não seja algo que aconteceu com a declaração.
 
-A solução é separar os tipos de acordo com suas fronteiras. O modelo de domínio contém apenas conceitos de negócio, como `id`, `status` e `determinedTax`; o estado da UI (`FilingFormViewState`) contém apenas controles da tela, como `isExpanded` e `activeStep`; e o estado do formulário (`DeductionEditForm`) contém apenas os dados temporários que estão sendo preenchidos.
+Por isso dividimos os tipos. O tipo da declaração guarda só conceitos de negócio como `id`, `status` e `determinedTax`; o controle de tela (`isExpanded`, `activeStep`) vai para `FilingFormViewState`, e os valores sendo digitados vão para `DeductionEditForm`.
 
-Assim, cada tipo passa a ter um único motivo para mudar. O tipo de domínio só muda quando a legislação tributária muda; o estado da UI, apenas quando o design da tela muda; e o estado do formulário, apenas quando a UX de entrada muda.
-
+Dividindo assim, sobra para cada tipo um único motivo para mudar. O tipo da declaração só muda quando a lei tributária muda, o estado da tela só quando o design da tela muda, e o estado do formulário só quando o modo de entrada muda.
 
 ## Dados e regras que mudam juntos
 
-No DDD de Eric Evans, existe o conceito de **Aggregate (agregado)**: "tratar um cluster de objetos relacionados como uma única unidade". Não é necessário aplicar esse conceito literalmente no frontend, mas vale tomar emprestado seu princípio de que dados e regras que mudam juntos devem ficar juntos.
+A pergunta que uso para dividir arquivos é "Quando A muda, B precisa obrigatoriamente mudar também?". Se sim, ficam no mesmo arquivo; se não, separo. É um princípio emprestado do conceito de DDD chamado Aggregate, e no frontend basta trazer só esse princípio.
 
-Em um serviço tributário, por exemplo, `Income` (renda) e `ExpenseRate` (coeficiente de despesas) sempre mudam juntos. Quando o tipo de renda muda, o coeficiente de despesas aplicável também muda, o que afeta o cálculo da renda global. Portanto, eles devem ficar coesos em um único arquivo, `domain/tax.ts`.
+Num serviço de impostos, a renda (`Income`) e o coeficiente de despesas (`ExpenseRate`) sempre mudam juntos. Quando o tipo de renda muda, o coeficiente de despesas muda, e o cálculo da renda global também. Por isso os dois ficam, junto com as faixas de tributação (`TaxBracket`), em `domain/tax.ts`.
 
-Já `TaxFiling` (declaração) pode mudar independentemente do cálculo do imposto. Mesmo que as regras de transição de estado da declaração mudem, a lógica de cálculo das alíquotas não é afetada. Portanto, o correto é separá-la em `domain/filing.ts`.
+Já as regras de status da declaração (`TaxFiling`) mudam separadamente do cálculo do imposto. Mesmo que mude quando uma declaração pode ser editada, o cálculo da alíquota continua igual. Por isso elas vão separadas para `domain/filing.ts`.
 
-```
-이렇게 묻자: "A가 변할 때 B도 반드시 변해야 하는가?"
-  → Yes: 같은 모듈에 둔다 (Income + ExpenseRate + TaxBracket)
-  → No: 분리한다 (Tax 계산 ↔ Filing 상태관리)
-```
+## Class e estilo funcional
 
-
-## Class vs estilo funcional
-
-Todos os exemplos até agora usaram a combinação de `interface` com funções puras; a coesão não seria mais natural se representássemos o domínio com Class?
-
-Sim. Quando representamos o domínio com Class, dados e comportamento ficam reunidos em um único objeto, e a coesão aparece diretamente na estrutura do código.
+Até aqui escrevemos tudo com `interface` e funções puras. Escrever com uma classe, que amarra dados e regras num só objeto, não deixaria mais claro que eles andam juntos? É um bom argumento.
 
 ```typescript
 class TaxFilingModel {
@@ -436,29 +392,24 @@ const filing = new TaxFilingModel(
 filing.canAmend();
 ```
 
-Quando usamos Class, o comportamento pertence aos dados. E o sujeito fica claro no ponto de uso. `filing.canAmend()` é intuitivo como a leitura de uma frase em linguagem natural. O sujeito (filing) e o verbo (canAmend) estão claramente combinados. É como escrever `jihoon.eat('감자탕')`: dá para ler imediatamente que "Jihoon come gamjatang".
+Com uma classe, o sujeito fica claro. `filing.canAmend()` se lê direto como "A declaração pode ser retificada?". É como `jihoon.eat('감자탕')`, que se lê direto como "Jihoon come gamjatang".
 
-No estilo funcional, por outro lado, fica assim.
+Em estilo funcional, fica assim.
 
 ```typescript
 canAmend(filing);
 eat("jihoon", "감자탕");
 ```
 
-No estilo funcional, os dados existem do lado de fora. Os dois códigos acima recebem os dados `filing` como argumento e executam uma operação. A função `eat` recebe os dados `jihoon` e `감자탕` como argumentos e é executada.
+No estilo funcional, os dados ficam fora da função e entram como argumento. Por isso, para saber que `canAmend` é uma função sobre declarações, você precisa abrir o arquivo ou conferir o tipo. Se um arquivo mistura `canAmend(filing)`, `canEdit(filing)` e `calculateTax(taxableBase)`, fica difícil ver de relance qual função pertence a qual domínio.
 
-Com isso, a ligação entre sujeito e verbo fica mais frouxa. Para saber que a função `canAmend` está relacionada a `TaxFiling`, é necessário abrir o arquivo ou conferir a assinatura do tipo. Se funções como `canAmend(filing)`, `canEdit(filing)` e `calculateTax(taxableBase)` estiverem misturadas no mesmo arquivo, pode ficar difícil perceber de imediato a qual domínio cada função pertence.
+## Atrito ao usar classes
 
+Então devemos usar classes? Acho que depende da situação. Mas num ambiente React e TypeScript há dois motivos para as classes ficarem incômodas.
 
-## O atrito ao usar Class
+### Serialização
 
-Então, devemos usar Class? Sinceramente, a resposta é "depende da situação". Mas, segundo minha experiência, há motivos práticos para Class não ser uma solução universal em ambientes React + TypeScript.
-
-### Atrito com o gerenciamento de estado do React
-
-O gerenciamento de estado do React combina de forma mais natural com Plain Object. Tecnicamente, `useState` e `useReducer` podem conter qualquer valor, e o Redux DevTools não remove por si só o protótipo de uma instância de Class. Porém, quando o middleware de persistência de Redux/Zustand salva e restaura o estado como JSON, uma instância de Class perde seus métodos e seu protótipo no ciclo de `JSON.stringify` → `JSON.parse` e se degrada em plain object. A fronteira de props entre React Server Component e Client Component tem outra restrição: aceita apenas valores serializáveis (serializable) compatíveis, portanto uma instância arbitrária de Class não pode atravessá-la.
-
-Observe o código abaixo.
+Uma instância de classe perde seus métodos quando você a converte para JSON e de volta. Colocar uma instância de classe em `useState` em si não é problema. Mesmo depois de atualizar o estado, `filing` continua sendo um `TaxFilingModel`.
 
 ```typescript
 const [filing, setFiling] = useState(
@@ -466,20 +417,21 @@ const [filing, setFiling] = useState(
 );
 ```
 
-Atualizar o estado do React, por si só, não faz `filing` deixar de ser uma instância de `TaxFilingModel`. Porém, se a persistência de Redux/Zustand o salvar e restaurar como JSON, o valor recuperado pode ser um plain object sem métodos, e uma chamada desatenta a `filing.canAmend()` pode provocar um erro em runtime. Ao transmiti-lo de React Server Component para Client Component, a falha acontece antes, porque uma instância de Class não é um valor serializável de props compatível.
+O problema aparece quando o estado é salvo como JSON e restaurado, como nos recursos de persistência do Redux ou do Zustand. O valor restaurado é um objeto comum sem métodos, então um `filing.canAmend()` chamado sem pensar gera um erro em tempo de execução. Ao passar props de um React Server Component para um Client Component, também só é possível passar valores serializáveis, então instâncias de classe nem podem ser passadas.
 
-### Dificuldade de garantir imutabilidade
+### Imutabilidade
 
-O React detecta mudanças de estado com base em igualdade referencial (referential equality). Se um método de uma instância de Class fizer uma mutação interna como `this.items.push(...)`, a referência permanecerá a mesma e o React não disparará uma nova renderização. Por isso, no fim, é preciso escrever `addDeduction(item)` de modo que retorne uma nova instância toda vez, como em `return new DeductionList([...this.items, item])`; isso esvazia a vantagem da Class de oferecer uma "mudança de estado encapsulada". O código deixa de ser muito diferente de uma atualização funcional.
+O React decide se o estado mudou pela mudança de referência. Se um método de classe altera o interior diretamente, como `this.items.push(...)`, a referência continua a mesma e a tela não é renderizada de novo.
 
+Por isso é preciso escrever `addDeduction(item)` para devolver uma nova instância toda vez, como `return new DeductionList([...this.items, item])`. Aí some a vantagem que justificava usar uma classe, "o objeto muda o próprio estado", e o código fica pouco diferente do escrito em estilo funcional.
 
-## Estratégias para obter coesão no estilo funcional
+## Como aumentar a coesão no estilo funcional
 
-Então, como melhorar no estilo funcional o problema da coesão frouxa visto em `eat('jihoon', '감자탕')`? Apresento três métodos que considero eficazes.
+Mesmo no estilo funcional dá para reduzir o problema do sujeito ficar vago, como em `eat('jihoon', '감자탕')`. Há três maneiras que testei e de que gostei.
 
-### Obter coesão com namespace de módulo
+### Namespace de módulo
 
-É o método mais intuitivo. Transformamos o próprio arquivo (módulo) em uma unidade de domínio e usamos um namespace na importação. Basta usar diretamente o `domain/filing.ts` que definimos anteriormente.
+Faça de um arquivo um domínio e dê um nome a ele na importação. Dá para usar do jeito que está o `domain/filing.ts` que criamos antes.
 
 ```typescript
 import * as FilingModel from "../domain/filing";
@@ -489,15 +441,15 @@ FilingModel.canAmend(filing);
 FilingModel.canSubmit(filing);
 ```
 
-`FilingModel.canAmend(filing)` não é tão conciso quanto `filing.canAmend()`, mas ao menos torna evidente no próprio código que a função pertence ao domínio de Filing. Também elimina o risco de misturar funções de vários domínios.
+Não chega a ser `filing.canAmend()`, mas `FilingModel.canAmend(filing)` mostra direto no código que essa função é sobre declarações.
 
-### O sujeito do domínio como primeiro argumento
+### Sujeito no primeiro argumento
 
-Há outra convenção para expressar coesão no estilo funcional: **o primeiro argumento é sempre o "sujeito da ação"**. Ao padronizar as assinaturas como `canAmend(filing)` e `calculateTotalIncome(income)`, `canAmend(filing)` passa a ser lido como "perguntar canAmend sobre filing". Isso também se alinha à mentalidade de pipeline do Unix (`data |> transform`). Na verdade, o receiver de método da linguagem Go segue exatamente esse padrão, e, em um bloco `impl` do Rust, receber `self` como primeiro argumento parte da mesma ideia.
+Sempre coloque como primeiro argumento da função o sujeito da ação. Alinhando as assinaturas como `canAmend(filing)` e `calculateTotalIncome(income)`, `canAmend(filing)` se lê como "perguntar canAmend sobre filing".
 
-### Agrupar comportamentos em uma Factory
+### Funções Factory
 
-Esse padrão pode ser usado quando sentimos falta da coesão de uma Class. Uma função Factory retorna de uma só vez o objeto de domínio e seus comportamentos.
+Quando você quiser escrever `filing.canAmend()` como numa classe, crie uma função que devolve um objeto com os dados e as funções juntos.
 
 ```typescript
 export function createFilingModel(data: TaxFiling) {
@@ -515,23 +467,22 @@ filing.canAmend();
 filing.canEdit();
 ```
 
-Esse padrão reúne a expressividade da Class (`filing.canAmend()`) e a praticidade de compor comportamentos com um objeto literal. Como o objeto retornado contém propriedades que são funções, ele não é, por si só, um dado serializável em JSON. Também há o custo de criar novos objetos de função a cada vez, mas isso raramente se torna um problema de desempenho no volume de dados tratado pelo frontend.
+Assim, o código se lê como uma classe e ainda usa um objeto comum. Mas, como contém funções, esse objeto também não pode ser salvo como JSON. Criar as funções de novo toda vez tem um custo, mas com o volume de dados que o frontend manipula isso quase nunca é problema.
 
+## Quando parar de separar
 
-## Até que ponto devemos separar?
+Lendo Clean Architecture, você encontra uma estrutura dividida em três ou quatro camadas. Mas, se aplicar essa estrutura a todo projeto, a estrutura fica maior do que o problema.
 
-Ao ler sobre Clean Architecture, encontramos uma estrutura ideal que divide três ou quatro camadas e define Port/Adapter. Mas aplicar essa estrutura a todos os projetos pode se tornar engenharia excessiva (over-engineering).
+Há três coisas que mantenho como mínimo.
 
-Estes são os critérios práticos que considero adequados.
+- **Tipos de domínio**: separe-os dos tipos de resposta da API. Defina num arquivo próprio os conceitos que o frontend usa
+- **Regras de negócio**: tire-as dos componentes. Não precisam estar numa pasta `domain/`, mas transforme-as em funções puras que não tenham nada a ver com React
+- **Conversão de respostas**: faça num só lugar. Seja uma função mapper ou um schema do Zod, faça com que só seja preciso corrigir ali
 
-- **Tipo de domínio**: separe-o do tipo da resposta da API. Seja com `interface` ou `type`, defina em um arquivo separado os conceitos do domínio usados pelo frontend
-- **Regras de negócio**: retire do componente a lógica que as contém. Ela não precisa estar em uma pasta `domain/`; basta transformá-la em uma função pura que não dependa do React
-- **Transformação da resposta**: faça a transformação da resposta da API em modelo de domínio em um único lugar. Pode ser uma função Mapper ou um schema Zod; crie uma estrutura em que a mudança não se propague, pois basta alterar esse único ponto
+Quando o projeto cresce, dá para considerar mais duas coisas.
 
-Se o projeto se tornar mais complexo, também vale considerar as situações abaixo.
-
-- **Bounded Context**: quando as pastas são divididas nessa unidade, os caminhos de import revelam naturalmente as fronteiras do domínio. O [capítulo de frontend da Toss](https://frontend-fundamentals.com/) também enfatiza o princípio de "colocar no mesmo diretório os arquivos que mudam juntos"
-- **Camada de Use Case**: quando a composição da lógica de domínio se torna complexa, passa a ser necessária uma camada Application que reúna em uma única função um cenário como "consultar informações de renda → aplicar o coeficiente de despesas → calcular os itens de dedução → apurar o imposto → confirmar a restituição"
+- **Bounded Context**: dividir um domínio grande como o de impostos em pastas por subdomínio. Só de olhar o caminho do import já se vê a que domínio o código pertence. O [capítulo de frontend da Toss](https://frontend-fundamentals.com/) também recomenda colocar na mesma pasta os arquivos que mudam juntos
+- **Camada de Use Case**: quando um fluxo que encadeia várias regras, como "consultar renda, aplicar coeficiente de despesas, calcular deduções, calcular imposto, fechar a restituição", fica complexo, crie uma camada que agrupe esse fluxo numa só função
 
 ```
 src/
@@ -554,18 +505,15 @@ src/
 └── api/                             # API 호출
 ```
 
-Mesmo dentro de um único domínio tributário, cálculo de imposto (tax), gestão de declarações (filing) e itens de dedução (deduction) são separados como subdomínios independentes. Uma mudança nas alíquotas não afeta a lógica de transição de estado das declarações; a adição de um item de dedução não altera o fluxo de envio da declaração. Essa é uma aplicação prática de Bounded Context.
-
+Dentro do domínio de impostos, o cálculo do imposto (tax), a gestão de declarações (filing) e os itens de dedução (deduction) têm cada um sua pasta. Mesmo que as alíquotas mudem, as regras de status da declaração continuam iguais, e mesmo que surjam novos itens de dedução, o fluxo de envio da declaração continua igual.
 
 ## Conclusão
 
-Em resumo, o frontend tem sua própria lógica de domínio, e suas regras não ficam nos componentes, mas em funções puras ao lado dos tipos. As respostas da API são convertidas em tipos de domínio em um único mapper, a apresentação é separada em um ViewModel e o que muda junto fica junto.
+O frontend também tem a sua própria lógica de domínio. Essas regras não ficam nos componentes, e sim em funções puras ao lado dos tipos. As respostas da API são convertidas em tipos do frontend num só lugar, o mapper; a apresentação na tela é separada num arquivo de ViewModel; e o que muda junto fica junto.
 
-Colocar isso em prática no frontend exige ir além de dividir pastas e avaliar conscientemente várias camadas de fronteiras. "Isto é regra de negócio ou lógica de apresentação?" "Estes dados são estado do domínio ou estado da UI?" "Esta função tem coesão suficiente?" Só o hábito de fazer essas perguntas já melhora naturalmente a estrutura do código.
+Dito isso, nem todo projeto precisa de todas as camadas. Levar quatro camadas e o padrão Factory para um app CRUD simples é como gastar mais com a embalagem do que com o produto. Usar classes ou estilo funcional também depende da complexidade do projeto e da situação do time.
 
-É claro que nem todo projeto precisa de todas as camadas da Clean Architecture. Dividir um aplicativo CRUD simples em quatro camadas e aplicar o padrão Factory a todos os domínios pode criar mais estrutura do que valor. Entre a coesão elegante da Class e a flexibilidade prática do estilo funcional, a resposta correta depende da complexidade do projeto e do contexto da equipe.
-
-Não existe uma resposta única. Mas há uma diferença clara entre "escrever código sem saber o que é o domínio" e "reconhecer o domínio, avaliar suas fronteiras e separá-lo de forma consciente". Espero que este texto também incentive você a perguntar, ao menos uma vez, em seu próprio projeto: "qual é o domínio aqui, e onde este código deveria ficar?"
+Espero que você faça uma vez, no seu próprio projeto, esta pergunta: "Qual é o domínio aqui, e onde este código deveria estar?"
 
 :::ref
 - [article] [Eric Evans, Domain-Driven Design (Book)](https://www.amazon.com/Domain-Driven-Design-Tackling-Complexity-Software/dp/0321125215)

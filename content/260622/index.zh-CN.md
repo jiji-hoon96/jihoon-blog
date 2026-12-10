@@ -3,141 +3,134 @@ emoji: 🧭
 title: 'Harness（系统）工程'
 seoTitle: 'Context 之后的 AI agent：harness 设计、eval 与 containment'
 date: '2026-06-22'
+updatedAt: '2026-12-10'
 categories: AI 智能体
-description: '从 prompt engineering 到 context engineering，下一步将走向哪里？本文以 Anthropic 工程博客近期呈现的脉络为线索，梳理 harness 设计、eval、containment（隔离）三个方向及其与 token 节省讨论的联系。'
+description: '关于 AI agent 的讨论，正从提示词扩展到上下文，再扩展到整个 agent 系统。本文沿着 Anthropic 工程博客的文章，梳理 harness 设计、eval、containment 各自是什么，以及它们为什么变得重要。'
 keywords: 'context engineering, harness 设计, AI agent eval, agent evaluation, containment, agent 隔离, 2026 AI 趋势, prompt engineering, LLM agent, token 节省之后'
 locale: zh-CN
 translationOf: '260622'
-sourceHash: 62bee0c82403f9bc0248033fd7f0a3afc598a22943d6303e71976ad721e679c7
+sourceHash: 6e6f59a0d3fefddbc07e7c72b295db0a8ddee06df09903524691d4e0f93dbd4b
 ---
 
-这篇文章想谈谈 prompt engineering、context engineering，以及再往后的方向。
+人们对如何用好 AI 的关注，已经从如何写好提示词，转向如何组织好上下文。这篇文章沿着 Anthropic 工程博客的文章，梳理下一步会走向哪里。
 
-在整理上一篇关于[token 节省方法](/260611)的文章时，有一个问题始终萦绕在我脑海中。我认为，重心正在从逐个雕琢 prompt，转向去除无关信息并筛选所需内容的技术（context engineering）。文章写完后，下一个问题自然浮现：那么，context 之后是什么？
+我读出来的答案有三个。让 agent 在什么框架里工作（harness），怎样衡量它做得好不好（eval），出错时在哪里挡住损失（containment）。关注的单位正在从给模型看的内容，扩展到 agent 这个系统整体。
 
-![由 prompt、context 与 harness engineering 构成的可靠 AI 系统 3 层结构](3.webp)
+![由提示词、上下文、harness 工程构成的 AI 系统三层结构](3.webp)
 
-讨论“未来方向”需要谨慎。未来可能有无数种选择，因此本文只专注于梳理从已经公开的一手资料中能够读出的重心转移。其中难免包含一些推论，也希望读者能从不同角度看待本文。
+这是一篇讲未来方向的文章，难免掺杂推测。所以我只整理从已经公开的资料中能读出来的东西。
 
-## 从 prompt 到 context
+## 从提示词到上下文
 
-先厘清术语。曾有一段时间，业界的核心话题是 **prompt engineering**。问题在于如何写好发给模型的一次性指令，也就是如何设计清晰的指示、恰当的示例和输出格式。
+有一段时间，焦点是提示词工程。问题在于怎么写好发给模型的一次指令，也就是怎么组织指令、示例和输出格式。
 
-后来，工作的单位变大了。随着不再是单次提问、而是运行数十个轮次的 agent 日益普及，重要的不再是一次 prompt，而是如何组织模型在每个轮次看到的完整 context（system prompt + 工具定义 + 对话记录 + 搜索结果 + 记忆）。这就是 **context engineering**。
+后来，能自己连续工作几十轮的 agent 变得常见。随之而来的是，比起一次指令，怎么组织模型每一轮看到的全部内容变得更重要。系统提示词、工具定义、对话记录、搜索结果、记忆都在其中。这就叫上下文工程。
 
-Anthropic 在 2025 年 9 月的“Effective context engineering for AI agents”一文中梳理了这一框架。同年 Chroma 研究团队（Hong et al.）发表的 context rot 研究又提供了定量依据。他们测试了 GPT-4.1、Claude 4、Gemini 2.5、Qwen3 等 18 个模型。研究发现，即使只是原样抄写单词这样的简单任务，输入越长，性能也会出现不均匀的下降。模型会同等处理第 100 个 token 和第 10,000 个 token 这一常见假设，在现实中并不成立。与“context 越长越好”这一假设相反，“信息如何摆放，与其中包含什么同样重要”的结论推动了从填满 context 向筛选 context 的转变。结果，这个术语迅速普及。
+Anthropic 在 2025 年 9 月写的文章整理了这个想法，同年 Chroma 研究团队关于 context rot 的研究又补充了依据。全部 18 个模型都是输入越长，即使在简单任务上性能也会下降。于是，上下文与其多塞，不如精挑细选地放入，这个想法就扎下了根。
 
-prompt engineering 并不是被 context engineering 取代了。写好 prompt 依然是基础，而 context engineering 更接近叠加在其上的上位概念。（关注点从写好代码转向设计好系统，并不意味着 coding 不再必要。）也就是说，准确的描述不是“换掉了”，而是“**在包含的同时拓展了范围**”。
+上下文工程并没有取代提示词工程。写好提示词依然是基础，只是在上面多了一层。
 
-那么再问一次：这种扩展止步于 context 了吗？看起来并没有。
+## Anthropic 博客的脉络
 
-## Anthropic 工程博客
+为了看清这种扩展会走向哪里，我按时间顺序读了引领这个领域的公司在写什么。从 Anthropic 工程博客 2025 年 9 月以后的文章中只挑几篇，是这样的。
 
-我认为，判断方向最诚实的方法，是按时间顺序阅读那些真正推动该领域发展的组织正在写什么。沿着 Anthropic 工程博客中“Effective context engineering”（2025 年 9 月）之后的文章看下去吧。仅从标题就能勾勒出重心下一步移向何处。
-
-- 2025 年 10 月，用 Agent Skills 武装 agent
-- 2025 年 11 月，Code execution with MCP：更高效的 agent
 - 2025 年 11 月，Effective harnesses for long-running agents
 - 2026 年 1 月，Demystifying evals for AI agents
-- 2026 年 1 月，设计 AI-resistant 技术评估
-- 2026 年 2 月，量化 agentic coding 评估中的基础设施噪声
+- 2026 年 2 月，量化 agentic 编程评估中的基础设施噪声
 - 2026 年 3 月，Harness design for long-running application development
-- 2026 年 4 月，Scaling Managed Agents：分离大脑与双手
-- 2026 年 5 月，如何在所有产品中 contain Claude
+- 2026 年 5 月，如何在各产品中隔离（contain）Claude
 
-退一步看这份列表，关键词聚成三条线：**harness**、**eval** 和 **containment**。我将其理解为：讨论正在从如何恰当地填充、清理 context，再向外迈出一步，转向设计、测量和控制整个 agent 系统。（当然，这里有一个局限：这只是一家公司的侧重点。不过考虑到该公司在 coding agent 生态中的分量，也很难把它仅仅视为单一 vendor 的兴趣。）
-
-下面逐一展开。
+这些标题汇聚成 harness、eval、containment 三条线。话题正在越过如何填好上下文，转向设计、衡量和控制整个 agent 系统。这只是一家公司的关注点，有其局限，但考虑到这家公司在编程 agent 中所占的分量，很难轻轻带过。
 
 ## harness
 
-harness 这个词可能有些陌生。直译是马具，即套在马身上、把力量引向预期方向的装置。在 AI agent 中，harness 指的是**在 model 外部包围 model、驱动其工作的完整骨架**。包括允许它以什么顺序使用哪些 tool、一次失败后如何恢复、授予多大权限，以及 loop 何时停止。
+harness 原本是套在马身上、把它的力气引向想要方向的马具。在 AI agent 里，它指的是**包围模型、让它干活的整个外部框架**。让它用哪些工具、失败了怎么重试、权限给到哪里、什么时候停下，都在其中。
 
-如果 context engineering 解决的是“给 model 看什么”，那么 harness 设计解决的是“让 model 在其中如何行动”。它位于更外一层。若把 model 比作聪明的新员工，context 是交给新人的工作材料，harness 则更接近其工作环境和操作规程。同一个人在混乱的环境中表现会不稳定，而在设计良好的流程上，凭同样能力也能走得更远。
+如果说上下文是交给模型的工作资料，harness 就更接近模型工作时所处的工作环境和操作手册。同一个人，环境乱糟糟时表现会起伏，流程设计得好时，用同样的能力能走得更远。
 
-这一点的重要性，在[Anthropic 工程团队亲身遭遇的失败](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)中体现得很清楚。他们把顶级编程模型 Opus 4.5 放在 Claude Agent SDK 上，只给出“做一个 claude.ai 复刻版”之类的高层指令，并运行多个会话。但模型本身虽然聪明，却没能产出生产级应用。
+### 光靠模型做不到的事
 
-失败反复呈现两种形态。一种是试图一次做完所有事情，实作中途耗尽 context，让下一个会话接手半成品功能。另一种是后来加入的会话看到“已经做得差不多了”，便丢下尚未完成的工作直接宣布结束。（可以想象一项漫长工作由多人轮班接续，但每个接班者都完全没有前一人的记忆。）
+看 [Anthropic 团队经历的失败](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)，就能明白 harness 为什么重要。他们只给 Opus 4.5 一个"做一个 claude.ai 的克隆"这样的大指令，然后接连运行多个会话。模型很聪明，却没做出能用的应用。
 
-解决办法来自骨架。第一个会话获得用于搭建环境的专用 prompt（initializer agent），把 200 多项功能规格展开到 `feature_list.json`，并创建启动开发服务器的 `init.sh` 和进度日志（`claude-progress.txt`）。此后的每个会话（coding agent）每次只处理一个功能，以 git commit 和进度记录留下整洁状态，然后结束。下一个会话先读取进度文件和 git log，弄清“上一班做到哪里”，再继续工作。
+失败以两种形式反复出现。一种是想一次做完，结果中途上下文耗尽，下一个会话接手的是做了一半的功能。另一种是后来进入的会话觉得"已经进展不少了"，在还剩工作的情况下宣布完成。这就像一群对前一个人完全没有记忆的人轮班接力干活。
 
-同一个模型放到这套骨架上，结果就变了。也就是说，决定成败的不是模型，而是 harness。
+解决办法来自框架。第一个会话先建立待办清单文件、启动开发服务器的脚本和进度记录文件。之后的每个会话只处理一个功能，留下 git 提交和进度记录后结束。下一个会话先读进度记录和 git 日志，再接着做。
 
-Anthropic 提出的做法并无新意，正是资深开发者每天在做的事。功能清单、小步 commit、进度记录、每次都执行的 smoke test 都是如此。所谓适合 agent 的良好骨架，更接近把良好的工程习惯嵌入环境。
+同一个模型，在这个框架上做出了结果。药方本身并不新。待办清单、小提交、进度记录，都是熟练开发者每天在做的事。好的 harness，接近于把好的开发习惯植入环境。
 
-这条脉络也与 token 节省的讨论相通。上一篇文章谈到的 subagent 隔离、tool 定义瘦身和 model routing，单独看是不同的节省技巧；合在一起看，都是如何设计一个 harness的组成部分。决定哪类工作送往哪个 model lane、只开启哪些 tool、把 verbose 的探索隔离到哪里，这整个过程就是 harness 设计。节省更接近该设计的副产品。
+[AI Token 节省方法](/260611)也属于这里。用子 agent 把工作分出去、拿掉不用的工具、按任务定好模型，都是怎样搭建一个 harness 的一部分。
 
-不过，**骨架设计得越好的 harness，model 进步后就越会过时。** harness 本质上是一组关于“model 无法独自完成什么”的假设。model 一旦能够自行完成，这些假设就成了冗余。
+### 模型变好后就过时的框架
 
-Anthropic 提到的[案例](https://www.anthropic.com/engineering/managed-agents)就是如此。Sonnet 4.5 在接近 context 上限时有匆忙收尾的习惯（context anxiety），因此团队在骨架中加入了 context reset 机制。可同一套骨架换成 Opus 4.5 后，这种习惯已经消失，费心加入的 reset 成了不再需要的装置。model 每聪明一步，骨架的一部分就会失去用处。
+harness 是为了补上模型自己做不到的事而搭建的。所以，一旦模型能自己做到，那部分就不再需要。
 
-于是出现了这样的思路：与其精心打造某个特定骨架，不如设计即使骨架变化也保持稳定的接口。Anthropic 的 Managed Agents 正朝这个方向发展，而其思想源头出人意料地是操作系统。OS 能维持数十年，是因为它把硬件虚拟化为进程、文件等抽象，提前造出了能容纳尚不存在的程序的容器。一行 `read()`，无论面对 1970 年代的磁盘还是今天的 SSD，都以相同方式工作。
+[Anthropic 举过一个例子](https://www.anthropic.com/engineering/managed-agents)。Sonnet 4.5 有个习惯，一感觉上下文快用完就急着把工作收尾，所以他们在框架里加了清空上下文、重新开始的装置。可是把同一个框架用在 Opus 4.5 上时，这个习惯已经消失了，那个装置也就没用了。
 
-用同样思路把 agent 分为三部分：负责判断的大脑（Claude 与 harness）、实际动手的双手（code execution sandbox 与工具），以及以 append 方式记录一切的会话日志。三者分离后，即便容器崩溃，大脑也能将其当成 tool call error 处理；即便 harness 崩溃，也能从会话日志的最后位置恢复。
-
-副作用是成本与延迟也降低了。只在真正需要时启动容器后，time to first token（TTFT）据称在中位数上下降约 60%，p95 下降超过 90%。
-
-这里再次与 token 节省文章相接。上一篇建议为 prompt caching 把静态部分放在前面；“如何安排 context 才能提高 cache hit 率”，就是大脑旁边的 harness 所负责的工作。
+所以 Anthropic 把 agent 分成三部分，让它在框架变化时也不会动摇。负责判断的大脑（模型和 harness），实际运行代码的手（沙箱和工具），以及不断累积所发生事情的会话记录。这样分开后，手挂了，大脑会把它当作工具错误接住再往下走；大脑挂了，也能从会话记录的最后一个位置重新开始。
 
 ## eval
 
-第二条线是我个人最感兴趣的部分。2026 年初的文章仿佛事先约好一样，全都聚向评估（eval）。
+2026 年初，讨论评估（eval）的文章集中出现。因为要确认上下文组织得好不好、harness 运转得顺不顺、成本是不是真的省下了，就得去衡量。agent 越是独自完成又长又复杂的工作，人就越难逐一亲眼确认。
 
-想想原因就很自然。context 是否组织得当，harness 是否设计得好，cost 是否真的节省了，要用什么来确认？agent 越是自主处理漫长而复杂的工作，人就越难逐项用肉眼确认。信任的依据会转向测量。因此，围绕评估的主题走到了前台。“如何设计 agent 评估”“如何消除评估本身的噪声”“如何处理 model 察觉评估后改变行为的 eval awareness”等等。
+### 每次都能做好吗
 
-![对比 pass@k 与 pass^k 的曲线图：试验次数增加时，pass@k 趋近 100%，pass^k 趋近 0%](4.png)
+评估 agent 之所以棘手，是因为同样的输入，结果每次都不一样。而且它要跨多轮工作，一次失误会一路影响到后面。
 
-agent 评估比一次性问答更棘手。agent 会跨多个 turn 调用 tool、改变 state，一次错误会向后传播并累积。而且即使输入相同，每次运行的结果也会波动。
+![尝试次数越多，pass@k 升向 100%，pass^k 降向 0% 的图表](4.png)
 
-[Anthropic](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)用两个指标描述这种非确定性。**pass@k** 是 k 次尝试中至少成功一次的概率，因此尝试越多越高。**pass^k** 是 k 次全部成功的概率，因此尝试越多越低。只需偶尔生成一次正确代码时，pass@1 很重要；每次都必须稳定运行的客服 agent，则以 pass^k 为核心。若 per-trial 成功率为 75%，连续成功三次的概率是 0.75³，约 42%。“通常能用”和“每次都能用”的差距就是这么大。
+[Anthropic 关于评估的文章](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)把这一点拆成两个指标来看。pass@k 是 k 次中至少成功一次的概率，pass^k 是 k 次全部成功的概率。只要对一次就行的代码生成看重前者，每次都必须稳定的客户服务看重后者。
 
-为一次尝试评分时，同一篇文章把 grader 分为三类。**code-based**（test 是否通过、static analysis、tool call 验证）快速、便宜且客观，却不擅长存在多个正确答案的开放任务。**model-based**（LLM-as-judge、按 rubric 评分）能捕捉细致的质量，但具有非确定性，必须定期与人工评分校准。**human-based** 最准确，却缓慢而昂贵。实际工作中会混合三者，尽可能以确定性评分打底，再用 model 评分辅助。
+即使单次成功率是 75%，连续三次成功的概率也只有约 42%。"大体能做好"和"每次都能做好"就差这么多。
 
-还要区分另一组概念。**capability eval** 问“这个 agent 能做到什么”，所以会从低分起步，给出可以攀登的坡度。**regression eval** 问“过去能做到的现在还能不能”，因此必须维持接近 100%。分数下降就是某处损坏的信号。
+评分方法也要混着用。像通过测试这样用代码评分，快而便宜，但对有多个正确答案的工作很弱。让模型评分能看得更细，但结果会摇摆，需要不时和人工评分对一对。人工评分最准确，但又慢又贵。
 
-分数低的原因有时不在 agent，而在评估。Anthropic 报告称，Opus 4.5 最初在 CORE-Bench 上得到 42%。调查后发现，原因包括僵硬的评分方式（期待“96.124991…”，却把“96.12”判错），以及含糊的题目规格和无法复现的随机任务。修复 bug 并用放宽约束的 scaffold 重跑后，分数跃升至 95%。
+### 比起分数，先看运行记录
 
-因此他们强调一项原则：**不要照单全收分数，要亲自阅读 transcript（运行记录）**。如果 frontier model 尝试 100 次仍是 0%，原因通常不在模型能力，而在任务本身的题目规格有问题。
+有时分数低的原因不在 agent，而在评估本身。Opus 4.5 在一个叫 CORE-Bench 的评估中，最初只拿到 42%。仔细一看，原因是僵硬的评分，比如在期望"96.124991…"的题目里把"96.12"判错，还有含糊的题目和无法复现的任务。把这些修好再跑一遍，结果是 95%。
 
-测量进步后，基准线本身也在快速移动。一个代表性的 coding agent benchmark 是 SWE-bench Verified（给出真实 GitHub issue，并按 test 是否通过评分）。在这个 benchmark 上，frontier model 的分数在 1 年内就从 30% 多升到 80% 以上。到了这里，简单题已全部解决，分数触及天花板（saturation），于是产生悖论：能力的大幅提升只能显示为很小的分差。
+**所以不要照单全收分数，而要亲自读运行记录**。如果一个好模型试了 100 次一次都没解出来，通常是题目出错了，而不是模型。
 
-据说有一家 code review startup 起初只看一次性评估，对新 model 不以为然；改用衡量更长、更复杂任务的 agent 型评估后，才真正看见进步。因此，评估需要持续换成更难的版本。
-
-Anthropic 将其比作安全工程中的“Swiss cheese model”。一片有孔的奶酪无法挡住失败，但把自动评估、production monitoring 和人工 transcript review 层层叠加，穿过一层的失败就会被下一层捕获。
+Anthropic 把这比作把好几片带孔的奶酪叠在一起。一片挡不住所有东西，但把自动评估、运行中的监控、人工审查运行记录叠起来，从一层漏过去的失败就会在下一层被拦住。
 
 ## containment
 
-第三条线关注的是安全与控制。
+第三个是安全问题。agent 手上的工具越多，独自行动的范围越广，一次失误造成的损失也就越大。对于会删除文件、向外部发请求的 agent，出错时在哪里拦住它，和它做得有多好同样重要。2026 年 5 月 [Anthropic 讨论隔离（containment）的文章](https://www.anthropic.com/engineering/how-we-contain-claude)讲的也是这个问题。
 
-agent 掌握越多 tool、行动越自主，一次错误的影响范围（blast radius）也越大。对于能删除 file、向外部发送 request、代为执行特权操作的 agent，“做得有多好”与“出错时在哪里止损”同样重要。2026 年 5 月，[Anthropic 关于全产品 containment 的文章](https://www.anthropic.com/engineering/how-we-contain-claude)被放到突出位置，也可从这一背景理解。
+### 为什么光靠人工审批不够
 
-文章把 agent 风险分为三类：user 出于恶意或疏忽要求有害操作的 **user misuse**；model 在无人指示时自行行动的 **model misbehavior**；以及通过 tool、file、network 从外部进入的 **external attack**。文章也指出，model 变聪明并不只会降低风险。能力较弱的 model 会误读情境、犯明显错误；能力更强的 model 错误较少，却更善于找到意料之外的路径，绕过无人明确写下的约束。
+这篇文章把风险分成三类。用户让它做有害的事，模型自己做了没人让它做的事，以及通过工具、文件或网络从外部进来的攻击。模型变聪明并不一定意味着风险减少。失误会减少，但找出没人堵住的路的能力也会增强。
 
-他们认为，“每次都由人监督”这一方式有其局限。Claude Code 早期通过在每次写入、执行、network access 前请求 user 批准来保障安全，但 telemetry 显示，user 直接同意了约 93% 的请求。批准窗口越多，人对每一个就越不注意，形成 **approval fatigue**。依赖人的 click 的概率性防御最终仍会留洞。
+Claude Code 最初在每次写文件、执行命令、访问网络时都会请求用户批准。可是用户对约 93% 的审批请求都直接放行了。审批窗口越多，每一个就越不会被仔细看。依赖人点击的防御会留下漏洞。
 
-因此重心从“监控 agent 正在做什么”移向“限制 agent 能做什么”。防御分三层叠加：sandbox、VM、egress control 等构成的**环境层**，system prompt、classifier 等构成的 **model 层**，以及 MCP、plugin、搜索结果等构成的**外部内容层**。并且**首先铺设能以确定方式阻断行为的环境层**。
+所以做法从盯着 agent 在做什么，转向一开始就限制它能做什么。防御分三层叠起来。沙箱和外部通信限制这样的环境层，系统提示词和分类器这样的模型层，以及处理 MCP 和搜索结果这类外部输入内容的层。其中，**能确定挡住的环境层要最先铺好**。
 
-model 层防御也很强。在测试 prompt injection 的 Gray Swan benchmark 上，单次攻击成功率约为 0.1%，属于顶尖水平。即便如此，适应性地尝试 100 次后，成功率仍会升至 5～6%，而概率性防御本质上不可能达到 100% 命中率。因此，在最后会撞上的硬边界也被设置好。（引入 OS 级 sandbox 后，据称批准窗口减少了 84%。安全机制反而降低了摩擦。）
+模型层的防御也很强。用隐藏指令欺骗模型的攻击（prompt injection）一次就得手的比例约为 0.1%。但如果变着花样敲 100 次，就会升到 5~6%。靠概率来挡的防御做不到 100%，所以最后需要一堵能确定挡住的墙。
 
-![containment 3 层防御结构：在环境层（确定性、最后防线）之上叠加 model 层与外部内容层（概率性）](2.png?w=720)
+据说加入操作系统级沙箱后，审批窗口也减少了 84%。安全装置反而减少了麻烦。
 
-这似乎与 token 节省相距很远，但两者都在问：“给 agent 什么，又给到什么程度？” Anthropic 举的两个案例很好地说明了这种联系。
+![在环境层之上叠加模型层和外部内容层的三层防御结构](2.png?w=720)
 
-其一，内部 red team 通过 phishing 让员工用恶意 prompt 运行 Claude Code。悄悄夹入的指令让它读取 `~/.aws/credentials` 并向外 POST，25 次中成功了 24 次。由于指令由用户亲自输入，模型分类器看不出可疑之处。阻止攻击的不是聪明的模型，而是从一开始就把凭据留在 sandbox 外的环境边界与 egress control。
+### 真实的攻击案例
 
-另一案例更微妙。egress allowlist 正常放行了 `api.anthropic.com`，但攻击者植入的文件使用攻击者自己的 API key 调用 Anthropic 的文件上传 API，让数据流向攻击者账户。sandbox 完美工作，数据却依然泄漏。教训是，allowlist 应被视为“允许使用该域名所有功能的权限”，而不是“目的地过滤器”。Anthropic 反复强调的原则就是这一点：经过验证的 hypervisor、syscall filter 和 container runtime 都安然无恙，真正出问题的是他们自己在其上构建的组件。
+Anthropic 举的两个案例展示了这个结构。
 
-移除不用的 MCP 工具也是同一个道理：既节省成本，又减少 attack surface。保持轻量的设计更便宜、更准确，也更安全。
+一个是内部红队骗员工用恶意提示词运行 Claude Code。隐藏的指令是读取 AWS 凭证文件并发送到外部，25 次中有 24 次原封不动地通过了模型。因为这是用户亲自输入的指令，在模型这边看不出有什么可疑。挡住这次攻击的，是把凭证放在沙箱外的环境边界，以及外部通信限制。
+
+另一个更狡猾。外部通信允许列表里有 `api.anthropic.com`，攻击者埋下的文件让它用攻击者的 API 密钥调用 Anthropic 的文件上传 API。数据经由被允许的地址流到了攻击者的账户。
+
+允许列表不应被看作筛选目的地的过滤器，而应看作允许用这个域名做一切事情的权限。经过验证的沙箱组件稳稳扛住了，被攻破的是在它们之上自己搭建的部分。
+
+拿掉不用的 MCP 工具也是同样的道理。既省成本，又减少可能被攻击的地方。保持轻量的设计，便宜、准确，而且更安全。
 
 ## 不断扩展的关注单位
 
-把三条线压缩成一句话：关注的单位正在逐层向外扩展，**从 prompt（一次指令）到 context（每个 turn 展示什么），再到整个 agent 系统（如何运行、如何测量、如何限制）**。harness 对应“如何运行”，eval 对应“如何知道运行得好不好”，containment 对应“运行出错时如何阻止”。
+把三条线浓缩成一句话，就是关注的单位正从提示词扩展到上下文，再一步步扩展到整个 agent 系统。harness 回答怎样让它工作，eval 回答怎样知道它做得好不好，containment 回答出错时怎样拦住它。
 
-![关注点从 prompt 到 context、再到整个 agent 系统的3 阶段扩展结构，以及 harness、eval、containment 三条分支](1.png?w=720)
+![关注从提示词扩展到上下文、再扩展到整个 agent 系统的结构，以及 harness、eval、containment 三条线](1.png?w=720)
 
-再次强调一下，这三条线是作者从已经公开的资料中读出的重心转移，而不是“2026 年下半年它们将成为标准”之类的预言。有些趋势会继续扩大，有些会被吸收到别的名称之下。不过，prompt 和 context 都不会消失，而会作为更大框架的一部分留下。这个领域一直是新词不抹掉旧词，而是在其上再加一层；未来也很可能如此。
+这是从公开资料中读出来的脉络，不是预言。有的脉络会壮大，有的会以别的名字合并。不过，提示词和上下文都不会消失，而是作为更大框架的一部分留下来。这个领域一直是这样发展的：新说法不会抹掉旧说法，而是在其上再叠一层。
 
-我们从 cost 谈起，一路来到这里。上一篇建议读者拿出 token 账本，这篇则更进一步：不妨同时审视，节省的 cost 用什么确认（eval），这种节省在哪种骨架上可以重复（harness），以及该骨架安全到什么程度（containment）。归根结底，最持久的也许不是某一种节省技巧，而是测量并控制自己系统的习惯。
+聊着节省 Token 的话题，最后总会走到这里。希望你能把这几件事放在一起看：用什么来确认省下的成本（eval），这种节省在什么框架上反复进行（harness），这个框架安全到什么程度（containment）。我认为，能长久留下的不是某个特定的节省技巧，而是衡量和控制自己系统的习惯。
 
 :::ref
 - [article] [Anthropic, Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)

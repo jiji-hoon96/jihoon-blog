@@ -3,95 +3,69 @@ emoji: 🧱
 title: 'Placing ErrorBoundary'
 seoTitle: "Where to Place ErrorBoundary: Route, Screen, and Region"
 date: '2025-12-03'
-updatedAt: "2026-10-08"
+updatedAt: '2026-12-10'
 categories: frontend React TanStack-Query error-handling
-description: "How many ErrorBoundaries to use and where, checked in source: what route, screen, and region each receive, one shared fallback, and retry conditions."
+description: "How many ErrorBoundaries to use and where, with React Router and TanStack Query: layers by what must stay on screen, one shared fallback, and retry rules."
 keywords: "React ErrorBoundary placement, nested route ErrorBoundary, ErrorBoundary design, fallbackRender, useRouteError, revalidate, useSuspenseQuery error handling, TanStack Query retry condition"
 locale: en
 translationOf: '251203'
-sourceHash: b868987f06fcc5e8927a8e2d1129ab9975e54dc4c6e0fa64f749a5d2d0bd2747
+sourceHash: 08d958cc3aeddda447236522a832086452cc2ddf1c4726d0d0190819e9f1f786
 ---
 
-In this post, I want to talk about how many `ErrorBoundary` components to have and where to put them. This is for frontend developers building screens with React Router and TanStack Query who keep weighing whether a failure should be received by the route's `ErrorBoundary`, by `react-error-boundary`, or by `useQuery`'s `isError`. By the end, you will have a criterion for deciding where `ErrorBoundary` goes, and a way to match the fallback and the retry condition to each place.
+When you build screens with React Router and TanStack Query, you have to decide whether to receive a failure in the route's `ErrorBoundary`, with `react-error-boundary`, or with `useQuery`'s `isError`. This post covers the criteria for deciding where to put `ErrorBoundary` and how many, and how to line up the fallback and retry for each spot.
 
-To give the conclusion first, the number of `ErrorBoundary` components is set not by taste but by two things: what throws, and what has to remain on screen when it dies. This post starts with the latter and covers the former where it is needed.
+To give the conclusion first, two things decide how many `ErrorBoundary` you need: what must stay on screen when something fails, and what throws the error.
 
+## How much of the screen must stay
 
-## The blast radius you can afford
+When thinking about where to put an `ErrorBoundary`, people usually think about which component to wrap. But there are always several components you could wrap, and whichever you pick, the code runs. So this question doesn't produce an answer.
 
-When people ask where to put an `ErrorBoundary`, they usually think about which component to wrap. That question has no answer. There are always several components you could wrap, and the code runs no matter which one you pick.
+Instead, ask "if this fails, what must stay on screen?" On failure, the part an `ErrorBoundary` wraps is replaced wholesale by the fallback. Whatever is wrapped disappears, so you decide the position of an `ErrorBoundary` by the range that is allowed to disappear.
 
-Ask it differently. If this dies, what has to remain on screen?
+The answer differs by spot. If the data that forms the backbone of a screen is missing, that screen is meaningless. On the other hand, if one side list fails and you cover the whole screen, the user loses the rest that they could have seen just fine. If an action that's hard to undo fails, you should tell the user right where they pressed the button.
 
-The answer differs from place to place. If the data that forms the backbone of a screen is missing, that screen does not hold together. An action button sitting alone, with no name and no status beside it, means nothing. Conversely, if one peripheral list fails and you blank out the whole screen, the user loses everything else they could have seen perfectly well. Actions that are hard to undo are different again. The user has to learn about the failure right where they clicked.
+So the receiving spots are split into four levels.
 
-**What an `ErrorBoundary` does is not catch a failure. It decides the area the fallback gets drawn over.** The fallback is what you draw instead of the original screen when something fails. Everything you wrapped disappears. So the position of an `ErrorBoundary` is decided by the blast radius you can afford.
-
-That radius splits into four levels.
-
-| Layer | What it receives | How you undo it |
+| Layer | What it receives | How it recovers |
 |---|---|---|
-| Route | what the loader threw, whatever nothing below caught | `revalidate()` |
-| Screen | what was thrown during render | `resetErrorBoundary()` |
-| Region | what was thrown inside it | `resetErrorBoundary()` |
-| Inside the component | a failed `useQuery`, a failed mutation | `refetch()`, a toast |
+| Route | What the loader threw, and what nobody below received | `revalidate()` |
+| Screen | What was thrown during render | `resetErrorBoundary()` |
+| Region | What was thrown inside that region | `resetErrorBoundary()` |
+| Inside the component | Failures of `useQuery` and mutations | `refetch()`, toast |
 
-![Nested rectangles: a route ErrorBoundary contains a screen ErrorBoundary, which in turn contains a region ErrorBoundary and an inside-the-component box side by side. Arrows enter from the left: what the loader threw goes to the route ErrorBoundary, what was thrown during render goes to the screen ErrorBoundary, that region's failure goes to the region ErrorBoundary, and what never throws goes to the inside-the-component box. An arrow pointing upward out of the inside-the-component box is crossed out in red and labeled as not travelling upward](1.png?w=720)
+![Route, screen and region ErrorBoundaries nested in layers, with each failure received by a different layer](1.png?w=720)
 
-There are four names but only two kinds. Only the route `ErrorBoundary` belongs to the router; the other two are `ErrorBoundary` you place in the tree. The screen `ErrorBoundary` and the region `ErrorBoundary` are the same component, differing only in where they are attached. The bottom row, inside the component, is not an `ErrorBoundary` but a branch the component draws itself.
+Only the route layer is an `ErrorBoundary` provided by the router. Screen and region are the same `react-error-boundary` placed in different spots, and inside the component means the component draws the failure state itself, with no `ErrorBoundary`.
 
-The sections below look at why you cannot delete any row of this table.
+## Why all three layers are needed
 
+If you use `react-error-boundary`, it looks like you could delete the route's `ErrorBoundary`. They have the same name, so they seem to do the same job. But deleting any one of route, screen, or region causes a problem.
 
-## Three layers you cannot delete
+### loader failures
 
-Once you install `react-error-boundary`, the router's side starts to look deletable. The names match, so the jobs look like they match too. But there are three reasons you cannot delete any one of them. The three counted here are route, screen, and region from the table above. Inside the component is left out since it is not an `ErrorBoundary`.
+`react-error-boundary` only receives errors thrown inside the React tree. A loader is a function that runs outside the tree before the screen is drawn, so no matter how you wrap it, it can't receive a loader failure. Where an error goes depending on where it's thrown is laid out in [Error Propagation](/251117).
 
-### The loader lives outside ErrorBoundary
+So if even one route uses a loader, you can't delete the route `ErrorBoundary`. Delete it and that failure has nowhere to be received.
 
-An `ErrorBoundary` is a class built from `getDerivedStateFromError` and `componentDidCatch`, so only what React caught inside the tree reaches it. A loader is a function that runs outside the tree, before rendering even starts. What it throws never passes through React, so no amount of wrapping makes it visible. How I confirmed the destinations by throwing the same error from several places is written up in [Error propagation](/251117).
+### The query cache
 
-That means if even one route uses a loader, you cannot delete the route `ErrorBoundary`. The moment you do, that failure has nowhere to go.
+Conversely, the route `ErrorBoundary` alone isn't enough either. The route `ErrorBoundary`'s retry is `revalidate()`, and this function only runs the loader again; it doesn't touch the query cache.
 
-### The cache revalidate cannot clear
+If `useSuspenseQuery` fails on a screen with no loader, that error does eventually get received by the route `ErrorBoundary`. But pressing retry has no loader to rerun, and the error left in the cache stays too. **Receiving and recovering have to be taken care of separately.** If you don't look at both together, you get a fallback that receives the error but that nobody can recover from.
 
-The opposite direction is blocked too. The recovery mechanism of the route `ErrorBoundary` is `revalidate()`, and that only re-runs the loader. It does not touch the query cache.
+### A lower ErrorBoundary
 
-Consider a route with no loader. If a `useSuspenseQuery` inside the screen fails, the route `ErrorBoundary` does end up receiving it. The router wraps the route tree in a class of its own called `RenderErrorBoundary`, and that class also has `getDerivedStateFromError`. But pressing retry in that `ErrorBoundary` gets you nowhere: there is no loader to re-run, and the error stuck in the cache is still there. It received the failure but has no way to undo it.
+The third is the problem of losing too much. The router climbs up from the failed route, picks the first route that has an `ErrorBoundary`, and if there's none anywhere, uses the root's.
 
-**Receiving and undoing are different jobs.** If you do not look at both when placing an `ErrorBoundary`, you end up with a fallback that catches things nobody can clear.
+If the root receives it, the whole screen disappears. Only one inner region failed, but the header and menu vanish along with it. If you attach an `ErrorBoundary` to the child route, the fallback is drawn only in that child route's spot.
 
-### A lower ErrorBoundary narrows the radius
+So putting one more `ErrorBoundary` below isn't receiving the same failure twice. It's deciding how much to erase.
 
-The third one is not about being blocked. It is about losing too much.
+## Region ErrorBoundary and useQuery
 
-When something fails, the router picks one `ErrorBoundary`. The way it picks is in the source.
+Once the layers are split, there's one last thing to decide: whether to receive a region the screen can do without in an `ErrorBoundary`, or inside that component. Either way you lose only that region and keep the rest. The difference is what gets drawn in its place.
 
-```js
-function findNearestBoundary(matches, routeId) {
-  let eligibleMatches = routeId ? matches.slice(0, matches.findIndex((m) => m.route.id === routeId) + 1) : [...matches];
-  return eligibleMatches.reverse().find((m) => m.route.hasErrorBoundary === true) || matches[0];
-}
-```
-
-It walks the matched routes from the back, picks the first route that has an `ErrorBoundary`, and falls back to the very first one if there is none. If a child in a nested route has no `ErrorBoundary`, the parent takes that job, and if the parent has none either, the root takes it.
-
-When the root takes it, the whole screen disappears. Only one inner region failed, yet the header and the navigation go with it. Attach an `ErrorBoundary` to the child route and the fallback is drawn only in the `<Outlet />` slot.
-
-So adding one more `ErrorBoundary` below does not catch the same failure twice. It changes how much gets erased. A layout that looks like three overlapping boundaries is really three different things being received at three different radii.
-
-
-## Between a region ErrorBoundary and inside the component
-
-Once the layers are split four ways, one last fork remains. For a region the screen holds together without, you choose whether to lift it into an `ErrorBoundary` or handle it in place.
-
-Either way you lose only that region and keep the rest. What differs is what you draw there instead.
-
-Lifting it into an `ErrorBoundary` shrinks the code. Call `useSuspenseQuery` inside and that component has neither `isPending` nor `isError`. The outer `Suspense` takes the waiting, the outer `ErrorBoundary` takes the failure. The component only draws the case where data exists.
-
-The `QueryAsyncBoundary` below is a component that bundles that `Suspense` and `ErrorBoundary` together. Inside `QueryErrorResetBoundary` it places an `ErrorBoundary`, wires its `onReset` to `reset`, and wraps the inside in `Suspense`.
-
-Putting `Query` in the name is deliberate. Call it `AsyncBoundary` and it reads as usable for any async work, which it is not, because `QueryErrorResetBoundary` sits inside it. For the same reason I gave `pendingFallback` no default value. With a default, a single line at the call site does not tell you what gets laid down.
+Receiving it with an `ErrorBoundary` means less code. If you use `useSuspenseQuery` inside, loading is handled by the outer `Suspense` and failure by the outer `ErrorBoundary`, so the component only has to draw when there's data. The `QueryAsyncBoundary` below is a component that bundles `Suspense`, `ErrorBoundary`, and TanStack Query's `QueryErrorResetBoundary`, which retry needs, into one.
 
 ```tsx
 <section>
@@ -102,13 +76,11 @@ Putting `Query` in the name is deliberate. Call it `AsyncBoundary` and it reads 
 </section>
 ```
 
-In exchange, that whole region turns into the fallback. For a spot like a list, where nothing is worth keeping if the whole thing goes, that costs nothing.
+In exchange, on failure the whole region turns into the fallback. For a spot like a list, where there's nothing to keep if it disappears entirely, that's no problem.
 
-Handling it in place is the opposite. You call `useQuery` and draw the four states (pending, failed, empty, present) yourself. The branches multiply, but in return you can put wording and actions tailored to that spot. If you want a small retry button on just the row that failed, this is the way. Lift it into an `ErrorBoundary` and the shape of that row gets decided by the fallback component, which is usually the one shared with the screen `ErrorBoundary` and is far too heavy for a single failed row.
+Receiving it inside the component is the opposite. You use `useQuery` and draw the four states yourself: loading, failure, empty result, and result. There are more branches, but you can put text and buttons that fit that spot. If you want a small retry button on just the one row that failed, this is the way.
 
-The criterion comes out like this. **If the region can vanish whole, `ErrorBoundary` is better; if you need wording or actions tailored to that spot, `useQuery` is better.** An `ErrorBoundary` takes the branches out of your component, but it takes the freedom to decide the screen along with them.
-
-If you decide not to lift it into an `ErrorBoundary`, you have to handle all four states.
+**If the region can disappear entirely, receive it with an `ErrorBoundary`; if you need text or behavior fitted to that spot, receive it with `useQuery`.** If you decide to receive it with `useQuery`, you have to handle all four states.
 
 ```tsx
 const { data, isPending, isError, refetch, isRefetching } = useQuery(commentsOptions(postId))
@@ -127,18 +99,13 @@ if (isError) {
 if (data.length === 0) return <p>아직 댓글이 없어요</p>
 ```
 
-Leave out `isError` and the failure quietly flows into the empty state. The `data` of a failed query is `undefined`, and a check like `data == null || data.length === 0` does not distinguish that `undefined` from an empty array. The screen says there are no comments yet while the server is handing out a 500 at that very moment.
+If you leave out `isError`, a failure looks like an empty result. A failed query's `data` is `undefined`, and a check like `data == null || data.length === 0` doesn't tell `undefined` apart from an empty array. The server is returning 500, and the screen says "No comments yet".
 
-Filter `isError` out first and `data` narrows to an array below it, and the `== null` check disappears.
+## The same fallback for every layer
 
+If you split into four layers, the user may see four different failure screens too. So you make one fallback component that every layer shares. The route `ErrorBoundary` and `react-error-boundary` pass the error in different ways, so you have to smooth out that difference.
 
-## A different fallback per layer
-
-Now that the layers are placed, decide what each one draws on screen. Here the route `ErrorBoundary` and the `ErrorBoundary` you place in the tree diverge again, and the criterion for choosing is how that layer is handed the error.
-
-### The route ErrorBoundary reads it itself
-
-A route `ErrorBoundary` does not need the error passed down to its fallback. The component reads it directly with `useRouteError()` and fetches its recovery mechanism on its own.
+The route `ErrorBoundary` doesn't get the error passed in; it reads it directly with `useRouteError()`. It also gets the retry function by itself.
 
 ```tsx
 export function RootErrorBoundary() {
@@ -149,31 +116,13 @@ export function RootErrorBoundary() {
 }
 ```
 
-So all a route needs is the component plugged in. A child route's `ErrorBoundary` has the same shape and uses the same hooks. The two differ only in the route they are attached to, and which route it sits on is exactly the radius the fallback is drawn over.
+`react-error-boundary`, on the other hand, holds the error and the retry function itself, so it has to pass them to the fallback. There are three ways to pass them.
 
-### The ErrorBoundary that hands it down
+- **`fallback`**: Draws a finished element as is. It passes neither the error nor the retry function, so you use it when showing fixed text only
+- **`FallbackComponent`**: Passes `error` and `resetErrorBoundary` to a component as props. The prop names are fixed, so the receiving side has to use those names
+- **`fallbackRender`**: Takes a function and draws on the spot. You can rename things when passing them
 
-In `react-error-boundary`, the `ErrorBoundary` is the opposite. It holds both the error and the reset function itself, so it has to hand them down to the fallback. That is why there are three props, and the type definition binds the three as mutually exclusive.
-
-**`fallback`** takes a finished element as is. You write it like `fallback={<p role="alert">댓글을 불러오지 못했어요</p>}`. It gives you neither the error nor the reset function. It is only usable when the message is fixed and there is no way to retry anyway.
-
-**`FallbackComponent`** takes a component and passes `error` and `resetErrorBoundary` to it as props. It is tidy when several `ErrorBoundary` share the same fallback, but the prop name is fixed as `resetErrorBoundary`, so the receiving side has to know that name.
-
-```tsx
-function CommentsFallback({ error, resetErrorBoundary }: FallbackProps) {
-  return <ErrorFallback error={error} onRetry={resetErrorBoundary} />
-}
-
-<ErrorBoundary onReset={reset} FallbackComponent={CommentsFallback}>
-  <CommentList postId={postId} />
-</ErrorBoundary>
-```
-
-The `reset` in this code is the function TanStack Query's `QueryErrorResetBoundary` passes down. It clears queries left in an error state so that a retry actually refetches; why that is needed is traced through the source in [Why the Retry Button Does Nothing](/251128).
-
-`ErrorFallback` takes `onRetry`, so the names do not line up. That costs one more component whose only job is to move the name across.
-
-**`fallbackRender`** takes a function and renders it right there.
+I chose `fallbackRender`, because right there I can pass `resetErrorBoundary` on renamed as `onRetry`.
 
 ```tsx
 <ErrorBoundary
@@ -184,25 +133,22 @@ The `reset` in this code is the function TanStack Query's `QueryErrorResetBounda
 >
 ```
 
-I picked this one because you can swap the name right there. Above, `resetErrorBoundary` became `onRetry`. Thanks to that, `ErrorFallback` becomes a component that knows only `error` and `onRetry`, and the `revalidate`-backed route `ErrorBoundary` and the `resetErrorBoundary`-backed tree `ErrorBoundary` use the same fallback.
+This way `ErrorFallback` becomes a component that only knows `error` and `onRetry`. The route layer, whose retry is `revalidate`, and the screen and region layers, whose retry is `resetErrorBoundary`, use the same fallback, so even with four layers the user sees just one failure screen.
 
-**Two layers whose screens do not drift apart is what this choice buys.** Split the layers four ways and the failure screens the user sees risk becoming four as well, and swapping one name makes them one.
+The `reset` in the code is a function handed down by `QueryErrorResetBoundary`. If you don't connect it to `onReset`, the query doesn't request again even when retry is pressed.
 
+## Failures that get no retry
 
-## Failures you do not attach retry to
+Putting a retry button there doesn't fix every failure. That's because the `ErrorBoundary` only resets its own state, and the failed state stays on the side that threw the error. A query error is only fixed by connecting `reset`, a render error from reading a server value is only fixed by checking beforehand in `queryFn`, and a chunk load failure in `React.lazy` is only fixed by reloading. The three cases are laid out separately in [Why the Retry Button Does Nothing](/251128).
 
-Putting a retry button in the fallback does not clear every failure, because an `ErrorBoundary` only resets its own state. A query's error is refetched only once `QueryErrorResetBoundary`'s `reset` is connected to `onReset`; a render error from reading an unexpected value the server sent with a 200 clears only once `queryFn` checks it first and turns it into the query's error; and a chunk load failure of `React.lazy` clears only with a reload.
+Showing a retry button for a failure that won't be fixed is asking the user to do something useless. Pressing retry on a 404 brings the same 404, and the same goes for a 403 you got for lacking permission.
 
-How I checked the three cases in the source is written up separately in "Why the Retry Button Does Nothing," linked above. Since failures split into recoverable and unrecoverable this way, the button has to be split too.
-
-Showing the same button on every failure means guiding the user toward an action they cannot take. Press retry on a 404 and you get the same 404. A 403 from missing permissions is the same. A chunk load failure does nothing at all, as shown above.
-
-Splitting it once inside the shared fallback is enough.
+So the shared fallback splits failures once.
 
 ```tsx
 function describe(error: unknown) {
   if (isChunkLoadError(error)) {
-    return { title: '새 버전이 배포됐어요', description: '새로 고침하면 이어서 볼 수 있어요.', action: 'reload' }
+    return { title: '페이지를 새로 고쳐 주세요', description: '새로 고침하면 이어서 볼 수 있어요.', action: 'reload' }
   }
 
   const status = isHttpError(error) ? error.status : isRouteErrorResponse(error) ? error.status : undefined
@@ -217,32 +163,17 @@ function describe(error: unknown) {
 }
 ```
 
-`isRouteErrorResponse` is used here too. The route `ErrorBoundary` and the `ErrorBoundary` in the tree share a fallback, so this function receives both kinds of error. A `Response` the router threw and an HTTP error you built yourself expose the status code differently, so it checks both.
+The route layer and the other layers share the fallback, so this function receives both errors thrown by the router and HTTP errors you create yourself. The two are read differently for the status code, so `isRouteErrorResponse` is used as well.
 
-You do not need a huge branch from the start. Separating **failures that will come out differently when pressed again from those that will not** is enough.
+You don't need to make the branching big from the start. It's enough to separate failures where pressing again can change the result from those where it can't.
 
+## Retry conditions
 
-## When the ErrorBoundary sees the failure
+The `ErrorBoundary` only sees a failure after all of TanStack Query's automatic retries are done. So how many times, and which failures, to retry also goes into the design of the `ErrorBoundary`.
 
-The `ErrorBoundary` are all placed, and one thing is still missing. When does an `ErrorBoundary` see anything?
+The defaults differ between queries and mutations. Queries retry three times in the browser, and mutations don't retry. Having no retry for actions that are hard to undo is a safe default. But if sending the same request twice gives the same result, sending it once more is better for the user.
 
-The layers were decided top down, but the execution order is the reverse. The `ErrorBoundary` sees something only after every retry has been exhausted. So the retry condition is **part of designing the `ErrorBoundary`**.
-
-The default differs per place. Both use the same `createRetryer`, but they pass different values into it. A query passes nothing and takes the default from `retryer.js`.
-
-```js
-const retry = config.retry ?? (isServer() ? 0 : 3);
-```
-
-A mutation puts 0 in directly, in `mutation.js`.
-
-```js
-retry: this.options.retry ?? 0,
-```
-
-A mutation at 0 means that once a request ends in an error, the action fails right away. No retries for actions that are hard to undo is a safe default, but if the action is idempotent, sending it once more is better for the user.
-
-Stating the same condition on both sides is better.
+So the same condition is written for both queries and mutations.
 
 ```ts
 const MAX_RETRY = 2
@@ -253,37 +184,19 @@ export function retryOnServerError(failureCount: number, error: unknown): boolea
 }
 ```
 
-`failureCount` starts at 0 and asks with 0 on the first failure. So with `MAX_RETRY` at 2 it sends three requests in total and stops. It is a retry count, not an attempt count.
+`failureCount` is 0 on the first failure, so with `MAX_RETRY` at 2 it sends three times, including the first request, and stops.
 
-This condition excludes 4xx from retries. The request itself is wrong, so the same answer comes back however many times you send it. But waste is not the only reason to exclude them. The default delay grows exponentially.
+This condition doesn't retry 4xx. The request itself was wrong, so no matter how many times you send it, the same answer comes back. Also, the wait between retries grows to 1 second, then 2 seconds, so even two retries take 3 seconds. Retrying 4xx too means showing the user a failure that can't be fixed 3 seconds late.
 
-```js
-function defaultRetryDelay(failureCount) {
-	return Math.min(1e3 * 2 ** failureCount, 3e4);
-}
-```
+Render errors and chunk failures don't have this wait. No request is sent again, so the `ErrorBoundary` receives them the moment they're thrown. That's why the same fallback shows up after 3 seconds for some failures and immediately for others.
 
-The first retry is 1 second and the next is 2, so two retries alone burn 3 seconds. Fail to filter out 4xx and you are hiding an unfixable failure for 3 seconds.
-
-Render errors and chunk failures have no such delay. No request goes out, so there is no retry at all, and the `ErrorBoundary` sees it the moment it is thrown. So the same fallback appears 3 seconds later for some failures and immediately for others.
-
-Before turning retries on, confirm that the request is idempotent. Sending the same request twice has to produce the same result. If the server does not guarantee that, retrying is a feature that manufactures bugs.
-
+Before turning on retry, check whether it's OK to send that request twice. If the server doesn't guarantee that, retry actually creates bugs.
 
 ## Wrapping up
 
-In this post I decided what to put in each place that receives a failure. To summarize:
+The position of an `ErrorBoundary` is decided by the range that's allowed to disappear on failure. The three layers, route, screen, and region, each receive different failures and recover differently, so removing any one leaves a gap. A region that can disappear entirely is received with an `ErrorBoundary`, and one that needs text for its spot with `useQuery`. Lining up the retry function's name with `fallbackRender` makes one fallback for all layers, and inside that fallback you show a retry button only for failures that pressing again can fix.
 
-- The position of an `ErrorBoundary` is decided by the blast radius you can afford. You ask not what to wrap, but what has to remain when this dies.
-- You cannot delete any of the three layers of `ErrorBoundary`. What the loader threw cannot reach the `ErrorBoundary` in the tree, `revalidate` cannot clear the query cache, and adding one more below narrows the radius.
-- If the region can be thrown away whole, `ErrorBoundary`; if you need wording specific to that spot, `useQuery`. Choose the latter and you have to handle all four states.
-- Swap the name with `fallbackRender` and the fallback becomes one even across different layers.
-- Retry works only once you clear the state held by whatever threw. A query is `reset`, a render error is lifted into `queryFn`, a chunk is a reload.
-- When an `ErrorBoundary` sees the failure is decided by the retry condition. Fail to filter out 4xx and you hide an unfixable failure for seconds.
-
-You could ask whether one `ErrorBoundary` and a toast are not enough. For a product with two or three screens that is a fair point, and in fact the number of layers is decided by the product. If there is only one screen, there is only one screen to give up, so differences in radius are invisible. The more independent regions there are inside a screen, the larger that difference gets.
-
-Something survives regardless of the number, though. However many `ErrorBoundary` you put in the tree, what `loader` threw does not go there, and retry does nothing unless you clear the state held by whatever threw. **What you can reduce is the layers, not these facts.**
+For a product with only one or two screens, one `ErrorBoundary` and a toast may be enough. The product decides the number of layers. But however many you have, loader failures don't go to an `ErrorBoundary` in the tree, and retry only works if it clears the state on the side that threw. You can cut down the layers, but these two things stay.
 
 :::ref
 - [docs] [TanStack Query, QueryErrorResetBoundary](https://tanstack.com/query/latest/docs/framework/react/reference/QueryErrorResetBoundary)

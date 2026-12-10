@@ -323,7 +323,7 @@ const data = queryClient.getQueryData(userDetailOptions('abc').queryKey); // Use
 
 **이 추론은 queryKey 와 queryFn 을 한곳에서 같이 선언해야만 동작한다.** queryFn 이 돌려주는 타입을 queryKey 에 붙이려면 둘이 같은 자리에 있어야 하기 때문이다.
 
-그래서 v5 는 앞의 방식들과 방향이 반대다. 앞의 방식들은 queryKey 를 따로 떼어 관리하는 데 무게를 뒀고, v5 는 queryKey 와 queryFn 을 다시 한 단위로 묶는다. TkDodo 는 "queryKey와 queryFn을 분리한 것은 실수였다" 고까지 말한다. 키는 결국 함수가 쓰는 의존성을 모은 것이라서 둘을 떼어 놓을 수 없다는 이유다.
+그래서 v5 는 앞의 방식들과 방향이 반대다. 앞의 방식들은 queryKey 를 따로 떼어 관리하는 데 무게를 뒀고, v5 는 queryKey 와 queryFn 을 다시 한 단위로 묶는다. TkDodo 는 "QueryKey 를 QueryFunction 과 분리한 것은 실수였다" 고까지 말한다. 키는 결국 함수가 쓰는 의존성을 모은 것이라서 둘을 떼어 놓을 수 없다는 이유다.
 
 ## queryOptions와 factory 합치기
 

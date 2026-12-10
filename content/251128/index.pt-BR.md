@@ -3,31 +3,24 @@ emoji: 🔁
 title: "Por que o botão de tentar de novo não funciona"
 seoTitle: "Por que o retry do ErrorBoundary não funciona: 3 causas"
 date: '2025-11-28'
-updatedAt: '2026-10-08'
+updatedAt: '2026-12-10'
 categories: frontend React TanStack-Query tratamento-de-erros
-description: "Três casos em que tentar de novo num fallback do react-error-boundary traz o mesmo fallback, conferidos no código instalado, e como resolver cada um."
+description: "Três casos em que tentar de novo num ErrorBoundary traz o mesmo fallback: erro de query no cache, erro de render por dados e falha de chunk do React.lazy."
 keywords: "ErrorBoundary não tenta de novo, QueryErrorResetBoundary, retryOnMount, resetErrorBoundary, onReset, React.lazy falha ao carregar chunk, erro no useSuspenseQuery, react-error-boundary"
 locale: pt-BR
 translationOf: '251128'
-sourceHash: 8c4aa9c061177ff42d8478526cb765bbc1196f725521b5b4297507cfa23ab8d9
+sourceHash: bde1894c94f92124ac87dd31fcc90261fa4e8975bf0543067ba7d2177a3812ff
 ---
 
-Neste post quero falar sobre **por que o botão de tentar de novo de um `ErrorBoundary` não funciona**.
+Você coloca um botão de tentar de novo no fallback do `react-error-boundary` e, às vezes, ao clicar, a mesma tela aparece outra vez. Isso acontece porque o `ErrorBoundary` só volta o próprio estado ao início, e o estado que causou a falha continua do lado que lançou o erro. Este post reúne os três casos em que isso acontece e como resolver cada um.
 
-É para desenvolvedores frontend que colocaram um botão de tentar de novo no fallback do `react-error-boundary` e, ao apertá-lo, veem a mesma tela voltar, e reúne os três casos em que o estado da falha permanece e como resolver cada um. A resposta curta: um `ErrorBoundary` só restaura o próprio estado, e o estado que causou a falha continua com quem lançou.
+O exemplo é uma tela que usa TanStack Query e `react-error-boundary` juntos. Em cada um dos três casos, o estado da falha fica num lugar diferente: o cache de queries, o valor que o servidor mandou e o `React.lazy`.
 
-Os exemplos usam TanStack Query junto com `react-error-boundary`. Conferi o comportamento das bibliotecas abrindo o código instalado, e o código citado tem a mesma estrutura dos arquivos de build de `@tanstack/react-query` 5.104.1, `react-error-boundary` 6.1.6 e React 19.2.3 (comparado em 2026-10-08). A indentação e as quebras de linha foram ajustadas em alguns pontos para facilitar a leitura.
+## Erro de query que fica no cache
 
+O primeiro é quando uma query falha e vai para o `ErrorBoundary`. O botão de tentar de novo chama `resetErrorBoundary()`, e essa função volta o `ErrorBoundary` ao estado "sem erro" e desenha de novo os componentes de dentro. O hook de query desenhado de novo lê o cache, e essa query continua no cache como erro. Então o hook não faz uma nova requisição: lança o mesmo erro na hora, e a tela volta a ser o fallback.
 
-## Três casos em que tentar de novo não funciona
-
-São três causas, e cada uma se resolve em um lugar diferente. Elas têm uma coisa em comum. **Um `ErrorBoundary` só desfaz o próprio estado.** O estado que quem lançou está segurando tem que ser limpo por quem lançou.
-
-### O erro de query que o reset limpa
-
-Tudo o que `resetErrorBoundary()` faz é voltar o estado interno do `ErrorBoundary` (`didCatch`). Quando os children remontam, o hook da query lê o cache de novo. Mas aquela query está cravada no cache em estado de erro. Então o hook lança o mesmo erro logo, durante o render, e o `ErrorBoundary` desenha o fallback de novo.
-
-Por que ela usa o erro antigo em vez de refazer a requisição também está no código. `errorBoundaryUtils.js` desliga assim a nova requisição ao remontar.
+Ele não faz uma nova requisição porque o TanStack Query bloqueia isso.
 
 ```js
 if (options.suspense || throwOnError) {
@@ -35,41 +28,15 @@ if (options.suspense || throwOnError) {
 }
 ```
 
-É preciso ler primeiro a guarda de fora. Essa condição só pega nas queries que lançam. Se uma query com `suspense`, ou com `throwOnError` ligado, monta enquanto `isReset()` é falso, `retryOnMount` vira `false` e a nova requisição fica desligada. Um `useQuery` que não lança não se aplica e, ao remontar, simplesmente refaz a requisição.
+Uma query que lança erros, como `useSuspenseQuery`, não envia a requisição de novo ao ser desenhada outra vez se não houver um sinal de reset. `useQuery`, que não lança erros, não entra nesse caso. Além disso, esse problema acontece com queries que falharam no primeiro carregamento. Uma query que já tinha dados faz uma nova requisição ao ser desenhada de novo.
 
-Mas desligar `retryOnMount` só tem efeito em uma query que nunca teve dados no cache, ou seja, uma query que falhou no primeiro carregamento. Uma query que já tinha dados, ao falhar, fica com `isInvalidated` verdadeiro, é tratada como stale e refaz a requisição ao remontar por causa de `refetchOnMount`. Os erros de query de que este texto fala são falhas do primeiro carregamento.
+Um código que esqueceu o `onReset` às vezes funciona se você clicar bem depois. Enquanto o fallback está na tela, nenhum componente usa aquela query, então, pelos [padrões do TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults), ela é removida do cache depois de 5 minutos. Se a reprodução está irregular, pode ser por isso.
 
-Isso não quer dizer que a nova requisição fique desligada para sempre. Enquanto o fallback está na tela, nenhum componente observa aquela query, então ela vira uma query inativa e, pelos [padrões do TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults), é removida do cache depois de 5 minutos. Se o botão for clicado depois disso, não há erro no cache e a requisição é feita do zero. Por isso um código que esqueceu o `onReset` pode parecer funcionar quando se clica bem mais tarde. Se a reprodução está inconsistente, veja primeiro se o clique foi antes ou depois do `gcTime`.
+![Comparação do fluxo em que, sem conectar o onReset, tentar de novo volta ao mesmo fallback, e em que, conectado, segue até uma nova requisição](1.png?w=720)
 
-![Em cima, o fluxo quando o onReset não está ligado: clique em tentar de novo, ErrorBoundary liberado, remontagem, lança de novo o erro do cache, e da última caixa uma seta vermelha volta para a primeira com a legenda o mesmo fallback. Embaixo, o fluxo quando o onReset está ligado: clique em tentar de novo, onReset e a chamada a reset(), ErrorBoundary liberado e remontagem, nova requisição, encadeados em uma só direção com setas azuis](1.png?w=720)
+Quem manda o sinal de reset é o `QueryErrorResetBoundary`, com o seu `reset`. Chamar `reset` liga uma marca que diz "desta vez pode requisitar de novo", e o hook de query desenhado de novo envia a requisição outra vez em vez de lançar o erro do cache. Depois, o hook de query desliga a marca de novo, então a nova tentativa acontece só naquela vez em que o botão foi clicado.
 
-`retryOnMount` só é desligado na query subida para um `ErrorBoundary`, e por isso o `ErrorBoundary` e a query precisam ser limpos juntos. Quem levanta a flag que `isReset()` lê é `QueryErrorResetBoundary`. Abrindo o código, o estado é um único booleano.
-
-```js
-reset: () => {
-	isReset = true;
-},
-```
-
-Se a flag só fosse levantada e ninguém a baixasse, os erros seguintes também não desligariam `retryOnMount` e cada um voltaria a requisitar. Quem a baixa é o hook da query. O hook remontado lê a flag durante o render e não desliga `retryOnMount`. `getHasError`, que olha a mesma flag, também não lança o erro do cache. Depois, já montado na tela, ele baixa a flag em um effect. É uma função do mesmo `errorBoundaryUtils.js`.
-
-```js
-const useClearResetErrorBoundary = (errorResetBoundary) => {
-	React.useEffect(() => {
-		errorResetBoundary.clearReset();
-	}, [errorResetBoundary]);
-};
-```
-
-Assim, um único boolean basta para tentar de novo só desta vez. Passo a passo, uma nova tentativa acontece assim:
-
-1. `reset()` levanta a flag `isReset`.
-2. O hook da query remontado vê a flag durante o render e não desliga `retryOnMount`.
-3. Com a flag levantada, o hook vê um estado de requisição em andamento em vez do erro do cache e requisita de novo (`useSuspenseQuery` envia a requisição durante o render e suspende).
-4. Se a requisição der certo e o componente for montado na tela, `clearReset()` baixa a flag em um effect; se falhar de novo, quem a baixa é o `catch` dessa requisição.
-5. Com a flag baixada, os erros seguintes voltam a desligar `retryOnMount`.
-
-Basta ligar este `reset` ao `ErrorBoundary`, no seu `onReset`. A documentação do TanStack Query e os comentários do código também trazem como exemplo um código que os liga assim.
+Por isso, basta conectar esse `reset` ao `ErrorBoundary`, no seu `onReset`. `onReset` é a função que o `ErrorBoundary` chama logo antes de desenhar de novo o seu interior quando o botão de tentar de novo é clicado. A documentação do TanStack Query também mostra como exemplo um código conectado assim.
 
 ```tsx
 export function QueryAsyncBoundary({ children, pendingFallback }: Props) {
@@ -90,26 +57,17 @@ export function QueryAsyncBoundary({ children, pendingFallback }: Props) {
 }
 ```
 
-É assim que `react-error-boundary` implementa `resetErrorBoundary`. É um arquivo compilado, então os nomes ficaram com uma letra só, mas a estrutura continua legível.
+Se em vez de envolver com `QueryErrorResetBoundary` você usar `useQueryErrorResetBoundary()` para pegar o `reset`, a nova tentativa também funciona. Mas aí, como o [guia de Suspense](https://tanstack.com/query/latest/docs/framework/react/guides/suspense) explica, o reset vale para o app inteiro.
 
-```js
-resetErrorBoundary(...e) {
-  const { didCatch: t } = this.state;
-  t && (this.props.onReset?.({ args: e, reason: "imperative-api" }), this.setState(d));
-}
-```
+## Erro de render de uma query bem-sucedida
 
-Só quando `didCatch` é verdadeiro ele chama `onReset` e volta o estado para o valor inicial `d` (`didCatch: false`). `setState` é renderizado depois que o handler termina, então, quando os children remontam, a flag que `reset()` levantou já está de pé. Por isso basta ligar `onReset` a `reset`.
+O segundo é quando o servidor responde 200 com um valor num formato diferente do esperado, e o render que lê esse valor lança um `TypeError`. Mesmo com o `onReset` conectado, tentar de novo não funciona.
 
-Mesmo sem envolver com `QueryErrorResetBoundary`, se você pegar de `useQueryErrorResetBoundary()` o `reset` e ligá-lo ao `onReset`, a nova tentativa funciona. Sem uma fronteira envolvendo, o hook devolve um valor padrão global do módulo. Em troca, como o [guia de Suspense](https://tanstack.com/query/latest/docs/framework/react/guides/suspense) registra, o reset vale globalmente e o app inteiro compartilha uma única flag `isReset`.
+O que o `reset` resolve é uma query em estado de erro. Mas essa query deu certo. O cache guarda o valor do servidor como dado normal, e quem lançou o erro foi o render que leu esse valor.
 
-### O erro de render que o reset não consegue limpar
+Então o `reset` não tem o que resolver, e o componente desenhado de novo lê o mesmo valor do cache e lança de novo na mesma linha. Mesmo que o tempo passe e o cache seja limpo, enquanto o servidor mandar o mesmo valor o resultado é o mesmo.
 
-O segundo é quando o servidor devolve um 200 com um formato diferente do esperado e o render que o lê lança um `TypeError`. O mesmo `ErrorBoundary` recebeu e o `onReset` está ligado, mas tentar de novo não funciona.
-
-O que `reset` limpa é **uma query em estado de erro**. Mas essa query teve sucesso. O servidor deu um 200 e o cache guarda aquele valor como dado normal. Quem produziu o erro foi o render que leu esse valor. Então `reset` não tem nada a limpar, e o componente remontado lê o mesmo valor do cache durante o render e lança de novo na mesma linha. Como lança antes de ser montado na tela, nem chega a se inscrever na query. É por isso que não requisita de novo mesmo com `staleTime` em 0. Essa query também é removida do cache quando passa o `gcTime` e é requisitada de novo, mas, enquanto o servidor mandar o mesmo valor, ela lança de novo na mesma linha.
-
-O lugar de corrigir é **`queryFn`**.
+O lugar para corrigir é o `queryFn`.
 
 ```ts
 queryFn: async () => {
@@ -122,36 +80,33 @@ queryFn: async () => {
 },
 ```
 
-Numa resposta de `fetch`, `json()` devolve `Promise<any>`, então o tipo que você coloca depois é uma declaração, não uma checagem, e a checagem em tempo de execução que confirma o que o servidor mandou precisa ser colocada por você. **Se você sobe essa checagem para `queryFn`**, a mesma falha vira **o erro da query**. Fica no cache em estado de erro, `reset` limpa e o tentar de novo refaz a requisição.
+O tipo de `res.json()` é `Promise<any>`, então você mesmo precisa conferir se o valor do servidor tem o formato certo. Se colocar essa checagem no `queryFn`, a mesma falha vira um erro da query. Aí ela fica no cache como erro, o `reset` a resolve e a nova tentativa faz a requisição de novo.
 
-Se você adiar a checagem em tempo de execução porque o `ErrorBoundary` recebe de qualquer jeito, acaba com um fallback que recebe mas não consegue desfazer.
+Se você adiar a checagem do valor porque o `ErrorBoundary` vai recebê-lo, surge um fallback que até recebe, mas não pode ser desfeito.
 
-### O lazy que só um recarregamento resolve
+## lazy que só o reload resolve
 
-O terceiro é uma falha ao carregar um chunk. Desta vez nem `reset` nem `queryFn` têm a ver. Quem segura o estado é o próprio `lazy`.
+O terceiro é quando o `React.lazy` falha ao baixar um arquivo de código. Desta vez quem guarda o estado da falha é o próprio `lazy`, então nem o `reset` nem o `queryFn` têm a ver com isso.
 
-O `lazyInitializer` do React anota a rejeição no `payload` e, daí em diante, lança sempre a mesma coisa.
+Depois que o `lazy` falha uma vez, ele guarda o resultado e, daí em diante, não baixa de novo, só lança o mesmo erro.
 
 ```js
 throw payload._result;
 ```
 
-Ele não faz `import()` de novo. A chamada de `lazy()` aconteceu uma vez no topo do módulo, e aquele `payload` fica como está enquanto o app viver. Mesmo soltando o `ErrorBoundary` e remontando, o mesmo erro volta.
+`lazy()` roda só uma vez no topo do arquivo, então essa memória dura até a página ser fechada. Por isso, mesmo que você resete o `ErrorBoundary` e desenhe de novo, o mesmo erro volta.
 
-E se criarmos um `lazy` novo e chamarmos `import()` de novo? Até agora o navegador impedia. O mapa de módulos lembrava o resultado com falha e não baixava a mesma URL de novo. Uma [mudança na especificação HTML](https://github.com/whatwg/html/pull/10327) que altera isso foi mesclada em 2026-07-15. O estado por engine, conferido em 2026-10-08: o Firefox [incluiu na versão 155](https://bugzilla.mozilla.org/show_bug.cgi?id=2055211), lançada em 2026-09-01. O WebKit [colocou na main](https://bugs.webkit.org/show_bug.cgi?id=319492) em 2026-08-19, e o registro do bug não indica qual versão estável do Safari o inclui. O Chrome ainda está como Proposed no [chromestatus](https://chromestatus.com/feature/5214647044145152). Então, no Chrome, um `import()` novo devolve a mesma falha.
+Em builds que baixam os arquivos de código com o `import()` do navegador, como o Vite, criar um `lazy` novo e chamar `import()` de novo muitas vezes não adianta. O navegador também guarda o endereço do módulo que falhou e não baixa o mesmo endereço outra vez. Houve uma [mudança na especificação HTML](https://github.com/whatwg/html/pull/10327) para alterar esse comportamento, mas, na verificação de outubro de 2026, o Chrome ainda não a tinha adotado. O webpack faz uma nova requisição do arquivo que falhou, então não tem esse problema.
 
-Isso vale para builds que carregam os chunks com o `import()` nativo do navegador, como o Vite. O runtime do webpack carrega os chunks com tags script e apaga o registro do chunk que falhou, então, se for chamado de novo por um `lazy` novo, ele requisita de novo.
+Mesmo quando o navegador passar a baixar de novo, nem tudo se resolve. Uma falha ao carregar um chunk pode acontecer porque a rede caiu, mas, como a [documentação do Vite](https://vite.dev/guide/build#load-error-handling) explica, também porque um novo deploy apagou os arquivos antigos. Um arquivo apagado continua sem existir mesmo que você o peça de novo. Por isso essa falha se resolve recarregando a página.
 
-De qualquer forma, um `lazy` já criado não tenta de novo, então a recuperação padrão dessa falha é baixar a página de novo. Mesmo quando os navegadores passarem a baixar de novo, nem tudo se resolve. Uma falha de carregamento de chunk pode vir de uma rede caída ou, como explica a [documentação do Vite](https://vite.dev/guide/build#load-error-handling), de um deploy novo que apagou os chunks antigos. Um chunk apagado continua sem existir quando requisitado de novo, então nesse caso a recuperação continua sendo recarregar. Como não dá para cravar uma única causa, é melhor o texto do fallback sugerir recarregar do que afirmar que saiu uma versão nova.
+Pela tela não dá para saber qual das duas foi a causa, então é melhor o texto do fallback sugerir recarregar do que afirmar que "saiu uma nova versão".
 
-Resumindo, o erro de query se resolve com `reset`, o erro de render transformando-o antes em erro de query no `queryFn`, e a falha de chunk recarregando.
+## Fechando
 
+Se o botão de tentar de novo não funciona, antes de olhar o botão ou o `ErrorBoundary`, veja o que lançou o erro e onde esse estado ficou. Um erro de query que fica no cache se resolve conectando `reset` ao `onReset`, um erro de render ao ler um valor do servidor se resolve transformando-o antes num erro da query no `queryFn`, e uma falha do `lazy` se resolve recarregando.
 
-## Encerrando
-
-Se um botão de tentar de novo não funciona, espero que você confira **o que lançou e onde o estado dele continua guardado** antes de olhar para o botão ou para o `ErrorBoundary`. Onde resolver depende de ser o cache da query, o render que leu o que o servidor mandou ou o `lazy`.
-
-Onde colocar o `ErrorBoundary` na tela e quantos, e quais falhas nem deveriam ter botão de tentar de novo, é o tema de [Onde colocar o ErrorBoundary](/251203).
+Onde colocar o `ErrorBoundary` na tela e quantos, e quais falhas nem deveriam ter botão de tentar de novo, é assunto de [Onde colocar o ErrorBoundary](/251203).
 
 :::ref
 - [docs] [TanStack Query, QueryErrorResetBoundary](https://tanstack.com/query/latest/docs/framework/react/reference/QueryErrorResetBoundary)

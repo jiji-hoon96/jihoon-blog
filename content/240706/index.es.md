@@ -3,167 +3,140 @@ emoji: 🗜️
 title: "Cómo funcionan los algoritmos de compresión"
 seoTitle: "Compresión comparada: GZIP, Zstandard, Brotli y tar.gz"
 date: "2024-07-06"
-updatedAt: "2026-10-08"
+updatedAt: "2026-12-10"
 categories: curiosidades software
-description: "Comparamos estructura, velocidad y tasa de ZIP, GZIP, ZSTD, BZIP2, XZ y Brotli, por qué tar.gz comprime más que zip y cuándo elegir tar.zst para un build."
-keywords: "comparativa algoritmos de compresión, GZIP vs ZSTD, tar.gz vs zip, tar.zst, Brotli, archivo sólido, optimización de compilación frontend"
+description: "ZIP, GZIP, ZSTD, BZIP2, XZ y Brotli con un build de más de 2GB en S3: diferencias, por qué tar.gz ocupa menos que zip y por qué hoy elegiría tar.zst."
+keywords: "comparación de algoritmos de compresión, compresión zstd, gzip vs zstd, tar.gz vs zip, tar.zst, Brotli, archivo sólido, optimización de build frontend"
 locale: es
-translationOf: "240706"
-sourceHash: b025b18e3ddc5c488f3168e483b5fe88c701ae65bf4f3cdb919403f236f18439
+translationOf: '240706'
+sourceHash: dfc174ab4c15a4e66fabff5012699853cbb1d09193f20b8c2ebe2e3b8946a6e2
 ---
 
-En este artículo quiero hablar sobre los algoritmos de compresión de software.
+En un proyecto de la empresa me encargaron subir a S3 una carpeta build de más de 2GB. Al subirla vi que tanto el tiempo de subida como el coste de almacenamiento cambiaban según el tamaño de la carpeta. Así que empecé a investigar cómo comprimirla antes de subirla para que fuera eficiente.
 
-Este artículo es para desarrolladores que suben artefactos de compilación grandes a un servidor o almacenamiento y dudan entre zip, tar.gz y tar.zst. Al terminar, sabrás en qué se diferencian los principales formatos en velocidad y tasa de compresión, y tendrás criterios para elegir entre tar.gz y tar.zst.
+Resultó que había más tipos de los que pensaba: zip, gzip, zstd, bzip2, xz, etc. Este artículo es el registro de en qué se diferencia cada uno de estos formatos. Para adelantar la conclusión: en su momento elegí tar.gz, que se puede descomprimir en cualquier sitio. Si eligiera de nuevo hoy, miraría primero tar.zst, que produce el mismo tamaño mucho más rápido.
 
-Me encargaron mejorar el proceso de despliegue de un proyecto interno. La arquitectura exigía subir a S3 artefactos de compilación muy grandes, y pude comprobar que el tamaño de la carpeta de build afectaba directamente al tiempo de subida y al coste de almacenamiento. De ahí surgió una pregunta natural: ¿cómo podíamos comprimir y subir esos archivos de forma más eficiente?
+## Dos criterios para elegir compresión
 
-Al investigar descubrí muchos más formatos de los que esperaba: zip, gzip, zstd, bzip2, xz y otros. Sus nombres se parecían, pero no era fácil encontrar una explicación que aclarara sus diferencias y cuándo convenía usar cada uno. (Pensaba que toda compresión era más o menos igual, pero el mundo es grande y las formas de reducir archivos también.)
+Al comparar formatos de compresión se miran dos cosas: cuánto se reduce el tamaño (tasa de compresión) y lo rápido que termina (velocidad). Normalmente, para reducir más hay que calcular más, así que tarda más. Por eso acabas eligiendo un punto razonable entre las dos.
 
-Antes de comparar, conviene señalar una raíz común. Casi todos los compresores de uso general actuales descienden de LZ77, publicado en 1977. LZ77 usa como diccionario un tramo de los datos ya procesados, la ventana deslizante, y sustituye los patrones repetidos por una referencia breve que significa “retrocede tantos caracteres y copia tantos”. Una ventana más grande detecta repeticiones más alejadas, pero exige más cómputo y memoria.
+Antes de comparar, conviene saber una sola cosa. Casi todos los compresores que se usan hoy partieron de LZ77, que apareció en 1977. LZ77 usa los datos por los que ya ha pasado como una especie de diccionario y sustituye las partes repetidas por una referencia corta del tipo "retrocede tantos caracteres y copia tantos". Cuanto más atrás mira, más repeticiones capta, pero más cálculo y memoria necesita.
 
-DEFLATE, el algoritmo de ZIP y GZIP, añade a esto la codificación Huffman (una codificación entrópica que asigna secuencias de bits más cortas a los símbolos más frecuentes). Cómo se separó LZ77 de su hermano LZ78 lo explico aparte en [La diferencia entre LZ77 y LZ78](/240701).
-
-El rendimiento de compresión se evalúa en dos ejes: la **tasa de compresión**, cuánto se reduce el archivo, y la **velocidad de compresión**, cuánto tarda el proceso. Perseguir una tasa más alta suele requerir más cómputo y más tiempo. La estrategia práctica consiste en encontrar el punto adecuado entre ambos.
-
-Con esta base, comparemos los distintos formatos uno por uno.
+DEFLATE, que usan zip y gzip, es LZ77 con la codificación de Huffman añadida. La codificación de Huffman reduce una vez más los datos dando códigos de bits más cortos a los símbolos frecuentes. En qué se diferencia LZ77 de su hermano LZ78 está explicado aparte en [La diferencia entre LZ77 y LZ78](/240701).
 
 ## ZIP
 
-ZIP es un formato creado por Phil Katz en 1989. En su interior suele usar DEFLATE, que combina LZ77 y Huffman coding. ZIP no es un algoritmo de compresión, sino un formato contenedor que almacena datos comprimidos mediante algoritmos como DEFLATE.
+ZIP es un formato de archivo que Phil Katz creó en 1989. Es la compresión con la que más fácilmente se topa incluso la gente que no trabaja con ordenadores. Su estructura es una caja llamada ZIP con un método de compresión llamado DEFLATE dentro.
 
-ZIP comprime cada archivo por separado. Esta estructura, en la que cada archivo se comprime de forma independiente, se conoce como archivo no sólido (Non-solid Archive). El enfoque opuesto, que une todos los archivos en un solo flujo y lo comprime de una vez, es el archivo sólido.
+ZIP comprime cada archivo por separado. Por eso es fácil sacar un solo archivo del comprimido. A cambio, aunque varios archivos tengan el mismo contenido, no puede aprovechar esa repetición, así que puede quedar menos compacto que tar.gz, que veremos más adelante.
 
-Gracias a la estructura no sólida, es posible extraer un archivo concreto sin descomprimir los demás. Como contrapartida, no aprovecha datos repetidos entre archivos, por lo que puede obtener una tasa inferior a tar.gz, que veremos más adelante.
+Se abre en Windows, macOS y Linux sin ningún programa adicional. Si hay que descomprimirlo en varios sistemas operativos, es la opción más segura.
 
-Windows, macOS, Linux y la mayoría de los sistemas operativos lo admiten sin instalar software adicional. Por eso es la opción más segura cuando importa la compatibilidad entre plataformas.
+## GZIP
 
-## GZIP (GNU Zip)
+GZIP también usa el mismo DEFLATE que ZIP. La diferencia es que GZIP comprime un solo archivo. ZIP también se encarga de meter varios archivos en una caja, pero GZIP no hace ese trabajo.
 
-Al igual que ZIP, GZIP utiliza DEFLATE internamente. ¿Por qué existe otro formato si el algoritmo es el mismo? ZIP también actúa como contenedor para varios archivos, mientras que GZIP está especializado en comprimir un único archivo o flujo.
+Por eso, para comprimir una carpeta con GZIP, primero se juntan los archivos en uno con TAR y luego se comprime el resultado con GZIP. Eso es un archivo `.tar.gz`.
 
-Para comprimir varios archivos o un directorio con GZIP, primero se reúnen en un archivo TAR y después se comprime ese archivo con GZIP. Este proceso de dos pasos genera un `.tar.gz` o `.tgz`.
+GZIP busca repeticiones solo dentro de los últimos 32KB. No capta repeticiones más alejadas que eso. Se puede elegir un nivel de compresión del 1 al 9; cuanto más alto, más lento pero más pequeño.
 
-La estructura de GZIP, especificada en RFC 1952, es bastante sencilla: una cabecera fija de 10 bytes, una cabecera extendida opcional con datos como el nombre original o comentarios, los datos DEFLATE y un tráiler de 8 bytes con la suma CRC-32 y el tamaño original. CRC-32 permite comprobar que los datos descomprimidos coinciden con el original. GZIP es, por tanto, una envoltura ligera alrededor de un flujo DEFLATE.
+En sistemas tipo Unix se usa casi como estándar para distribuir código fuente, comprimir logs y paquetes de software. Los servidores web todavía lo usan mucho para comprimir respuestas, pero ese papel está pasando poco a poco a Brotli.
 
-DEFLATE usa una ventana deslizante de hasta 32 KB. Ese tamaño limita la tasa de compresión porque no se pueden referenciar patrones separados por más de 32 KB.
+## ZSTD
 
-GZIP también ofrece niveles del 1 al 9. El nivel 1 es rápido, pero obtiene una tasa menor, alrededor del 60%; el nivel 9 es lento, pero alcanza aproximadamente el 75%. El valor predeterminado, 6, busca el equilibrio entre velocidad y tamaño.
+ZSTD (Zstandard) lo creó Yann Collet en Meta y se publicó en 2016. Su mayor ventaja es que comprime casi tanto como GZIP y, a la vez, comprime y descomprime mucho más rápido.
 
-En entornos Unix y Linux se utiliza como un estándar para distribuir código fuente, comprimir registros y empaquetar software. También sigue siendo una opción habitual para compresión HTTP mediante `Content-Encoding: gzip`, aunque Brotli lo está sustituyendo progresivamente en ese terreno.
+La etapa que busca repeticiones es la misma que en la familia LZ77. En la etapa posterior, que reduce los bits, usa un método que compacta más que la codificación de Huffman. Los niveles de compresión van del 1 al 22, así que puedes usar un nivel bajo cuando necesitas enviar rápido y uno alto cuando vas a guardar a largo plazo.
 
-## ZSTD (Zstandard)
+En el benchmark oficial de zstd, comparando nivel 1 con nivel 1, ZSTD comprime unos 510MB por segundo y zlib (la biblioteca que usa GZIP) unos 105MB. La compresión es unas 5 veces más rápida, y el resultado de ZSTD es algo más pequeño. Es decir, no hace falta renunciar al tamaño para ganar velocidad.
 
-ZSTD es un algoritmo desarrollado por Yann Collet en Meta, antes Facebook, y publicado como código abierto en 2016. Su mayor ventaja es que comprime y descomprime mucho más rápido, manteniendo una tasa comparable a GZIP.
-
-Su funcionamiento interno tiene tres grandes etapas. Primero, un **buscador de coincidencias (Match Finder)** de la familia LZ77 detecta patrones repetidos. Después codifica los literales, las longitudes y los desplazamientos encontrados como secuencias. Por último, comprime esas secuencias mediante codificación entrópica. En lugar de la codificación Huffman de GZIP, utiliza **FSE (Finite State Entropy)**.
-
-FSE es un codificador basado en ANS (Asymmetric Numeral Systems). ANS actualiza un único estado entero cada vez que procesa un símbolo y emite menos bits cuanto más frecuente es el símbolo. Su objetivo es lograr una tasa de compresión cercana a la de la codificación aritmética (Arithmetic Coding) con una velocidad cercana a la de Huffman. Huffman solo puede asignar un número entero de bits por símbolo; FSE puede representar probabilidades equivalentes a bits fraccionarios y acercarse más al límite teórico. (A pesar del nombre, basta con entenderlo como expresar los mismos datos con menos bits de una manera más inteligente.)
-
-El buscador también cambia de estrategia según el nivel. Los niveles bajos, del 1 al 4, usan tablas hash sencillas para ganar velocidad. Los intermedios, del 5 al 12, comparan varios candidatos mediante una estrategia Lazy. Los altos, del 13 al 22, recurren a árboles binarios y programación dinámica para encontrar coincidencias casi óptimas. Esta escala permite usar niveles bajos para transmisión en tiempo real y altos para archivo.
-
-En el benchmark Silesia Corpus, ZSTD en su nivel predeterminado 3 comprime a unos 300 MB/s y descomprime a unos 1.200 MB/s. GZIP en el nivel 6 alcanza apenas 34 MB/s y 380 MB/s, respectivamente. **ZSTD comprime unas ocho veces más rápido y descomprime unas tres, y aun así su tasa es superior: 3,17 frente a 3,09 de GZIP.** Estas cifras muestran de forma directa cómo mejora el compromiso tradicional.
-
-Su adopción crece con rapidez. Se usa para comprimir módulos del kernel de Linux y de forma transparente en sistemas de archivos; distribuciones como Arch Linux, Fedora, Debian y Ubuntu lo han adoptado como formato predeterminado de compresión de paquetes. Desde la versión 1.5.7, publicada en febrero de 2025, la compresión multihilo está activada de forma predeterminada con hasta cuatro hilos, ampliando aún más la diferencia práctica frente al GZIP monohilo. AWS también ha explicado que redujo alrededor de un 30% el almacenamiento en S3 al migrar servicios internos de gzip a zstd.
+Desde la v1.5.7, publicada en febrero de 2025, la compresión con varios núcleos viene activada por defecto (hasta 4). GZIP solo usa un núcleo, así que la diferencia de velocidad real es aún mayor. Las principales distribuciones de Linux también usan ZSTD para comprimir paquetes.
 
 ## BZIP2
 
-BZIP2 comprime mediante una cadena de transformaciones.
+BZIP2 reordena los datos en un orden más fácil de comprimir y después los comprime pasando por varias etapas. Consigue un tamaño menor que GZIP, pero tanto la compresión como la descompresión son lentas.
 
-1. **RLE (Run-Length Encoding)**: reduce las repeticiones consecutivas de los datos iniciales
-2. **BWT (Burrows-Wheeler Transform)**: reorganiza los datos para facilitar su compresión
-3. **MTF (Move-to-Front Transform)**: convierte la salida de BWT en una secuencia numérica
-4. **RLE**: vuelve a reducir las repeticiones del resultado de MTF
-5. **Huffman Coding**: aplica finalmente una codificación basada en frecuencias
-
-BZIP2 proporciona una tasa mayor que GZIP, pero tanto la compresión como la descompresión son más lentas. Se ha usado para archivo cuando el tamaño importaba más que la velocidad.
-
-Su última versión fue la 1.0.8, publicada en 2019, y no está en desarrollo activo. A medida que los benchmarks muestran que ZSTD supera a BZIP2 en tasa y velocidad, los proyectos nuevos tienden a elegir ZSTD.
+Su última versión es de 2019 y el desarrollo está casi parado. ZSTD lo supera en tasa de compresión y en velocidad, así que cada vez más proyectos nuevos eligen ZSTD.
 
 ## XZ
 
-XZ es un formato que usa **LZMA2**. LZMA, Lempel-Ziv-Markov chain Algorithm, fue desarrollado por Igor Pavlov y combina compresión por diccionario basada en LZ77 con codificación por rangos (Range Encoding). Más que una simple “versión mejorada de LZMA”, LZMA2 se parece a un formato contenedor para flujos LZMA. Añade compresión y descompresión multihilo y un tratamiento eficiente de los datos que no se pueden comprimir.
+XZ es un formato que usa LZMA, de la familia LZ77. De los formatos de este artículo, es el que consigue el tamaño más pequeño. A cambio, la compresión es muy lenta y usa mucha memoria. Es adecuado para archivado, donde lo más importante es ahorrar espacio de almacenamiento.
 
-De todos los formatos tratados aquí, XZ ofrece la tasa de compresión más alta. A cambio, comprime muy despacio y consume mucha memoria. Resulta adecuado para archivo cuando ahorrar espacio es la prioridad absoluta.
-
-En marzo de 2024, sin embargo, **se descubrió una puerta trasera en xz-utils, la biblioteca central de XZ, durante el grave incidente de cadena de suministro CVE-2024-3094**. Una campaña de ingeniería social de dos años había obtenido permisos de mantenimiento, y la vulnerabilidad recibió la puntuación máxima CVSS 10.0. Las principales distribuciones revirtieron inmediatamente a versiones seguras, pero el caso fue una advertencia contundente sobre la seguridad de la cadena de suministro de código abierto. (El valor técnico de XZ permanece, aunque conviene conocer este contexto al elegir herramientas.)
+En marzo de 2024 se descubrió una puerta trasera en xz-utils, la biblioteca central de XZ (CVE-2024-3094). Alguien había pasado dos años ganándose la confianza, obtuvo permisos de mantenedor y luego la insertó. Las principales distribuciones volvieron enseguida a una versión segura. El valor técnico de XZ sigue intacto, pero es algo que conviene saber al elegir herramientas.
 
 ## TAR
 
-TAR, Tape Archive, no es un algoritmo de compresión. Es una herramienta y un formato que reúne varios archivos y directorios en un solo archivo. Se creó originalmente para copias en cinta magnética. Dado que la cinta es un medio secuencial, concatenar los datos de forma continua era una estructura natural.
+TAR (Tape Archive) no es una herramienta de compresión. Es una herramienta que junta muchos archivos y carpetas en un solo archivo. Como dice su nombre, se creó originalmente para hacer copias de seguridad en cinta magnética, así que va encadenando los archivos uno tras otro en orden.
 
-Su organización interna es sorprendentemente sencilla. Todo se procesa en bloques de 512 bytes. Antes de cada archivo aparece una cabecera de 512 bytes con metadatos como el nombre, hasta 100 bytes, el modo, UID/GID del propietario, tamaño, fecha de modificación y suma de comprobación. Los datos siguen a la cabecera y se rellenan hasta un múltiplo de 512 bytes. Dos bloques de ceros de 512 bytes indican el final.
+TAR conserva tal cual la información de archivos de Unix, como permisos, propietario, fecha de modificación y enlaces simbólicos. ZIP a veces no puede conservar toda esa información, así que para desplegar en servidores encaja mejor TAR.
 
-La mayoría de las implementaciones modernas siguen **UStar (Unix Standard TAR)**, definido por POSIX, que admite nombres de hasta 256 bytes y campos adicionales.
+TAR por sí mismo no reduce el tamaño. Al contrario, crece un poco por la información que se añade a cada archivo.
 
-TAR conserva los metadatos del sistema de archivos Unix, como permisos, propietarios, marcas de tiempo y enlaces simbólicos. ZIP no siempre conserva perfectamente estos datos específicos de Unix, por lo que TAR suele encajar mejor en despliegues de servidor.
+Por eso se usa junto con GZIP, BZIP2, XZ y ZSTD. `.tar.gz`, `.tar.bz2`, `.tar.xz` y `.tar.zst` son esas combinaciones. TAR junta y la herramienta de compresión reduce.
 
-TAR no reduce el tamaño por sí mismo; de hecho, las cabeceras y el relleno lo hacen ligeramente mayor que el original.
+En Windows hace falta un programa aparte, como 7-Zip.
 
-La compresión real se consigue al combinarlo con GZIP, BZIP2, XZ o ZSTD. De ahí proceden extensiones como `.tar.gz`, `.tar.bz2`, `.tar.xz` y `.tar.zst`. TAR se encarga de “agrupar” y la otra herramienta de “reducir”, un ejemplo clásico de la filosofía Unix de “hacer bien una sola cosa”.
+## Brotli
 
-Es el método estándar de archivado en Unix/Linux, mientras que Windows puede necesitar software adicional como 7-Zip.
+Si eres desarrollador frontend, también conviene conocer Brotli. Es un algoritmo de compresión creado por Google que se usa cuando el navegador recibe respuestas del servidor (`Content-Encoding: br`).
 
-## Una breve mirada a Brotli
+Lo soportan todos los navegadores principales, y deja los archivos de texto como JavaScript, CSS y HTML más pequeños que GZIP. Por eso en la web lo habitual es "usar Brotli primero y, si no se puede, GZIP".
 
-Quienes desarrollan frontend también deberían conocer **Brotli**. Google creó este algoritmo y en 2015 se estandarizó para compresión de flujos HTTP como `Content-Encoding: br`.
+Si subes los artefactos de build a S3 y los sirves a través de una CDN, comprimir de antemano los archivos estáticos con Brotli puede reducir la cantidad de datos transferidos. En su momento no había mucha información y no pude adoptarlo, pero vale la pena volver a mirarlo más adelante.
 
-Todos los navegadores principales lo admiten sobre HTTPS, con una cobertura global superior al 96%, y suele ofrecer entre un 15 y un 25% más de compresión que GZIP. Resulta especialmente eficaz con archivos estáticos de texto como JavaScript, CSS y HTML. Grandes CDN como Cloudflare lo usan de forma predeterminada, y la práctica moderna se resume en “Brotli primero, GZIP como alternativa”.
+## Por qué tar.gz ocupa menos que zip
 
-Si los artefactos se suben a S3 y se sirven mediante una CDN, precomprimir los estáticos con Brotli puede reducir notablemente la transferencia de red. (En aquel momento no tenía suficiente evidencia específica del proyecto para introducirlo de inmediato, pero sigue siendo una opción que merece conocerse y revisarse.)
+tar.gz queda más pequeño que zip por la diferencia entre comprimir los archivos todos juntos o cada uno por separado.
 
-## Por qué tar.gz comprime mejor que ZIP
+En tar.gz, TAR encadena todos los archivos en uno y GZIP comprime ese conjunto de una sola vez. Así, si un contenido del archivo A vuelve a aparecer en el archivo B, esa repetición se puede sustituir por una sola referencia. Esta forma de juntar todo y comprimirlo de una vez se llama archivo sólido.
 
-La razón está en la diferencia entre archivos sólidos (Solid Archive) y no sólidos (Non-solid Archive).
+zip comprime cada archivo por separado, así que aunque los archivos A y B tengan el mismo código, no saben nada el uno del otro. Cuando hay decenas de archivos JavaScript con estructura parecida, como en una carpeta build, esta diferencia crece.
 
-Con tar.gz, TAR reúne todos los archivos en un flujo continuo y GZIP comprime el flujo entero de una vez. Así puede reconocer y aprovechar datos repetidos entre archivos. Eso es un archivo sólido.
+Eso sí, el archivo sólido tiene dos desventajas.
 
-Si una carpeta de build contiene decenas de bundles JavaScript parecidos, un patrón del archivo A puede referenciarse cuando reaparece en B. También disminuye la sobrecarga porque no hay que registrar una cabecera, una suma y una tabla de contenidos independientes para cada flujo comprimido.
+- **Sacar un solo archivo**: Como todos los archivos están encadenados en uno, para sacarlo hay que descomprimir todos los datos que tiene delante
+- **Daños**: Si se corrompe el medio, se pueden perder todos los datos que vienen después. Con zip solo se perdería el archivo dañado
 
-ZIP es no sólido y comprime cada archivo por separado, de modo que no aprovecha redundancias entre ellos. Aunque A y B contengan el mismo bloque de código, sus flujos DEFLATE no conocen la existencia del otro. Por eso tar.gz suele obtener una tasa entre un 5 y un 15% mejor que ZIP. La diferencia crece cuando el artefacto contiene muchos archivos de estructura similar.
+Si a menudo necesitas sacar archivos concretos del comprimido, zip encaja mejor.
 
-Los archivos sólidos también tienen desventajas claras.
+## Elegir entre tar.gz y tar.zst
 
-- Para extraer un solo archivo puede ser necesario descomprimir primero todos los datos que lo preceden. Como todo forma un único flujo, no se puede saltar directamente a un punto intermedio.
-- Si una parte se daña, todos los datos posteriores al punto dañado pueden quedar irrecuperables. En un formato no sólido a veces se pierde solo el archivo afectado y se conserva el resto.
-
-ZIP permite acceso aleatorio a cada archivo y puede ser mejor cuando se extraen elementos concretos con frecuencia.
-
-## En 2024 elegí tar.gz. ¿Qué elegiría ahora?
-
-Añadí esta sección en 2026. Entonces escogí tar.gz por su compatibilidad y estabilidad. Tras subir el artefacto a S3 había que descomprimirlo en distintos entornos, así que un formato disponible casi en cualquier lugar era la opción segura.
-
-Si afrontara hoy la misma situación, consideraría seriamente tar.zst (TAR + ZSTD). Recordemos las cifras anteriores.
-
-GZIP comprime a 34 MB/s en su nivel predeterminado y ZSTD a 300 MB/s. Para una carpeta de 2 GB, un cálculo simple da unos 60 segundos con GZIP y siete con ZSTD. Si además contamos el multihilo activado por defecto desde ZSTD v1.5.7, con hasta cuatro hilos, el tiempo real es todavía menor. En una canalización CI/CD esta diferencia se acumula en cada despliegue, así que no es una cifra despreciable.
+En 2024 elegí tar.gz por compatibilidad. Después de subirlo a S3 había que descomprimirlo en varios entornos, así que tar.gz, que se descomprime en cualquier sitio, era lo seguro. Usé este comando.
 
 ```sh
-# tar.zst 생성 (멀티스레드 자동 활용)
+# c: 묶기, z: GZIP으로 압축, v: 진행 상황 출력, f: 파일 이름 지정
+tar -czvf archive.tar.gz directory/
+```
+
+Si hiciera el mismo trabajo hoy, miraría primero tar.zst.
+
+En nivel 1, la velocidad de compresión es de 105MB por segundo con GZIP y 510MB con ZSTD. Para una carpeta build de 2GB, un cálculo simple da unos 19 segundos con GZIP y unos 4 segundos con ZSTD. Usando varios núcleos es aún menos. Esa diferencia se acumula en cada despliegue.
+
+```sh
+# tar.zst 생성
 tar --zstd -cf archive.tar.zst directory/
 
-# 또는 압축 레벨 지정 (-T0은 사용 가능한 모든 코어 활용)
+# 압축 레벨 지정 (-T0은 쓸 수 있는 모든 코어를 쓴다)
 tar -cf archive.tar.zst -I 'zstd -3 -T0' directory/
 ```
 
-ZSTD también iguala o mejora la tasa de GZIP, por lo que prácticamente desaparece el compromiso de aceptar un archivo mayor para ganar velocidad. Es más rápido y produce un resultado más pequeño.
+El tamaño también es parecido al de GZIP o menor, así que a cambio de la velocidad no se pierde casi nada.
 
-Aun así, hay que confirmar que el entorno receptor pueda descomprimir zstd. Las principales distribuciones Linux ya lo incluyen y en macOS se instala fácilmente con Homebrew mediante `brew install zstd`. Los sistemas antiguos o mínimos quizá necesiten una instalación adicional, por lo que conviene revisar de antemano todos los entornos del equipo. Si la compatibilidad es la prioridad absoluta, tar.gz sigue siendo la alternativa más segura.
+Eso sí, primero hay que comprobar si el lado que recibe puede descomprimir zstd. Las principales distribuciones de Linux ya lo traen instalado, y en macOS basta con instalarlo con `brew install zstd`. Puede faltar en sistemas antiguos o en instalaciones mínimas. Si lo más importante es la compatibilidad, tar.gz sigue siendo la opción segura.
 
-## Comparativa rápida
+## Comparación de un vistazo
 
-| Formato    | Algoritmo       | Tasa      | Velocidad | Características principales          |
-| ---------- | --------------- | --------- | --------- | ------------------------------------ |
-| **ZIP**    | DEFLATE         | Media     | Rápida    | Multiplataforma, no sólido           |
-| **GZIP**   | DEFLATE         | Media     | Rápida    | Flujo único, combinado con TAR       |
-| **ZSTD**   | Zstandard       | Alta      | Muy rápida | Niveles ajustables, estándar moderno |
-| **BZIP2**  | BWT+MTF+Huffman | Alta      | Lenta     | Desarrollo prácticamente detenido    |
-| **XZ**     | LZMA2           | Muy alta  | Muy lenta | Máxima tasa, contexto de seguridad   |
-| **Brotli** | Brotli          | Alta      | Media     | Especializado en la web              |
+| Formato    | Algoritmo       | Compresión | Velocidad | Características             |
+| ---------- | --------------- | --------- | --------- | --------------------------- |
+| **ZIP**    | DEFLATE         | Media     | Rápida    | Se abre en cualquier sitio, comprime cada archivo por separado |
+| **GZIP**   | DEFLATE         | Media     | Rápida    | Comprime un solo archivo, se usa con TAR |
+| **ZSTD**   | Zstandard       | Alta      | Muy rápida | Amplio rango de niveles     |
+| **BZIP2**  | BWT+MTF+Huffman | Alta      | Lenta     | Desarrollo parado           |
+| **XZ**     | LZMA2           | Muy alta  | Muy lenta | El más pequeño, incidente de la puerta trasera |
+| **Brotli** | Brotli          | Alta      | Media     | Se usa para comprimir respuestas web |
 
-## Conclusión
+## Para terminar
 
-Antes de profundizar en la compresión pensaba sinceramente: “¿No basta con meterlo todo en un zip?”. Trabajar con una carpeta de build de más de 2 GB hizo tangible que el algoritmo elegido puede cambiar de forma significativa el tiempo de subida y el coste.
+Al principio pensaba: "¿No basta con meterlo todo en un zip?". Pero al trabajar con una carpeta build de más de 2GB, vi que el tiempo de subida y el coste cambiaban notablemente según con qué la comprimiera.
 
-Cada formato tiene su propia filosofía y sus compromisos: la compatibilidad de ZIP, la universalidad de GZIP, la velocidad de ZSTD y la tasa de XZ. No existe una opción “mejor” en todos los casos; la decisión adecuada depende del contexto del proyecto.
-
-Entender los principios de las herramientas que usamos sin pensar nos ayuda a decidir mejor cuando aparece un problema parecido. Espero que este artículo sirva como una pequeña referencia para quien tenga que elegir un algoritmo de compresión.
+En resumen: si tiene que descomprimirse en cualquier sitio, zip o tar.gz; si hay que generarlo rápido, tar.zst; si hay que guardarlo lo más pequeño posible, xz. Esta vez también aprendí que las combinaciones con tar, que comprimen todos los archivos juntos, salen más pequeñas que zip. Era una pregunta que nunca me había planteado, y me alegra haber podido investigarla. Ojalá este artículo sirva de pequeña referencia a quien tenga que elegir un formato de compresión.

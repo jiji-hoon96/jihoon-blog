@@ -1,109 +1,67 @@
 ---
 emoji: 📅
 title: 'Kalyx'
-seoTitle: 'React DatePickerのタイムゾーンで日付が1日ずれるのを防ぐ、headlessライブラリKalyxの設計記録'
+seoTitle: 'React DatePickerのタイムゾーンで日付が1日ずれるのを防ぐKalyxの設計'
 date: '2026-06-17'
-updatedAt: '2026-09-19'
+updatedAt: '2026-12-10'
 categories: ライブラリ React DatePicker オープンソース
-description: 'React headless DatePicker「Kalyx」を作った理由と、Ark UI、React Aria、react-day-pickerとの違いを整理した。ISO 8601 UTCの値モデル、IntlによるDST処理、全IANAタイムゾーンのプロパティテストをコードと実測で説明する。'
+description: 'React headless DatePicker「Kalyx」を作って見直すと、残った違いは機能の数やサイズではなく値の扱い方だった。日付をUTC時刻の文字列に固定し、すべてのタイムゾーンでテストした過程と、そのコストをまとめた。'
 keywords: 'Kalyx, React DatePicker, headless DatePicker, React 日付 タイムゾーン, ISO 8601 UTC, 日付 1日ずれる, DST バグ, fast-check プロパティテスト, react-day-picker 比較'
 locale: ja
 translationOf: '260617'
-sourceHash: 3dbce00a68ac242df7989949dd0c79928c7f76775ae31e9557b0abb3d7a1a10e
+sourceHash: c22e3c3015566cb6505c91cd75504bfbe174f94b2c603fc5dc49cc14bd06ec53
 ---
 
-今回は、筆者が作ったReactのheadless DatePickerライブラリKalyxについて書こうと思う。
+筆者はReactの日付選択ライブラリ[Kalyx](https://github.com/jiji-hoon96/kalyx)を作った。最初は「7つのpickerを1つのAPIで、競合ライブラリのcalendar 1つより小さく」を売りにしていたが、確かめ直すと半分は間違いで、残り半分は差別化になっていなかった。この記事は2026年6月に書いた振り返りを書き直したものだ。
 
-この記事は2026年6月に書いた振り返りを書き直したものだ。最初の記事が掲げた「7つのピッカーを1つのAPIで、競合ライブラリのカレンダー1つより小さく」は、改めて確かめてみると半分は誤りで、半分は差別化要因ではなかった。そこで、作った理由、既存の選択肢との違い、技術的な定義の順に整理し直す。
+残った違いは値の扱い方だ。Kalyxは日付を常にUTC時刻の文字列1つでやり取りし、カレンダーのマスと実際の時刻を相互に変換する仕事を2つの関数だけに任せる。そしてその変換がすべてのタイムゾーンで正しいかをテストで確かめる。この記事は、そう決めた理由と、それを守るためにかかったコストをまとめたものだ。
 
-結論から言うと、Kalyxの違いはコンポーネントの数ではなく値モデルにある。基準バージョンは `@kalyx/react` 1.4.7と `@kalyx/core` 1.4.8（MIT、React 19専用）で、コードの引用は[GitHubリポジトリ](https://github.com/jiji-hoon96/kalyx)の2026-09-16時点の `main`（`0bb302e`）に基づく。
+Kalyxはheadlessライブラリだ。スタイルなしで動作だけを提供し、見た目は使う側が決める。
 
 ## 作った理由
 
-作った理由は2つあった。複雑で使いにくい日付ライブラリをもっと宣言的かつシンプルに使いたかったこと、そしてそうしたライブラリが内部でどう作られているのかを学びたかったことだ。「使いにくい」という言葉は漠然としているので、筆者が引っかかった箇所が今の最新バージョンにも残っているかを、各ライブラリの型定義で改めて確認した。
+作った理由は2つあった。使いにくい日付ライブラリをもっと単純に使いたかったし、そういうライブラリが中でどう作られているのかを勉強したかった。
 
-### モードをpropでオンにするAPI
+使いにくかった1つ目の点は、機能をpropでオンにする方式だ。react-datepickerは時刻選択を `showTimeSelect`、月選択を `showMonthYearPicker`、範囲選択を `selectsRange` でオンにする。1つのコンポーネントがpropの組み合わせで別物になるので、使う側はprop名だけを見て今どの組み合わせなのかを思い浮かべなければならない。型もそのぶん複雑になり、`selectsRange` の値によって `onChange` が受け取る値の形が変わる。
 
-react-datepickerは、時刻選択を `showTimeSelect`、月選択を `showMonthYearPicker`、年選択を `showYearPicker`、範囲選択を `selectsRange` でオンにする。1つのコンポーネントがpropの組み合わせによって別物になる構造だ。そのコストは型に表れる。9.1.0の型定義では、`selectsRange` の値によって `onChange` のシグネチャが分岐する。
+筆者は「入力欄、popover、calendar」がJSXの構造を見るだけで読めることを望んだ。
 
-```ts
-// react-datepicker/dist/index.d.ts (발췌)
-    selectsRange?: true;
-    selectsMultiple?: false | undefined;
-    formatMultipleDates?: never;
-    onChange?: (date: [Date | null, Date | null], event?: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => void;
-```
+2つ目は日付が1日ずれる問題だ。react-datepickerとreact-day-pickerはJavaScriptの `Date` をやり取りするが、`Date` はコードを実行するコンピューターのタイムゾーンで解釈される。ソウルで4月15日を選ぶと `new Date(2026, 3, 15)` になり、これをサーバーに送ろうと `toISOString()` で変換すると `2026-04-14T15:00:00.000Z` になる。4月15日を選んだのに、サーバーには14日に見える。
 
-よくできたunionだが、モードが増えるほど分岐は掛け算で増え、使う側はprop名だけを見て今どの組み合わせなのかを思い浮かべなければならない。（筆者が[抽象化](/260201)の記事で扱った「誤ってまとめた抽象化は結合度を高める」と同じ形だ）筆者は「入力欄とポップオーバーとカレンダー」がJSXの構造そのものから読み取れることを望んだ。
+react-datepickerの[「Date Selected is One Day Off」](https://github.com/Hacker0x01/react-datepicker/issues/1018)というissueは、2017年9月に開かれ、2025年12月にようやく閉じられた。
 
-### 値の型とタイムゾーンが漏れる場所
+Ark UIとReact Ariaはこの問題を避けるため、`@internationalized/date` というライブラリの日付オブジェクトを使う。意味は正確だが、フォームの状態もサーバーの応答もすべて文字列のアプリでは、やり取りのたびに変換コードを書かなければならない。
 
-react-datepickerとreact-day-pickerはネイティブの `Date` をやり取りする。どちらにもIANAタイムゾーンを受け取る `timeZone` propはあるにはある。react-datepickerはoptional peerとして `date-fns-tz` を要求し、react-day-pickerのものは実験的機能だが、どちらにしても値の型は依然として `Date` だ。
+日付選択は小さく見えるが、カレンダー計算、言語ごとの表記、タイムゾーンとサマータイム、キーボード操作がすべて入っている。作りながらこれらを学び、値がどこで変わるかを説明できるライブラリを作ることを目標にした。
 
-`Date` は実行環境のローカルタイムゾーンで解釈されるため、ソウルで `new Date(2026, 3, 15)` の `toISOString()` は `2026-04-14T15:00:00.000Z` になる。4月15日を選んだのに、サーバーには14日に見える問題だ。react-datepickerの["Date Selected is One Day Off"](https://github.com/Hacker0x01/react-datepicker/issues/1018) issueは2017年9月に開かれ、2025年12月に閉じられた。
+## すでにあった選択肢
 
-反対側のArk UIとReact Ariaは、`@internationalized/date` の `CalendarDate`、`ZonedDateTime` オブジェクトを使う。意味は正確だが、フォームの状態とサーバーのレスポンスがすべて文字列のアプリでは、境界ごとに変換コードが生まれる。
+作り始めたとき、筆者はheadlessで、しかも何種類ものpickerをそろえたライブラリはないと信じていた。調べ直すと、その前提は間違いだった。Ark UIとReact Ariaがすでにそういうライブラリだ。
 
-タイムゾーン対応が日付ライブラリの選択に縛られることもある。MUI X Date Pickers 9.13.0のアダプターコードを見ると、dayjs、Luxon、Momentのアダプターは `isTimezoneCompatible = true`、date-fns系は `false` だ。date-fnsを使うアプリが `timezone` propを使うには、日付ライブラリをもう1つ導入しなければならない。
+[Ark UI](https://ark-ui.com/docs/components/date-picker)は `DatePicker.Root` のように部品を組み立てるAPIで、単一、複数、範囲の選択と、月、年単位の選択を提供する。[React Aria](https://react-aria.adobe.com/DatePicker)はAdobeがアクセシビリティを中心に据えて作った実装だ。だからKalyxの立ち位置は最初に思っていたより狭い。
 
-モードはpropの組み合わせに、値は解釈が実行環境に左右される `Date` に、タイムゾーン対応は日付ライブラリの選択に散らばっている。**1つの宣言で意図を書き表すのが難しかった**。
+| ライブラリ | headless | 値の型 | 時刻入力 |
+| --- | --- | --- | --- |
+| react-day-picker | いいえ | `Date` | なし |
+| react-datepicker | いいえ | `Date` | `showTimeSelect` |
+| MUI X | いいえ | adapterオブジェクト | TimePicker |
+| Ark UI | はい | `@internationalized/date` | 別の `DateInput` |
+| React Aria | はい | `@internationalized/date` | `TimeField` |
+| Kalyx | はい | ISO 8601 UTC文字列 | リストから選ぶTimePicker |
 
-### 作りながら学ぶ
+Ark UI、React Ariaと比べると違いは2つだ。Kalyxは値をJSONにそのまま載るUTC時刻の文字列でやり取りし、時刻はリストから選ばせる。ほかの2つは日付オブジェクトを使い、時刻は時と分の欄に直接入力させる。
 
-日付ピッカーは小さく見えるが、カレンダー計算、ロケール、タイムゾーンとDST、キーボード操作、SSRがすべて詰まっている。そこで、使う側ではJSXを見るだけで何を作っているのかが読み取れるように、作る側では値がどこで変換されるのかを説明できるくらいに絞り込むことを目標にした。
+ただ「値が文字列だから良い」は弱い主張だ。`@internationalized/date` のオブジェクトも `toString()` 1回で文字列になる。Kalyxが本当に違うのは、その文字列が常に実際の時刻を指し、カレンダーのマスと混ざらないという約束と、その約束を守るテストにある。この部分は次の節で説明する。
 
-では、こうした要求をすでに解決しているライブラリは本当になかったのだろうか。
+バンドルサイズも測り直した。READMEのバッジに書いた約19.5KBはKalyxのファイル1つのサイズで、Kalyxが使うほかのライブラリは含まれていなかった。その数字を、依存関係まで含めたほかのライブラリのサイズと並べていたのだ。そこで、アプリにimportを1行足したときにバンドルがどれだけ増えるかで、すべて測り直した。
 
-## 既存の選択肢と何が違うのか
+![同じ方法で測ったバンドルサイズ。Kalyx DatePicker 18.9KB、react-day-picker 20.0KB、Kalyx全部 25.6KB、Ark UI 42.7KB、react-datepicker 45.4KB、React Aria 75.3KB、MUI X 113.1KBの順だ](1.png?w=720)
 
-先に答えを言うと、ある。筆者はheadlessで複数のピッカーを備えたライブラリはないと思い込んで始めたが、改めて調べるとその前提は誤りだった。
+同じ方法で測ると、KalyxのDatePicker 1つ（18.9KB）はreact-day-picker（20.0KB）とほぼ同じで、7種類すべて（25.6KB）はそれより大きい。7つのpickerがほかのライブラリのcalendar 1つより小さいという最初の主張は間違いだった。サイズはKalyxを選ぶ理由にならない。
 
-### 各選択肢が選んだ値モデル
+## Kalyxの値モデル
 
-2026-09-16にnpmの最新版をインストールし、型定義と公式ドキュメントで確認した内容だ。サイズ列は後で説明する同じ方法で測った値だ。
-
-| ライブラリ | headless | 値の型 | 時刻入力 | 月・年の単独選択 | gzip |
-| --- | --- | --- | --- | --- | --- |
-| react-day-picker 10.0.1 | いいえ（CSS同梱） | `Date` | なし | なし | 20.0KB |
-| react-datepicker 9.1.0 | いいえ（CSS import） | `Date` | `showTimeSelect` | propで | 45.4KB |
-| MUI X 9.13.0 | いいえ（Material） | アダプターオブジェクト | TimePicker | `views` | 113.1KB |
-| Ark UI 5.39.2 | はい | `@internationalized/date` | 別パッケージの `DateInput` セグメント（サイズ対象外） | `minView` | 42.7KB |
-| React Aria Components 1.21.1 | はい | `@internationalized/date` | `TimeField` セグメント | なし | 75.3KB（DatePicker）、78.8KB（範囲・時刻込み） |
-| Kalyx 1.4.7 | はい | ISO 8601 UTC文字列 | リスト形式のHourList、MinuteList | MonthPicker、YearPicker | 18.9KB（DatePicker）、25.6KB（全部） |
-
-react-day-pickerは[公式ガイド](https://daypicker.dev/guides/timepicker)で "DayPicker does not include a built-in time picker" と明言している。MUIのサイズは `@mui/material` とemotionを含む値なので、すでにMUIのアプリであれば増加分はずっと小さい。
-
-### すでにあるheadlessの完成形
-
-表で重要なのはArk UIとReact Ariaの行だ。[Ark UI](https://ark-ui.com/docs/components/date-picker)は `DatePicker.Root` のようなdot notationの合成APIで、単一・複数・範囲選択と月・年単位の選択を提供する。[React Aria](https://react-aria.adobe.com/DatePicker)はAdobeによるアクセシビリティ重視の実装だ。だからKalyxの居場所は最初に考えていたより狭い。
-
-> headlessの完成形はすでにある。ただしArk UIとReact Ariaは値を `@internationalized/date` オブジェクトでやり取りし、時刻入力はセグメントフィールドで提供する。Kalyxは値をJSONにそのまま載るUTC時点の文字列に固定し、リストから選ぶTimePickerと月・年・週のピッカーを同じ合成APIに入れた。
-
-とはいえ「値が文字列だから良い」は弱い主張だ。`CalendarDate` も `toString()` を一度呼べば文字列になる。差別化要因は形式ではなく、**その文字列が常に実際の瞬間（時点）であり、カレンダーのマス（座標）と混ざらないという契約、そしてその契約を守るテスト** にある。
-
-### 同じ方法で測ったバンドルサイズ
-
-READMEバッジのバンドルサイズは、他のライブラリと比べられる量ではなかった。バッジの約19.5KBは `@kalyx/react` の `dist` ファイル1つで、このファイルは `@kalyx/core`、`@kalyx/adapter-date-fns`、`@floating-ui/react` を外部importとして残す。その数字を、依存関係込みの他ライブラリの数字の横に並べていたのだ。
-
-そこで「利用側のアプリがimportを1行追加したとき、バンドルがどれだけ大きくなるか」ですべてを測り直した。
-
-```bash
-echo "import { DatePicker } from '@kalyx/react'; export default DatePicker;" > entry.jsx
-npx esbuild entry.jsx --bundle --minify --format=esm --platform=browser \
-  --external:react --external:react-dom --external:react/jsx-runtime | gzip -6 | wc -c
-```
-
-esbuild 0.28.2、2026-09-16の測定で、KBはバイト数を1024で割った値だ。react-datepickerはCSSを除いた。React Aria Componentsは、単一のDatePickerの組み立てに必要なexport 12個（`DatePicker`、`DateInput`、`Calendar`、`Popover`、`Dialog` など）と、範囲と時刻まで入れた14個（`DateRangePicker`、`RangeCalendar`、`TimeField` を含む）の2通りで測った。
-
-![同じesbuild条件で測ると、Kalyx DatePicker 18.9KB、react-day-picker 20.0KB、Kalyx全部 25.6KB、Ark UI 42.7KB、react-datepicker 45.4KB、React Aria Components 75.3KB（範囲・時刻込みで78.8KB）、MUI X 113.1KBの順に大きくなる。](1.png?w=720)
-
-同じ条件で正しい文は1つだ。DatePicker 1つ（18.9KB）は `DayPicker`（20.0KB）と同程度のサイズで、7種全部（25.6KB）はそれより大きい。（それすらDayPickerはカレンダーだけで、Kalyx DatePickerは入力欄とポップオーバーまで含む）サイズはimportの組み合わせとgzipレベルに敏感なので桁で読むのが妥当で、サイズはKalyxを選ぶ中心的な理由ではない。
-
-## Kalyxを技術的に定義すると
-
-> Kalyxは、すべての入出力をUTC時点の文字列に固定し、カレンダー座標と時点の間の変換を2つの関数だけに置き、その往復をランタイムが知るすべてのタイムゾーンについてプロパティテストで検査するheadlessなReact日付ピッカーだ。
-
-使う側のAPIはこうだ。`value` と `onChange` は `string | null` で、`displayTimezone` はどのゾーンのカレンダーで見せるかを決める。
+Kalyxはすべての入力と出力をUTC時刻の文字列でやり取りする。使う側ではこう見える。`value` と `onChange` は文字列で、`displayTimezone` はどの地域のカレンダーで表示するかを決める。
 
 ```tsx
 <DatePicker value={iso} onChange={setIso} displayTimezone="America/New_York">
@@ -114,46 +72,19 @@ esbuild 0.28.2、2026-09-16の測定で、KBはバイト数を1024で割った�
 </DatePicker>
 ```
 
-### 時点とカレンダーの座標
+### カレンダーのマスと実際の時刻
 
-Kalyxの中には、形式が同じ2種類のISO文字列が流れている。**座標** はカレンダーグリッドの1マスで、`YYYY-MM-DDT00:00:00.000Z` と書くがタイムゾーンの概念を持たない。グリッド計算はUTCだけで回るので、実行環境に依存しない。
+Kalyxの中には、見た目は同じでも意味が違う2種類の文字列が行き来する。
 
-**時点** は `onChange` から出ていく値で、`displayTimezone` におけるその日の0時という実際の瞬間だ。同じ1月15日が、ニューヨークでは `2026-01-15T05:00:00.000Z`、ソウルでは `2026-01-14T15:00:00.000Z` になる。
+1つはカレンダーのマスだ。1月15日のマスは `2026-01-15T00:00:00.000Z` と書くが、ここにはタイムゾーンがない。ただの「1月15日」というマスの名前だ。この記事ではこれを **座標** と呼ぶ。
 
-![カレンダー座標 2026-01-15T00:00:00.000Z は civilMidnightFromUtcDay によってニューヨークとソウルの時点になり、calendarDayFromInstant によって再び座標に戻る。](2.png?w=720)
+もう1つは `onChange` で出ていく値で、その地域でその日の0時になる実際の時刻だ。これを **時点** と呼ぶ。同じ1月15日が、ニューヨークでは `2026-01-15T05:00:00.000Z`、ソウルでは `2026-01-14T15:00:00.000Z` だ。
 
-両者をつなぐ関数は `@kalyx/core` の2つだけだ。座標を時点に変える `civilMidnightFromUtcDay` と、その逆の `calendarDayFromInstant` だ。後者は「その時点はこのゾーンで何日か」を読み取り、UTC 0時の座標として書き直す。
+![座標 2026-01-15T00:00:00.000Z がニューヨークとソウルの時点に変わり、また座標に戻る図](2.png?w=720)
 
-```ts
-// packages/core/src/utils/timezone.ts:187-190
-export function calendarDayFromInstant(iso: ISODateString, timeZone: string): ISODateString {
-  const p = partsInTimezone(new Date(iso), timeZone);
-  return new Date(Date.UTC(p.year, p.month - 1, p.day)).toISOString();
-}
-```
+2つを変換する関数は `@kalyx/core` の2つだけだ。座標を時点に変える `civilMidnightFromUtcDay` と、時点を座標に戻す `calendarDayFromInstant` だ。ユーザーがマスを選んで値を出すときは座標を時点に変え、保存された値でどの月を表示するかを決めるときは時点を座標に変える。日付を選ぶコードも、表示する月を決めるコードも、すべてこの2つのどちらかを通る。
 
-ルールは方向だ。マスを選んで値をコミットするときは座標を時点に、保存値から表示する月とフォーカスを決めるときは時点を座標に変える。DatePicker Rootの `selectDate` は変換し、変換した時点で制約を検査し、通ればコミットする。
-
-```ts
-// packages/react/src/components/DatePicker/Root.tsx:182-194
-const normalized =
-  coordinate && displayTimezone
-    ? civilMidnightFromUtcDay(coordinate, displayTimezone)
-    : coordinate;
-
-if (normalized && isDateDisabled(normalized, disabledRules, adapter, displayTimezone)) {
-  return;
-}
-
-if (!isControlled) {
-  setUncontrolledValue(normalized);
-}
-onChange?.(normalized);
-```
-
-呼び出し箇所はここだけではない。`packages/react/src` を検索すると、2つの関数はDatePicker、RangePicker、DateTimePickerのRootとCalendar、Presets、キーボード移動のユーティリティ、headlessフック6つに散らばっている。それでも日付のマスをコミットしたりビューを決めたりする経路はすべて2つのどちらかを通る。時刻のコミットは `setTimeInTimezone` が担うが、内部では同じ内部関数 `resolveCivilDateTime` で変換する。
-
-この契約はプロパティベーステスト（property-based test）で守る。すべての座標 `c` とゾーン `z` について `calendarDayFromInstant(civilMidnightFromUtcDay(c, z), z) === c` でなければならない。
+この約束はテストで守る。どんな日付でも、どんな地域でも、座標を時点に変えてから座標に戻すと、最初の値が出てこなければならない。
 
 ```ts
 // packages/core/src/__tests__/timezone.property.test.ts:86-94
@@ -168,147 +99,95 @@ it('round-trips every UTC calendar coordinate through civil midnight', () => {
 });
 ```
 
-[fast-check](https://fast-check.dev/) が2020年から2045年の間の日付をランダムに生成し、+5:45のKathmandu、+14のKiritimati、-11のNiueなど代表的なゾーン14個と組み合わせて300回回す。すぐ次のテストは、同じ往復を `Intl.supportedValuesOf('timeZone')` が返すゾーンすべてについて、ゾーンごとに12回ずつ検査する。筆者のローカルのNode 24.16では、そのリストは418個だ。1.4.8では、DSTの切り替えごとに境界時刻の変換結果をTemporal実装と照合する全数テストが加わった。
+[fast-check](https://fast-check.dev/)は入力をランダムに作って同じ検査を何度も回すテストツールだ。このテストは2020年から2045年までの日付をランダムに作り、カトマンズ（+5:45）やキリティマティ（+14）のような扱いにくい地域14か所と組み合わせて300回検査する。すぐ次のテストは、実行環境が知っているすべてのタイムゾーンで同じ検査をする。筆者のコンピューターでは418個だった。
 
-では、ユーザーが渡した `"2026-01-15T00:00:00.000Z"` をライブラリが自動で時点に正規化すればよいのではないか。文字列だけでは座標なのか時点なのか分からないので、この道は塞がっている。すでに時点であるソウルの値 `2026-01-14T15:00:00.000Z` に `civilMidnightFromUtcDay` をもう一度かけると `2026-01-13T15:00:00.000Z` になり、ソウルのようにオフセットが正のゾーンではレンダーのたびに1日ずつずれ続ける。（ニューヨークの値はもう一度かけても変わらない）何度適用しても結果が同じ `startOfDayInTimezone` に替えればずれは起きないが、座標を時点に変えるという本来の仕事ができない。
+ライブラリが自動で直せない部分もある。ユーザーが `"2026-01-15T00:00:00.000Z"` を渡したとき、それが座標なのか時点なのかは文字列だけでは分からない。すでに時点であるソウルの値 `2026-01-14T15:00:00.000Z` を座標と勘違いしてもう一度変換すると `2026-01-13T15:00:00.000Z` になり、画面を描き直すたびに1日ずつずれ続ける。
 
-そこで正規化を諦め、契約をドキュメントで固定した。利用者はピッカーが出力した値をそのまま渡さなければならない。正直に言えば利用者に押しつけたコストで、`ISODateString` が `string` のエイリアスなのでコンパイラも防いでくれない。
+そこで自動で直すことは諦め、ドキュメントに約束として書いた。使う側はpickerが出した値をそのまま渡し直さなければならない。使う側に押しつけたコストで、座標も時点も型の上では同じ `string` なので、コンパイラーも防いでくれない。
 
-### IntlだけでDSTを解く方法
+### サマータイムの処理
 
-座標を時点に変えるには「そのゾーンのその日の00:00」がUTCでいつなのかを知る必要があるが、オフセットは時点が分からないと求められない。しかもDSTの切り替え日には、現地時刻が存在しなかったり（spring forward）、2回存在したり（fall back）する。
+座標を時点に変えるには、その地域のその日の0時がUTCでいつなのかを知る必要がある。サマータイムがある地域では、これがややこしい。サマータイムが始まる日には時計が1時間飛んで存在しない時刻が生まれ、終わる日には同じ時刻が2回来る。
 
-Kalyxは `date-fns-tz` のようなライブラリなしでこれを解く。`Intl.DateTimeFormat(...).formatToParts` で「このUTCの瞬間はそのゾーンで何時か」を尋ねてオフセットを測り、そのオフセットを要求時刻の1日前と1日後の2地点で読む。
+Kalyxはほかのライブラリなしで、ブラウザーに入っている `Intl.DateTimeFormat` だけでこれを解く。求める時刻の1日前と1日後で、その地域とUTCの時差を読む。2つの値が同じなら、その間にサマータイムの切り替えはないので、すぐ答えが出る。違えば切り替えが挟まっているということなので、2つの候補を確かめ直す。
 
-```ts
-// packages/core/src/utils/timezone.ts:251-254, 259
-const candidate = (probeEpoch: number) =>
-  civilEpoch - getTimezoneOffsetMinutes(new Date(probeEpoch).toISOString(), timeZone) * 60_000;
-const epochBefore = candidate(civilEpoch - 86_400_000);
-const epochAfter = candidate(civilEpoch + 86_400_000);
+ルールは2つだ。存在しない時刻は飛ばした分だけ前に進める。2回来る時刻は早いほうを選ぶ。ニューヨークで2026年3月8日2時30分を求めると3時30分になり、11月1日1時30分を求めると、2回来る1時30分のうち1回目になる。このルールはJavaScriptの新しい日付APIである[Temporalの既定のルール](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime)と同じだ。
 
-if (epochBefore === epochAfter) return new Date(epochBefore).toISOString();
-```
+### 文字列でやり取りするadapter
 
-`civilEpoch` は、求める現地時刻をUTCであるかのように読んだ値だ。オフセットは±14時間以内なので、1日前と1日後は近くの切り替えの前と後のオフセットを1つずつ与える。2つが同じなら切り替えはないので `formatToParts` 2回で終わり、グリッドの42マスごとに1回ずつ呼ばれるこの高速パスがコストを決める。（48時間以内に切り替えは1つという前提は、2020〜2045年のすべてのゾーンで成り立つ）
+タイムゾーンの計算はKalyxが自分でやり、日付の足し算や文字列の解析のような残りの仕事はdate-fns、dayjs、luxonのような日付ライブラリに任せる。両者をつなぐ部分をadapterと呼ぶが、Kalyxのadapterは日付をすべてISO文字列でやり取りする。タイムゾーンが必要な計算はadapterもKalyxに戻すので、どの日付ライブラリを使ってもタイムゾーンの計算は同じコードから出てくる。
 
-2つが違えば、2つの候補をそのゾーンで読み直し、要求した時刻と合うかを見る（`timezone.ts:261-279`）。fall backの重なりでは両方が合うので切り替え前のオフセットで作った早い方を選び、spring forwardの隙間ではどちらも合わないので同じ側を選んで隙間の長さだけ時刻を進める。実際に動かした結果はこうだ。
+この方式には代償があった。筆者は2026年6月にTemporal adapterをやめた。Temporalの長所は「日付だけ」（`PlainDate`）と「特定の瞬間」（`Instant`）を別々の型に分けることにある。ところがadapterが文字列でやり取りすると、その区別が渡ってこない。
 
-| 要求 | 状況 | 1.4.7 | 1.4.8 |
-| --- | --- | --- | --- |
-| New_York 2026-03-08 02:30 | 存在しない時刻 | `2026-03-08T07:30:00.000Z` | 同じ（03:30 EDT、時刻を進める） |
-| New_York 2026-11-01 01:30 | 2回存在する時刻 | `2026-11-01T05:30:00.000Z` | 同じ（01:30 EDT、早い方） |
-| London 2026-10-25 01:30 | 2回存在する時刻 | `2026-10-25T01:30:00.000Z`（遅い方） | `2026-10-25T00:30:00.000Z`（01:30 BST、早い方） |
+振り返ると、先に見た「座標と時点が同じ `string`」問題こそ、Temporalが型で解く問題だ。文字列でやり取りすると決めたことで日付ライブラリは簡単に差し替えられるようになったが、その問題を型で解く道はふさがった。
 
-「隙間では時刻を進め、曖昧なら早い方を取る」は、[MDNのTemporal.ZonedDateTimeドキュメント](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal/ZonedDateTime)が説明する `disambiguation` のデフォルト値 `"compatible"` と同じだ。1.4.7のLondonの行がずれた理由は後で扱う。
+### 7つのpickerと3つのコンテキスト
 
-### 文字列のアダプター境界
+Kalyxのpickerは、DatePicker、RangePicker、TimePicker、DateTimePicker、MonthPicker、YearPicker、WeekPickerの7種類だが、1つずつ別に作ったものではない。状態を分け合うReactのコンテキストは、日付、範囲、時刻の3つだけだ。
 
-タイムゾーンをcoreが計算するなら、date-fnsやdayjsは何を担うのか。日付の演算とパースだ。その境界である `DateAdapter` はメソッド21個で、日付の引数と戻り値はすべてISO文字列だ。
+MonthPickerはDatePickerに「月単位で選ぶ」という設定を渡したもので、WeekPickerはRangePickerのカレンダーを週単位で選べるようにしたものだ。DateTimePickerは日付と時刻のコンテキストを重ねて使う。
 
-```ts
-// packages/core/src/types.ts:71-102 (발췌)
-export interface DateAdapter {
-  parse(value: string, format?: string): string;
-  format(iso: string, formatStr: string, timezone?: string): string;
-  addDays(iso: string, n: number): string;
-  isSameDay(a: string, b: string, timezone?: string): boolean;
-  startOfDay(iso: string, timezone?: string): string;
-  today(timezone?: string): string;
-  // addMonths, isBefore, startOfMonth, getYear 등 15개
-}
-```
+だから1か所を直すとその部品を使うpickerすべてが直り、1か所に欠陥があるとすべてに広がる。DatePicker 1つ（18.9KB）が7種類すべて（25.6KB）と大きく違わないのも、ほとんどを共有しているからだ。
 
-タイムゾーンを受け取るメソッドは `format`、`isSameDay`、`startOfDay`、`today` の4つで、その4つも計算はcoreに任せる。date-fnsアダプターの `format` は、`timezone` があればcoreの `formatInTimezone` を直接呼ぶ（`packages/adapter-date-fns/src/index.ts:112-115`）。だからどのアダプターを使ってもタイムゾーンの答えは同じコードから出てくるし、3つのアダプター（date-fns、dayjs、luxon）は `@kalyx/core/test-helpers` の `runAdapterConformanceTests` をそれぞれ回して同じ答えを出すか確認する。
+## 約束を守るのにかかったコスト
 
-2つのエントリーもこの境界で分かれる。デフォルトエントリーの `@kalyx/react` はモジュール読み込み時に `setDefaultAdapter(DateFnsAdapter)` を呼ぶので、インストールしてすぐ動く（`packages/react/src/index.ts:9-11`）。`@kalyx/react/headless` にはこの呼び出しがなくバンドルも分かれているので、date-fnsのコードは入らない。
+1.0のあとの3か月は、新機能よりこの約束を確かめることに使った。その間、普通の例示テストなら通っていたはずの欠陥が3回見つかった。
 
-この境界の形には代償があった。筆者は2026年6月にTemporalアダプターを畳んだ。Temporalの価値は `PlainDate`、`ZonedDateTime` のように型が意味を持ち運ぶことにあるが、境界が文字列ではその意味が通り抜けられない。包んでも文字列に平坦化されるだけで、正確性の利得はないと判断した。
+### シドニーのサマータイム開始日
 
-振り返ると、前の節の「座標と時点が同じ `string`」という問題は、Temporalが `PlainDate` と `Instant` で型によって解くまさにその問題だ。文字列の境界はアダプターの交換を容易にした代わりに、型で解く道を塞いだことになる。
+1つ目はランダムテストが見つけた。「その地域の1日の始まりを求めると0時ちょうどが出なければならない」という検査が、シドニーで壊れた。
 
-### 3つのコンテキストで作った7つのピッカー
+シドニーは2034年10月1日2時にサマータイムが始まる。その日の0時はまだサマータイム前なのに、当時のコードは時差を1回しか読まず、よりによってサマータイムが始まったあとの時差を読んだ。そのため10月1日0時ではなく、前日の23時を返した。このケースは回帰テストとして残した。
 
-Kalyxのピッカーは、DatePicker、RangePicker、TimePicker、DateTimePicker、MonthPicker、YearPicker、WeekPickerの7種だが、7つが別々に実装されているわけではない。コンテキストは `DatePickerContext`、`RangePickerContext`、`TimePickerContext` の3つだけだ。
+### ソウルでだけ通るテスト
 
-| ピッカー | 状態を持つRoot | コンテキスト | 違いを生む場所 |
-| --- | --- | --- | --- |
-| DatePicker | `DatePickerRoot` | Date | |
-| MonthPicker、YearPicker | DatePickerのRoot実装 | Date | `selectionGranularity` |
-| RangePicker | `RangePickerRoot` | Range | |
-| WeekPicker | `RangePickerRoot` そのまま | Range | Calendarに `selectionMode="week"` |
-| TimePicker | `TimePickerRoot` | Time | |
-| DateTimePicker | 独自のRoot | DateとTimeの入れ子 | 2つのProviderを重ねる |
+2つ目は2026年8月3日のコードのクロスレビューで見つかった。カレンダーで選択されたマスを表示するコードが、変換を2回していた。マスはすでに座標なのに、それをもう一度変換していたのだ。1月15日を選ぶとこうなった。
 
-MonthPickerのRootは、表示形式のデフォルト値を `yyyy-MM` に変え、DatePickerのRoot実装に `selectionGranularity="month"` を渡すだけだ（`MonthPicker/Root.tsx:11-20`）。DatePickerの `selectDate` は、granularityが `month` なら座標をその月の1日に畳んだうえで、先に見た変換と制約検査をそのまま通る。DateTimePickerは2つのコンテキストを重ねて提供する。
-
-```tsx
-// packages/react/src/components/DateTimePicker/Root.tsx:401-402
-<DatePickerContext.Provider value={dateContext}>
-  <TimePickerContext.Provider value={timeContext}>{children}</TimePickerContext.Provider>
-```
-
-だから `DateTimePicker.Calendar` は `DatePicker.Calendar` と同じコンポーネントで、自分がどのピッカーの中にいるのかを知らない。1か所の修正が同じコンポーネントを使うピッカー全部に届き、1か所の欠陥も全部に届く。先の図でDatePicker 1つが全体の74%だった理由も、この共有基盤だ。
-
-## 契約を守るためにかかったコスト
-
-1.0以降の3か月は新機能よりもこの契約の確認に使い、例示ベースのテストなら素通りしていたはずの欠陥が3回出てきた。1つ目はプロパティテストが、2つ目はコードのクロスレビューが、3つ目はこの記事の検証が見つけた。
-
-### Sydneyの10月1日の1時間
-
-1つ目は、「`startOfDayInTimezone` の結果をそのゾーンで読むと00:00:00になる」というプロパティがAustralia/Sydneyで壊れたことだ。当時の実装はオフセットを1回しか測っていなかった。Sydneyは2034年10月1日02:00に+10から+11へ切り替わるが、その日の00:00はまだ+10なので、正解は `2034-09-30T14:00:00.000Z` だ。ところが「10月1日00:00をUTCとして読んだ地点」は切り替え後なので+11を返し、結果は前日の23:00になった。この反例は回帰テストとして残っている（`timezone.property.test.ts:276`）。
-
-### ソウルでだけ通っていたテスト
-
-2つ目は2026年8月3日のクロスレビューで出てきた。カレンダーで選択表示するマスを決めるコードが、変換を2回していた。マスはすでに座標なのに、マスと保存値の両方をそのゾーンの日付に変換していたのだ。「1月15日」を選んだ結果はこうだった。
-
-| ゾーン | 保存値 | 選択表示されたマス |
+| 地域 | 保存値 | 選択表示されたマス |
 | --- | --- | --- |
-| `Asia/Seoul`（+9） | `2026-01-14T15:00:00.000Z` | 15日（正しい） |
-| `America/New_York`（-5） | `2026-01-15T05:00:00.000Z` | 16日（誤り） |
+| `Asia/Seoul` (+9) | `2026-01-14T15:00:00.000Z` | 15日（正しい） |
+| `America/New_York` (-5) | `2026-01-15T05:00:00.000Z` | 16日（間違い） |
 
-正のオフセットのゾーンでは2回のずれが相殺されて偶然正しく、既存のテストはソウルしかカバーしていなかった。同じ点検で逆方向の違反も出てきた。表示する月を決めるときに時点へ `startOfMonth` を直接かけていたため、ソウルで1月1日を値として渡すと12月のカレンダーが開いた。
+ソウルのようにUTCより時計が進んでいる地域では、2回のずれが打ち消し合って偶然正しくなっていたが、既存のテストはソウルしか確かめていなかった。同じレビューで逆方向のミスも見つかった。ソウルで1月1日を値として渡すと、12月のカレンダーが開いた。
 
-仕組みは違っても、破ったルールは1つだ。変換は方向ごとに決まった関数で1回だけ行う。
+2つのミスはどちらも同じルールを破っていた。変換は方向ごとに決まった関数で1回だけしなければならない。このあと、coreの往復テストを代表的な地域いくつかから、実行環境が知っている地域すべてに広げた。React側のコンポーネントテストは、まだ `America/New_York` のような代表的な地域を使っている。
 
-この事故で、coreの往復プロパティテストは「代表的なゾーンいくつか」から「ランタイムが知るゾーンすべて」に広がった。（React側のコンポーネントテストは、まだ `America/New_York` のような代表ゾーンを使っている）符号が変わる場所でだけ現れる欠陥は、サンプルでは捕まらない。
+### ロンドンの1時30分
 
-### Londonで遅い方に解決されていた01:30
+3つ目は、この記事を書き直しながらサマータイム処理をほかの地域に広げて確かめていたときに見つかった。1.4.7は、ロンドンでサマータイムが終わる2026年10月25日の1時30分を求めると、2回来る1時30分のうち遅いほうを選んでいた。ルールどおりなら早いほうでなければならない。
 
-3つ目は、この記事のDSTの表を他のゾーンに広げる途中で出てきた。1.4.7は要求時刻をUTCとして読んだ地点からオフセットを測っていたが、切り替え後のオフセットが0以上のゾーンではその地点がすでに切り替え後なので、遅いオフセットに収束した。temporal-polyfillで418ゾーンの2020〜2045年の切り替えを全数照合すると、重なりの切り替え3,395件のうち1,908件で遅い方を選んでおり、84ゾーンにまたがっていた。（隙間の切り替え3,394件はすべて正しく、オフセットが負のニューヨークは偶然正しかった）
+418の地域の2020〜2045年のサマータイム切り替えをTemporalの実装と1つずつ照合すると、同じ時刻が2回来る切り替え3,395件のうち1,908件で遅いほうを選んでいた。時計がUTCより遅れているニューヨークでは偶然正しかった。今回もテストが片方の地域に偏っていたのだ。
 
-[#226](https://github.com/jiji-hoon96/kalyx/pull/226)で1日前と1日後を読むように直して `@kalyx/core` 1.4.8としてリリースし、同じ照合を `timezone.dst-oracle.test.ts` として残した。（temporal-polyfillはテストでだけ使う）`'earlier'` と誤って書いていたソースコメントも `'compatible'` に直した。今回もサンプルが片方の符号に偏っていた。
+[#226](https://github.com/jiji-hoon96/kalyx/pull/226)で1日前と1日後の時差を読むように直して `@kalyx/core` 1.4.8として配布し、同じ照合をテストとして残した。前に書いたサマータイム処理の説明は、直したあとの方式だ。
 
-### 正確性に使った3KB
+### 正確さに使った3KB
 
-これらの修正にはコードが要った。KalyxはデフォルトエントリーのバンドルにCIの上限を設けており、超えるPRは必須チェックで失敗する。12KBから始まり機能が入るたびに1KBずつ上げていたその上限を、2026年8月にタイムゾーンと制約の正確性を全面的に修正する際、17KBから20KBへ一気に引き上げた。
+これらの修正にはコードが必要だった。Kalyxはバンドルサイズに上限を設けていて、上限を超えるPRはCIで失敗する。2026年8月にタイムゾーン処理を全面的に直したとき、この上限を17KBから20KBへ一気に上げた。2026年9月時点で残りの余裕は221Bなので、次の機能はほかの場所でバイトを減らさないと入れられない。
 
-サイズはREADMEバッジに載せていたセールスポイントだった。負のオフセットのゾーンで1日ずつずれる日付ピッカーは、小さかろうが大きかろうが使えない。
+サイズはREADMEのバッジに掲げた自慢だった。それでも、ニューヨークで日付が1日ずつずれるpickerは、小さくても使えない。**小さいことと正しいことのどちらかを選ばなければならないなら、正しいほうを選ぶ**。
 
-**小さいと正しいのどちらかを選ばなければならないなら、正しい方だ**。今の上限はぎりぎりだ。リポジトリの2026-09-11のバンドルバイトマップ文書によれば、`dist/index.cjs` をNodeのデフォルトgzipで測った値は20,259B、上限は20,480Bで、余裕は221Bだ。（依存関係を外部に残した自前ファイルのサイズなので、先の図とは別の量だ）次の機能は、まずバイトを回収しなければ入れられない。
+## 最初の考えと変わった結論
 
-## 最初の想定とは違う結論
+筆者が望んだのは、複雑な日付ライブラリを単純に使うことだった。作ってみると、組み立て型のAPIもheadlessライブラリもすでにあった。残った違いはもっと内側にあった。Kalyxは値を実際の時刻1つに固定し、カレンダーのマスと時刻の間の変換を2つの関数に絞り、その変換をすべてのタイムゾーンでテストして確かめる。
 
-筆者が望んだのは、複雑な日付ライブラリを宣言的に使うことだった。作ってみると、宣言的な合成APIもheadlessの完成形もすでにあった。残った違いはもっと内側にあった。**Kalyxは値を1つの時点に固定し、座標と時点の間の変換を2つの関数に絞り、その往復をすべてのタイムゾーンでテストによって守る**。IntlベースのDST処理、文字列のアダプター境界、3つのコンテキストで作った7つのピッカーは、その決定の結果だ。
+勉強として一番大きく学んだのは「正しい」と言う方法だった。最初の記事のバンドル比較は別々のものを測っていたし、ソウルで通っていたテストはニューヨークで間違っていた。何をどの範囲で確かめたかを一緒に書かなければ、数字は簡単に自慢になる。
 
-学ぶという目標から見ると、一番大きく学んだのは「正しい」と主張する方法だった。最初の記事のバンドル比較は違う量を測っていたし、ソウルで通っていたテストはニューヨークで間違っていた。何を測り、どんなサンプルで確かめたのかを一緒に書かなければ、数字は簡単に自慢になる。
+限界もある。メンテナーは筆者1人で、React 19でしか動かず、`@kalyx/react` のnpmダウンロードは2026年9月5日から11日までで200回だった。座標と時点を型で区別できない問題は、ドキュメントでしか防いでいない。アクセシビリティはキーボード操作と自動アクセシビリティ検査をそろえたが、React Ariaほど検証されていると言える根拠はまだない。
 
-限界もはっきりしている。メンテナーは筆者1人で、React 19専用であり、`@kalyx/react` のnpmダウンロードは2026年9月5日から11日までで200回、そのうち156回が1.4.7のリリース日1日に集中している。座標と時点を型で区別できない問題はドキュメントだけで防いでおり、スタイルの接点である `classNames` と `data-*` 属性を公開APIとして保証するかどうかも決められていない。アクセシビリティは、カレンダーの `grid`、入力欄の `combobox`、時刻リストの `listbox` ロールと、矢印キー、Home/End、PageUp/PageDownの操作を備え、テストファイル8個の `jest-axe` 検査をCIで回しているが、React Ariaと同じくらい検証されていると言える根拠はまだない。
-
-なので、すでにMUIのアプリならMUI Xを、セグメント入力と検証済みのアクセシビリティが優先ならReact Ariaを、カレンダー1つで足りるならreact-day-pickerを先に見るのが妥当だ。値がJSONで行き来するフォームで日付が1日ずつずれる問題を経験したことがあるなら、そのときにKalyxを覗いてもらえると嬉しいし、もっと良い解き方を知っているならGitHub Issueで教えてもらえるとありがたい。
+だから、すでにMUIを使っているアプリならMUI Xを、検証されたアクセシビリティが優先ならReact Ariaを、カレンダー1つだけが必要ならreact-day-pickerを先に見るのが正しい。値がJSONでやり取りされるフォームで日付が1日ずつずれる問題にぶつかったことがあるなら、そのときにKalyxを見てもらえるとうれしい。もっと良い方法を知っていたら、GitHub Issueで教えてもらえるとありがたい。
 
 ```bash
 pnpm add @kalyx/react
 ```
 
-ドキュメントサイトの[Playground](https://kalyx-docs-site.vercel.app/playground)で、7つのピッカーとlocale、timezoneの設定を実際に変えて試せる。
+ドキュメントサイトの[Playground](https://kalyx-docs-site.vercel.app/playground)で、7つのpickerと言語、タイムゾーンの設定を実際に変えてみることができる。
 
 :::ref
 
-- [docs] [Kalyx公式ドキュメントサイト](https://kalyx-docs-site.vercel.app/)
+- [docs] [Kalyx 公式ドキュメントサイト](https://kalyx-docs-site.vercel.app/)
 
-- [docs] [MUI、Date and Time Pickers Timezone](https://mui.com/x/react-date-pickers/timezone/)
+- [docs] [MUI, Date and Time Pickers Timezone](https://mui.com/x/react-date-pickers/timezone/)
 
-- [docs] [Floating UI公式ドキュメント](https://floating-ui.com/)
+- [docs] [Floating UI 公式ドキュメント](https://floating-ui.com/)
 
 :::

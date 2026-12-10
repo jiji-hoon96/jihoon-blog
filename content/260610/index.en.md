@@ -1,150 +1,112 @@
 ---
 emoji: 🔬
 title: 'How Tokens Work'
-seoTitle: 'How LLM Tokens Work: BPE, Embeddings, and KV Cache'
+seoTitle: 'How LLM Tokens Work: BPE Tokenizers, KV Cache, and AI Costs'
 date: '2026-06-10'
+updatedAt: '2026-12-10'
 categories: AI Tokens
-description: 'How BPE creates tokens, embeddings feed LLMs, prefill and decode shape pricing, and KV cache and prompt caching reduce repeated-input costs.'
+description: 'AI tokens are neither words nor characters. How BPE builds them, why output costs more than input, why caching is cheaper, and why long context costs more.'
 keywords: 'how LLM tokens work, BPE, Byte Pair Encoding, tokenizer, token embedding, prefill decode, KV cache, prompt caching, context window, self-attention, input output token costs, what is an AI token'
 locale: en
 translationOf: '260610'
-sourceHash: 553d6f2bc4c4b2fe6b0290809fbb80997957afaff56b829cf911bea487faa0ea
+sourceHash: 414dc678bbcc16a405964bab528e0ef1a2a5d7bd34db2719734696fcd4e81caa
 ---
 
-In this post, I want to explore what AI tokens actually are and how they work.
+When you use AI, you pay per token. This post explains what a token is, and why output costs more than input, why caching makes things cheaper, and why long conversations get expensive.
 
-Until now, I have mainly written about how to use AI tools effectively, which tools are gaining popularity, and why. But while putting together my guide to [saving tokens](/260611), I was reminded of something important: before explaining how to reduce costs, I first needed to explain what tokens are and how they are billed. Yet I had never properly covered that foundation. (As I wrote the cost-saving guide, the explanation of how tokens work grew substantial enough to become a post of its own.)
+The short answer is that these prices come from the way a model processes tokens. Output is expensive because it has to be produced one token at a time. Caching is cheap because the model doesn't redo work it has already done. Long conversations are expensive because the computation where tokens look at each other grows with the square of the token count.
 
-This post, then, lays the groundwork before we get into cost-saving techniques. We will go through what exactly tokens are if they are neither words nor characters (BPE), what form they take when they enter a model (embeddings), and why output is more expensive than input (prefill/decode). We will also look at where inside the Transformer architecture prompt caching gets its cost advantage (KV cache), and why longer contexts become more expensive (the quadratic cost of attention). If you are looking for practical ways to save, continue with How to Save Tokens after this article.
+I've written several times about how to use AI tools, but when I tried to write about cutting costs, I realized I first had to understand how tokens are billed. So I'm laying that groundwork first.
 
 ## The Unit Called a Token
 
-Let us start with the most fundamental fact: **a token is neither a word nor a character.** It is a unit in a vocabulary built by compressing character sequences that occur frequently in the model's training data.
+**A token is neither a word nor a character.** It is a unit made by grouping character combinations that often appeared together in the training data. So one word may become a single token, while another word gets split into several.
 
-Our intuition for asking “How many words are in this sentence?” differs from the way a model splits text. A model groups character combinations that frequently appear together into single units, then segments incoming text according to that vocabulary. As a result, one word may be represented by a single token while another is split into several.
+The method that builds these groups is BPE (Byte Pair Encoding). Almost every modern LLM uses it. It started as a [data compression](/240706) technique proposed by Philip Gage in 1994, and Sennrich's team at the University of Edinburgh brought it to translation models. The reason was that it can represent even words missing from the vocabulary by splitting them into small pieces.
 
-The algorithm used to build this vocabulary is BPE, a common foundation of nearly every modern LLM.
+The way BPE builds these groups is simple.
 
-### The BPE Algorithm
+1. At first, one character is one token
+2. Find the two tokens that appear next to each other most often in the training data
+3. Merge those two into one new token
+4. Repeat steps 2 and 3 until you reach the target count
 
-BPE (Byte Pair Encoding) is an algorithm that grows a vocabulary by repeatedly merging the most frequent pair of adjacent symbols into a new symbol.
+Do this and frequent combinations like "th", "the", and "tion" gradually become single tokens.
 
-BPE was not originally an algorithm for natural language processing. Philip Gage first proposed BPE in 1994 as a [data compression](/240706) technique. The method replaced the most frequently occurring byte pair in a dataset with a single byte not otherwise used in the data, then stored those replacement rules separately in a table.
+![BPE repeatedly merging frequently adjacent character pairs to grow its set of tokens](2.webp?w=500)
 
-A research team led by Sennrich at the University of Edinburgh brought the technique to the vocabulary problem in neural machine translation. The paper “Neural Machine Translation of Rare Words with Subword Units” was released in 2015 and presented at ACL 2016. The researchers used BPE to overcome the inability of a fixed vocabulary to handle rare or previously unseen words. The idea was that instead of memorizing whole words, a model could represent them as combinations of smaller subword pieces, allowing even out-of-vocabulary words to be encoded from known parts.
+The GPT family applies BPE to bytes instead of characters. Any character on a computer can be expressed as bytes, so even characters the tokenizer has never seen, such as emoji or Chinese characters, can be turned into tokens.
 
-The process itself is surprisingly simple.
+## Same Text, Different Token Counts
 
-1. Initially, each individual character is one token.
-2. Find the pair of tokens that appears adjacent most often in the corpus.
-3. Merge that pair into a new token, then replace every occurrence of the pair in the corpus with the new token.
-4. Repeat steps 2–3 until the vocabulary reaches its target size.
+How tokens are grouped differs from tokenizer to tokenizer. A tokenizer is the tool that splits text into tokens. So the same sentence can have a different token count depending on the tokenizer.
 
-At first, each character is its own token. Over time, frequently occurring combinations such as “th,” “the,” and “tion” are merged into single tokens. In other words, the more common a pattern is, the more likely it is to become a larger unit.
+![Token counts for the same text split with o200k_base and cl100k_base. In languages other than English, o200k_base produces fewer tokens](3.png)
 
-![How a BPE tokenizer grows its vocabulary by repeatedly merging frequent adjacent character pairs](2.webp?w=500)
+According to [the material OpenAI released with GPT-4o](https://openai.com/index/hello-gpt-4o/), the new tokenizer is not much different from the old one for English, but it uses about 1.7 times fewer tokens for Korean sentences. For Korean users, the tokenizer change has a bigger effect.
 
-The GPT family takes this one step further with **byte-level BPE**. It first converts text into a stream of UTF-8 bytes instead of characters, then applies BPE. This allows the base vocabulary to start with only 256 entries—one for each possible byte—while still being able to encode any text representable in UTF-8 without an unknown token. Whether the input contains emoji, Chinese characters, or special symbols, it is always representable at least at the byte level.
+It can go the other way too. Anthropic started using a new tokenizer with Opus 4.7, and its pricing docs note that the same text may be billed as up to 35% more tokens than before. Even if the price per token stays the same, more tokens means a bigger bill. So when you compare models, look at the price per token and the expected token count together.
 
-### Same Text, Different Token Counts
+## How Tokens Enter a Model
 
-Because of this structure, the same text can produce very different token counts depending on the tokenizer, the tool that splits human-written text into tokens a model can process. Depending on how its vocabulary was trained, a tokenizer may split the same sentence into finer pieces or larger chunks.
+A model can't handle characters directly; it only computes with numbers. So tokens are turned into bundles of numbers before they go into the model.
 
-![A comparison showing that the same text produces different token counts across tokenizers; o200k_base uses fewer tokens than cl100k_base for non-English text](3.png)
+1. The tokenizer splits the text into tokens
+2. Each token gets its own number in the vocabulary (the token ID)
+3. That number is used to pull one row out of a large table. This row is the bundle of numbers that carries the token's meaning (the embedding vector)
+4. Position information, telling the model which token this is in the sequence, is added to it
 
-The material OpenAI published alongside GPT-4o illustrates this difference clearly. The o200k_base tokenizer used by the GPT-4o family represents the same text with fewer tokens than cl100k_base, the tokenizer used by the GPT-4 family. It is only about 1.1 times as efficient for English, but the gap widens for other languages. In the short examples OpenAI published, token counts fell by about 1.4 times for Chinese and Japanese, 1.7 times for Korean, and as much as 2.9 times for Hindi. (For Korean users, the difference between tokenizer generations is more noticeable than it is for English users.)
+Step 4 is needed because, left alone, the model doesn't know order. It would see "I like you" and "you like I" as the same thing.
 
-Looking more broadly, there are also disparities between languages themselves. In Yennie Jun's comparison of multiple languages using cl100k_base, English almost always required the fewest tokens for sentences with the same meaning, while languages with their own writing systems tended to require more. Hindi and Bengali could use five times as many tokens as English, and Burmese more than ten times as many. Korean and Chinese also tokenize into more pieces than English, but do not become as much longer as Hindi, Bengali, and Burmese.
+![Structure of pulling one row from the embedding table with a token ID and turning it into a vector](4.png)
 
-When Anthropic introduced a new tokenizer starting with Opus 4.7, its official pricing documentation stated that the same text could be billed as up to 35% more tokens than with previous models. Even when the per-token rate stays the same, the bill rises in direct proportion to the token count. To be fair, model comparisons should look at the product of the rate × expected token count, rather than looking at the rate alone.
+The token count on your bill is the result of the first step of this process: how many tokens the text was split into.
 
-But when these segmented tokens enter the model, they do not go in as literal characters or words. So what form does a token take as model input?
+## Why Output Costs More
 
-## How Tokens Enter the Model
+On a price list, output tokens cost several times more than input tokens. At Anthropic, output is 5 times input for every model. They are the same tokens, but the price differs because the model processes input and output differently.
 
-Neural networks cannot work with text directly. Ultimately, a model can compute only with numbers, specifically vectors, which are arrays of numbers. Before entering the model, tokens therefore pass through several stages that convert them into numerical form.
+Input is processed all at once. Whether the prompt has a thousand tokens or ten thousand, the GPU computes them at the same time. This stage is called prefill.
 
-Here is the sequence.
+Output is produced one token at a time. Once the model makes a token, it appends it to the end of the input to make the next token, and repeats until the answer is done. This stage is called decode.
 
-1. **Text → tokens**: A BPE tokenizer splits the text into token pieces.
-2. **Token → token ID**: Each token maps to an integer ID indicating its place in the vocabulary. For example, if `" the"` is the 1,234th token in the vocabulary, its ID is `1234`.
-3. **Token ID → embedding vector**: The ID selects the corresponding row from the embedding matrix. This matrix is a huge table with dimensions `vocabulary size × model dimension (d_model)`, and you can think of the selected row vector as a set of coordinates that captures the token's “meaning.”
-4. **Add positional information**: On its own, self-attention has no awareness of token order, so it would view “I like you” and “You I like” as identical. Positional information is therefore injected into each token vector to tell the model the sequence order.
+Decode is inefficient because every time the model makes one token, it has to read the whole model from memory again. According to [Databricks' analysis](https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices), the GPU has compute to spare at this point but sits waiting for data to arrive from memory. In effect, it ties up an expensive GPU for that much longer.
 
-That can feel abstract in words alone, so I have included a widget that lets you interact with all four stages. Change the input sentence or click a token, and you can follow its path from ID to embedding vector, then see positional information added to produce the final input vector. (Only a few dimensions are displayed, but keep in mind that the actual GPT-4 vector has 12,288 dimensions.)
+Commercial reasons are probably mixed into the price too, but technically this difference is the background for why output is expensive. So getting shorter output cuts down the most expensive stage.
 
-Here, the model dimension (d_model) is the length of the vector used to represent one token. The original Transformer paper used a value of 512, but modern LLMs are much larger. (Even the 7B version of Llama 2 uses 4,096 dimensions.) A larger model dimension can represent subtle differences in token meaning more richly, but it also increases computation and memory requirements.
+## KV Cache and Prompt Caching
 
-![How a token ID looks up one row of the embedding matrix and becomes a d_model-dimensional vector](4.png)
+Prompt caching is a feature that stores the opening part you send the same way every time and reuses it cheaply on the next call. According to [Anthropic's docs](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching), input read from the cache costs only 10% of the normal price. You pay a little more the first time it is stored. The reason such a large discount is possible lies in a structure inside the model called the KV cache.
 
-Methods of injecting positional information have also changed across generations. The original Transformer added position vectors built from sine and cosine functions directly to the embeddings. Modern open LLMs use RoPE (Rotary Position Embedding), now effectively the standard. It injects relative position during the attention calculation by rotating the Query and Key vectors. (Though the mechanism differs, the purpose is the same: giving the Transformer a sense of order.)
+The model calculates how much each token should look at every other token, and for that it creates two intermediate values for each token (Key and Value). To make a new token, it needs these values for every token before it. Recomputing them from scratch every time would mean repeating the same calculation endlessly.
 
-In short, the flow is text → tokens → token IDs → embedding vectors (+ positional information) → Transformer input. In effect, the “token count” on a bill refers to the second stage of this pipeline: how many tokens the text was split into.
+![How the KV cache works in a Transformer](1.webp)
 
-At this point, we know how tokens are created and what form they take when they enter a model. When these tokens are processed inside the model, why do input and output costs differ so much, and how can we cut the cost of sending the same input repeatedly?
+The KV cache stores the Key and Value once they are computed and pulls them out again for reuse. It was originally built to speed up decode while producing a single answer.
 
-## Why Input Is Cheap and Output Is Expensive
+Prompt caching uses these stored values across calls as well. It holds the Key and Value of an opening part that is the same every time, such as the system prompt or tool definitions, for a few minutes up to an hour, and if the next call starts with the same opening part, it skips the computation. It isn't a discount on the token price; the work of computing those tokens simply disappears.
 
-Anyone who has worked with tokens has probably wondered about this at some point: on pricing tables, output tokens cost several times more than input tokens. For Anthropic, the output rate is exactly five times the input rate across every model. (Opus is $5 for input and $25 for output, while Haiku is $1 for input and $5 for output.) Why should the same token have a different price depending on whether it is going in or coming out?
+Because of this structure, the cache only works if the opening part doesn't differ by even a single character. Each token's Key and Value depend on the tokens before it, so if even one thing changes near the front, every value after it changes. Put a single line with the current time at the very start of the prompt, and all the cache after it becomes useless.
 
-The answer is that models process tokens in completely different ways for input and output. LLM inference has two stages.
+Anthropic's cache is read in the order tool definitions, system prompt, conversation. So you need to put what doesn't change first and what changes every time last to keep the cache. It's also worth knowing that a prompt that is too short won't be stored even if you set up caching.
 
-- **prefill (input processing)**: The model processes all prompt tokens at once and in parallel. Whether the prompt contains 1,000 or 10,000 tokens, the GPU sweeps through them together and calculates the K/V (Key/Value) vectors for each token, so even though the total computation is substantial, it is efficient per token.
-- **decode (output generation)**: The model generates response tokens sequentially, one at a time. After producing one token, it appends that token to the input to generate the next, and repeats this until the response is complete.
+## Context Window
 
-That asymmetry creates the cost difference. According to Databricks' analysis of inference performance, prefill is a compute-bound stage, while decode is memory-bound. During decode, the model has to read all of its weights from GPU memory again for every token it produces, yet each pass yields exactly one token. The GPU's enormous compute capacity sits almost idle. (To borrow Databricks' phrasing, you are paying to keep the GPU running without using its available compute.)
+There is a limit to how many tokens a model can take at once. This limit is called the context window. The limit exists because the computation where tokens look at each other grows with the square of the token count.
 
-In other words, **input tokens are processed efficiently together in parallel during prefill, while output tokens must be squeezed out inefficiently one by one.** Commercial factors such as demand and margins may also affect pricing, but at the technical level, this decode-stage inefficiency is part of the underlying reason. The principle of “keep outputs short” goes beyond being a simple cost-saving tip: it reduces the most expensive stage.
+The model has every token look at every other token once. With n tokens, there are n × n pairs. When the token count doubles, this computation becomes 4 times larger. Not every computation in the model is like this; it's the part where tokens look at each other.
 
-Is there a way to make this inefficient decode stage even a little less inefficient? That is where KV cache comes in.
+![Structure in which every token looks at every other token, creating n × n cells](5.png)
 
-## How Caching Lowers the Price
+[HuggingFace's estimate](https://huggingface.co/docs/transformers/en/llm_tutorial_optimization) shows how steep this is. Without optimization, holding this computation takes about 50MB for a thousand tokens, but close to 1TB for 100,000. The KV cache we saw earlier also takes up memory in proportion to the token count.
 
-Prompt caching stores static input in a cache once, then lets subsequent calls read it back at a much lower price. According to Anthropic's official documentation, a cache read costs 0.1 times the base input rate, or exactly 10%. A cache write costs 1.25 times the base rate with a five-minute TTL (Time To Live, the period for which the cache remains valid), or twice the base rate with a one-hour TTL. In effect, you pay a little extra on the first call, then save 90% from the second call onward.
+So if you keep dragging a long conversation along, the tokens you send grow and the computation grows quickly too. On top of that, the longer the context, the worse the model gets at handling information accurately. Keeping the context light helps both cost and accuracy.
 
-But how can the price fall by 90%? And why is the requirement that “the prefix must match exactly” so strict? Both answers become clear once we look inside the Transformer.
+## Wrapping Up
 
-### KV Cache
+A token is a unit BPE makes by grouping frequent character combinations, and it enters the model after being turned into a bundle of numbers. Input is processed all at once, but output is made one token at a time, so it costs more. Caching is cheap because already computed Keys and Values aren't computed again, and that is also where the requirement that the opening part be identical comes from. Long conversations are expensive because the computation where tokens look at each other grows with the square of the token count.
 
-When processing input tokens, the model creates corresponding Query/Key/Value (Q/K/V) vectors. Self-attention calculates attention scores using the dot product of Query and Key, then uses those scores to produce a weighted sum of the Values. You can think of it as the calculation that determines how much one token should “refer to” every other token.
-
-This is exactly where the decode stage described above becomes a problem. To generate each new token, the model needs the K/V vectors for all preceding tokens. Recalculating them from scratch every time would repeat the same K/V computation endlessly.
-
-![How the Transformer KV cache works](1.webp)
-
-KV cache was introduced to eliminate this duplication. It stores previously calculated K/V vectors, so when generating a new token, the model reads and reuses the preceding tokens' K/V values from the cache instead of calculating them again. Within a single sequence, this reduces the cost of generating one additional token from O(n²), which would recalculate the entire sequence at every step, to O(n), which only requires reading the cache. (Strictly speaking, this describes the cost per step, but the idea is simple: do not recalculate what has already been computed.) This is also why decode is memory-bound: every step must read the KV cache back from memory.
-
-### Reuse Across Calls
-
-If KV cache was originally designed to accelerate decoding within a single response, prompt caching is the idea of reusing this memory structure across calls instead of only within a single call.
-
-The K/V values of a static prefix (such as a system prompt, tool definitions, or code snippets whose beginning remains nearly identical) stay in GPU memory for a five-minute or one-hour TTL, and if the next call starts with the same prefix, it skips that prefix's K/V computation entirely and reads it directly from the cache. So the rate for input tokens is not simply discounted; **the GPU work itself needed to compute those tokens disappears.** The 90% price reduction reflects the computation that has been avoided.
-
-Once you understand this mechanism, the strict requirement that “the prefix must match exactly” also makes sense. A cache hit is determined by whether a cumulative hash of the prefix matches. Because self-attention is causal, changing even one earlier token changes the K/V values of every token that follows. Put just one timestamp at the beginning of a prompt, and its value changes on every call, causing the prefix hash to diverge and invalidating the entire cache after it.
-
-Anthropic reads its cache in the hierarchy `tools` → `system` → `messages`. Changing even one tool definition near the beginning therefore invalidates the whole cache that follows. Put static content first and dynamic content that changes on every call last if you want the cache to survive.
-
-Caching also has several lesser-known constraints. The minimum cacheable token count differs by model, and even by version within the same family. A prompt shorter than that threshold silently goes uncached even when caching is enabled. (Because these minimum token counts and provider-specific caching policies directly affect cost design, I cover them in detail alongside the pricing tables in the token-saving guide.)
-
-## Why the Context Window Sets a Token Limit
-
-The final concept no discussion of tokens can omit is the context window: the maximum number of tokens a model can accept at once. Understanding why this limit exists also clarifies the familiar warning that “longer context costs more.”
-
-The reason lies in the computational structure of self-attention. Attention involves every token referring to every other token once. With n tokens, there are n × n token pairs, so **the computation and memory required by self-attention grow with the square of the sequence length n.** Double the number of tokens, and the attention cost quadruples. (It is worth clarifying that the entire model is not O(n²); the attention stage is.)
-
-![The self-attention matrix in which every token refers to every other token; for n tokens, the number of token pairs grows as n×n](5.png)
-
-[Hugging Face's estimates](https://huggingface.co/docs/transformers/en/llm_tutorial_optimization) show just how steep this quadratic growth becomes. With standard, unoptimized attention, storing the attention score matrix alone requires only about 50 MB for an input of 1,000 tokens, but about 19 GB for 16,000 tokens and nearly 1 TB for 100,000 tokens.
-
-The KV cache described earlier also consumes memory in proportion to the number of tokens. As the context grows, the K/V values the model must retain accumulate linearly. Ultimately, the context-window limit is, in effect, a boundary the model sets to match the physical limits of memory and computation, beyond which they become unmanageable.
-
-So carrying a long conversation forward unchanged increases the input token count, makes attention costs grow quadratically, and reduces the model's accuracy in handling information as the token count approaches its limit. (This loss of accuracy is directly related to context rot, which I discuss in the token-saving guide. It is precisely why keeping context lean benefits both cost and answer quality.)
-
-## Conclusion
-
-Putting it all together, the way tokens work comes down to a few simple facts. A token is a vocabulary unit created by BPE from frequently used patterns, and it enters the model as an embedding vector after being mapped to a token ID. Input is processed all at once through parallel prefill, while output is more expensive because it must be squeezed out one token at a time, and the KV cache reduces that inefficiency by reusing K/V values. The cache lowers the rate because the Transformer does not recalculate K/V values it has already computed, and the demanding requirement for an exact prefix follows directly from this architecture. Finally, longer context costs more because attention cost grows with the square of the token count.
-
-Once you understand this foundation, the economics become much clearer. That is because strategies such as shortening output, arranging prompts so the cache remains intact, keeping context lean, and switching to a cheaper model when it gives the same answer all follow from these principles. If you have read this far because you wanted to understand the mechanics, I recommend continuing with the token-saving guide to see how these principles translate into real cost reductions.
+Once you know these principles, you can see where the saving tips come from: get shorter output, put content that doesn't change first, and keep the context light. I wrote about actually applying and measuring those tips in [How to Save AI Tokens](/260611).
 
 :::ref
 - [paper] [Philip Gage, A New Algorithm for Data Compression (1994)](https://en.wikipedia.org/wiki/Byte-pair_encoding)
@@ -153,9 +115,6 @@ Once you understand this foundation, the economics become much clearer. That is 
 - [docs] [HuggingFace, Byte-Pair Encoding tokenization](https://huggingface.co/learn/nlp-course/en/chapter6/5)
 - [docs] [HuggingFace, Transformers KV Cache strategies](https://huggingface.co/docs/transformers/en/kv_cache)
 - [repo] [OpenAI, tiktoken](https://github.com/openai/tiktoken)
-- [article] [OpenAI, Hello GPT-4o (Language tokenization)](https://openai.com/index/hello-gpt-4o/)
 - [article] [Yennie Jun, All languages are NOT created (tokenized) equal](https://www.artfish.ai/p/all-languages-are-not-created-tokenized)
-- [article] [Databricks, LLM Inference Performance Engineering Best Practices](https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices)
 - [article] [Baseten, A guide to LLM inference and performance](https://www.baseten.co/blog/llm-transformer-inference-guide/)
-- [docs] [Anthropic, Prompt Caching](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching)
 :::

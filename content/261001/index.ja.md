@@ -1,67 +1,68 @@
 ---
 emoji: 🧱
 title: 'React アプリの layer'
-seoTitle: 'Reactアプリのレイヤー分割、hookとdomain objectとStrategy'
+seoTitle: 'Reactアプリのレイヤー分割、hookとdomain objectとStrategyで決済画面をリファクタリング'
 date: '2026-10-01'
+updatedAt: '2026-12-10'
 categories: フロントエンド React アーキテクチャ
-description: 'Juntao Qiu の React モジュール化の記事に沿って、決済画面を view、model、data に分ける。サンプルリポジトリを実際に動かして見つけた useMemo の無効化と fetch の繰り返し、そしてこの構造をいつ使うかの判断もまとめた。'
-keywords: 'React レイヤー分割, React アーキテクチャ, カスタムフック 分離, domain object, Strategy パターン React, Presentation Domain Data layering, React リファクタリング, React 設計 責務分離'
+description: 'Juntao Qiu の記事に沿って、決済画面一つを hook、domain object、Strategy、fetch 関数へ順に分けてみた。各段階でどんな不便が次の段階の理由になるのか、サンプルリポジトリをそのまま持ち込むとどこで壊れるのかもまとめた。'
+keywords: 'React レイヤー分割, React アーキテクチャ, カスタムフック 分離, domain object, Strategy パターン React, Presentation Domain Data layering, React リファクタリング'
 locale: ja
 translationOf: '261001'
-sourceHash: 109bae561b313a6d682d4909bb698fd99c64a54198cabca604368443c87e6614
+sourceHash: f77f140726bfd34fc7eeb3724295879a4dba0c83973d1189014cde6d1ee48357
 ---
 
-今回の記事では、React アプリのコードを画面、業務ルール、データアクセスに分ける方法について話してみたい。component 一つに fetch と計算と render が一緒に入っていて、直すたびに全部を読まなければならない開発者のための記事だ。最後まで読めば、hook、pure component、domain object、Strategy、network client をどんなシグナルを見てどの順番で取り出すのか、そしてその構造をそのまま持ち込むとどこで壊れるのかがわかる。
+この記事は、component 一つに fetch、計算、画面の描画が全部入っている決済画面を、いくつかのかけらに分けてみた記録だ。順番は hook、描画だけをする component、domain object、Strategy、fetch 関数だ。各段階で、その段階で生じた不便が次の段階に進む理由になる。
 
-骨組みは、Thoughtworks の Juntao Qiu が 2023 年 2 月に martinfowler.com で連載した [Modularizing React Applications with Established UI Patterns](https://martinfowler.com/articles/modularizing-react-apps.html) だ。原文をそのまま訳さず筆者の言葉で解き直しており、本文の図はすべてこの原文から借りている。その上に、著者の[サンプルリポジトリ](https://github.com/abruzzi/payment-round-up-refactoring)を取得して型チェックとテストを回した結果と、同じ問題を扱った別の資料を付け加えた。
+結論から言うと、この順番は従う価値があるが、最後まで行く必要はない。いま抱えている不便がどの段階のものかを見て、そこで止まればいい。そして、サンプルコードをそのまま持ち込むと、Strategy オブジェクトを作る場所と effect の中の fetch で問題が起きる。
+
+骨組みは Thoughtworks の Juntao Qiu が martinfowler.com に書いた [Modularizing React Applications with Established UI Patterns](https://martinfowler.com/articles/modularizing-react-apps.html) だ。原文を筆者の言葉で言い直しており、本文の図はすべてこの原文から持ってきた。そこに、著者の[サンプルリポジトリ](https://github.com/abruzzi/payment-round-up-refactoring)を実際に動かしてみた結果を付け加えた。
 
 ## React は view library
 
-React を初めて学ぶとき最も魅力的な考え方は、UI はデータを DOM に変える純粋関数だというものだ。ある程度は正しい。ところがサーバーにリクエストを送ったりページを遷移したりした瞬間、component はもう純粋ではない。そこにグローバルな state とローカルな state が絡むと、コードはすぐに複雑になる。
+著者の出発点は、React アプリも普通の JavaScript アプリだということだ。React は画面を描く library にすぎず、計算や業務ルールをどこに置くかは最初から関心の外にある。
 
-著者の答えは視点を変えることだ。「React アプリケーション」という特別な種類のソフトウェアは存在しない。React は UI を描く library であり、計算や業務ルールをどこに置くかは最初から関心の外にある。その上に載っているのはごく普通の JavaScript アプリだ。
+それなら、昔のデスクトッププログラムの時代から使われてきたやり方をそのまま使える。コードを画面(presentation)、業務ルール(domain)、データアクセス(data)の三つの層に分けることだ。
 
-それなら、デスクトップ GUI の時代から使われてきた設計、特にコードを presentation、domain、data の三つの layer に分ける方法をそのまま使える。
+分けないと、一つのファイルの中で注文状態をリクエストする行の次に文字列の空白を削る行が来て、その次に別の画面へ移動する行が来る。読む人はまったく違うレベルの仕事を行き来しながら読まなければならない。
 
-実際のフロントエンドアプリには view 以外にも、router、local storage、いくつかのレベルのキャッシュ、ネットワークリクエスト、外部サービス連携とログイン、セキュリティ、ロギング、パフォーマンス調整がある。これを全部 component と hook に押し込むと、一つのファイルの中で注文状態をリクエストする行の次に文字列の先頭の空白を削る行が来て、その次に別の画面へ遷移する行が来る。読む人は抽象度を何度も切り替えながら前後を行き来しなければならない。
-
-分ける理由は二つにまとめられる。画面は業務ルールより頻繁に変わる。そして二つを切り離しておけば、一度に一つのことだけ考えればよい。二つ目の理由は、Martin Fowler が [PresentationDomainDataLayering](https://martinfowler.com/bliki/PresentationDomainDataLayering.html) でこの区分の最大の利点として挙げたものだ。三つのテーマを比較的別々に考えられるので、注意を向ける範囲が狭まる。
+分ける理由は二つある。画面は業務ルールより頻繁に変わる。そして二つを切り離しておけば、一度に一つのことだけを考えればよい。Martin Fowler も [PresentationDomainDataLayering](https://martinfowler.com/bliki/PresentationDomainDataLayering.html) で、この二つ目の理由を最大の利点に挙げている。
 
 ## アプリが育つ五つの段階
 
-著者はリファクタリングに入る前に、アプリが育つにつれて構造がどう変わるかを五枚の図で見せる。次の段階へ進むきっかけは、決まったタイミングではなく、その段階で生じる不便だ。
+著者はリファクタリングに入る前に、アプリが育つにつれて構造がどう変わるかを五枚の図で見せる。次の段階に進むきっかけは、その段階で生じる不便だ。
 
-図の色は五枚とも同じ意味だ。黄緑は state を持つ container component、濃い緑は描画だけを担う presentational component、紫は hook、青は domain object、オレンジはネットワークのような infrastructure だ。
+図の色は五枚とも同じだ。黄緑は state を持つ component、濃い緑は描画だけをする component、紫は hook、青は domain object、オレンジはネットワークのような外部との接続だ。
 
-最初は component 一つがネットワークリクエスト、state、計算、render をすべて持つ。小さなアプリや使い捨てのプロジェクトならこれで十分で、コードが HTML に近いのでむしろ読みやすい。リストを回して項目を作るコードと外部 component を設定するコードが混ざり、何が起きているのかを読むのに時間がかかり始めたら次の段階へ進む。
+最初は component 一つがネットワークリクエスト、state、計算、描画をすべて行う。小さなアプリならこれで十分だ。コードが長くなって、何が起きているのかを読むのに時間がかかり始めたら次の段階に進む。
 
-![一つの component がネットワークリクエスト、state 管理、domain logic、render をすべて持ち、API を直接呼び出す構造](1.png?w=720)
+![component 一つがネットワークリクエスト、state、計算、描画をすべて行う構造](1.png?w=720)
 
-画面が大きくなると、出力される HTML の形に沿って component を分ける。描画だけの component は切り出されるが、一番上の component にはネットワークリクエスト、レスポンスを画面用の形に変えるコード、サーバーに送るデータを集めるコードがそのまま残る。三つとも UI ではないのに component の中にある。
+画面が大きくなると、画面の形に沿って component を分ける。描画だけをする component は切り出されるが、一番上の component にはネットワークリクエストとデータ変換がそのまま残る。
 
-![描画だけの component は分離されたが、上位の component にネットワークリクエストと domain logic が残っている構造](2.png?w=720)
+![描画だけをする component は分離されたが、上の component にネットワークリクエストと計算が残った構造](2.png?w=720)
 
-次に state とその変化を custom hook に切り出す。すると hook の中に、side effect でも state でもない純粋な計算が残る。
+次に state を custom hook に出す。すると hook の中に、state と関係のない計算が残る。
 
-![ネットワークリクエストと domain logic は hook に移ったが、hook の中で両者が混ざっている構造](3.png?w=720)
+![ネットワークリクエストと計算は hook に移ったが、hook の中で混ざっている構造](3.png?w=720)
 
-その計算を React と無関係なオブジェクトに切り出すと domain object が生まれる。データ形式の変換、null チェック、代替値がここに来る。オブジェクトが増えると、継承やポリモーフィズムが必要になり始める。
+その計算を React と関係のないオブジェクトに出すと domain object ができる。データ形式の変換、null チェック、デフォルト値がここに来る。
 
-![hook には state だけが残り、domain logic は Domain オブジェクトへ、ネットワークリクエストは Fetcher へ分かれた構造](4.png?w=720)
+![hook には state だけが残り、計算は Domain オブジェクトへ、ネットワークリクエストは Fetcher へ分かれた構造](4.png?w=720)
 
-最後に、UI にも属さず、データがサーバーから来るのか local storage やキャッシュから来るのかも気にしないオブジェクトが見えてきたら、それを別の model layer としてまとめる。
+最後に、画面とも関係なく、データがどこから来るかとも関係のないオブジェクトを別にまとめると model layer になる。
 
-![中央の帯が model layer で、component と hook はその上に、Fetcher や Adaptor のような infrastructure はその下に置かれた構造](5.png?w=720)
+![真ん中の帯が model layer で、component と hook はその上に、Fetcher のような外部との接続はその下に置かれた構造](5.png?w=720)
 
-図だけでは抽象的だ。この五つの段階を実際のコードで一度たどってみよう。著者が選んだ例は、オンライン注文の決済画面だ。
+この五つの段階を実際のコードで通ってみよう。著者が選んだ例は、オンライン注文の決済画面だ。
 
-## 一つの決済画面から出発する
+## 決済画面一つから出発
 
-決済手段はサーバーの設定から来て、国ごとに異なる。サーバーが一つでも返せばその末尾に現金払いを付けてデフォルトで選択しておき、一つもなければ何も表示しない。
+決済手段はサーバーから受け取り、国ごとに違う。サーバーが一つでも返せばその末尾に現金払いを付けてデフォルトで選択しておき、一つもなければ何も表示しない。
 
-![注文詳細の下の決済エリアに apple、google、現金払いのラジオボタンがあり、現金払いが選択されている画面](6.png?w=600)
+![注文詳細の下に apple、google、現金払いのラジオがあり、現金払いが選択された画面](6.png?w=600)
 
-最初のコードはチュートリアルでよく見る形だ。`useEffect` の中で fetch し、レスポンスを画面用の形に変え、現金払いを付け、ラジオボタンのリストを描く。以下は筆者が短くして書き写したものだ。
+最初のコードはチュートリアルでよく見る形だ。`useEffect` の中で fetch し、レスポンスを画面用に変え、現金払いを付け、ラジオのリストを描く。以下は筆者が短くして写したものだ。
 
 ```tsx
 export const Payment = ({ amount }: { amount: number }) => {
@@ -92,13 +93,13 @@ export const Payment = ({ amount }: { amount: number }) => {
 };
 ```
 
-このサイズなら問題ではない。しかしこの component を直すには、四つのことを一緒に理解する必要がある。ネットワークリクエストをどう始めるか、サーバーのデータを画面が知っている形にどう変えるか、決済手段一つをどう描くか、決済エリア全体をどう描くかだ。コードが大きくなると、読む人はこの四つの間を何度も行き来しなければならない。
+この大きさなら問題はない。しかしこの component を直すには、四つのことを一緒に理解しなければならない。リクエストをどう送るか、サーバーのデータを画面用にどう変えるか、決済手段一つをどう描くか、決済エリア全体をどう描くかだ。コードが大きくなると、読む人はこの四つの間を行き来し続けることになる。
 
 ## hook と pure component
 
-最初に取り出すのは state と fetch だ。判断のシグナルは単純だ。**render と関係ないコードが component 本体の半分を超えたら** hook に切り出す。`usePaymentMethods` が fetch と変換を受け持ち、component は hook から受け取った配列を描くだけになる。
+最初に取り出すのは state と fetch だ。画面の描画と関係のないコードが component の半分を超えたら hook に出す。`usePaymentMethods` が fetch と変換を受け持ち、component は hook がくれた配列を受け取って描くだけになる。
 
-二つ目はリストを描く JSX だ。**props だけ受け取れば描けるブロックが見えたら** component として切り離す。`PaymentMethods` は決済手段の配列一つだけを受け取る pure component なので、テストも再利用もしやすい。後で選択を知らせる `onSelect` callback が付いても外側の state には触れないので、依然として pure だ。
+二つ目はリストを描く JSX だ。props だけを受け取って描ける塊が見えたら component として切り出す。`PaymentMethods` は決済手段の配列だけを受け取って描く pure component なので、テストしやすく、再利用もしやすい。
 
 ```tsx
 const usePaymentMethods = () => {
@@ -118,13 +119,13 @@ export const Payment = ({ amount }: { amount: number }) => {
 };
 ```
 
-著者はどちらの作業もリファクタリングカタログの [Extract Function](https://refactoring.com/catalog/extractFunction.html) だと呼ぶ。React では component も関数だからだ。新しい概念を持ち込んだのではなく、関数一つを二つに分けただけだという点が重要だ。
+著者はどちらの作業も [Extract Function](https://refactoring.com/catalog/extractFunction.html)、つまり一つの関数を二つに分けるリファクタリングだと呼ぶ。React では component も関数だからだ。新しい概念を持ち込んだわけではない。
 
-これで終わったように見えるが、まだ二か所残っている。view の中には「現金ならデフォルトで選択」という判定があり、hook の中にはレスポンスを画面用の形に変える無名関数がある。著者は、このように業務ルールが view や hook に漏れ出たものを logic leak と呼ぶ。
+ところが、まだ二か所が残っている。画面の中には「現金ならデフォルトで選択」という判断があり、hook の中にはレスポンスを画面用に変えるコードがある。業務ルールが画面と hook に漏れ出しているのだ。
 
 ## domain object に集めたルール
 
-三つ目のシグナルは、**同じデータに対する判定が view と hook に散らばっているとき**だ。漏れ出た判定と変換を `PaymentMethod` class 一つに集める。このブログの[ドメインモデル](/260418)で扱ったように、ルールをデータのそばに置く。
+三つ目として、同じデータについての判断が画面と hook に散らばっていたら、それを `PaymentMethod` class 一つにまとめる。このブログの[ドメインモデル](/260418)で扱ったように、ルールをデータのそばに置く。
 
 ```ts
 class PaymentMethod {
@@ -140,11 +141,11 @@ const convertPaymentMethods = (methods: RemotePaymentMethod[]) =>
     : [...methods.map((m) => new PaymentMethod(m)), new PaymentMethod({ name: "cash" })];
 ```
 
-view のラジオボタンは、今度は `defaultChecked={method.isDefaultMethod}` でオブジェクトに問い合わせる。現金払いのデフォルト値も同じ class のインスタンス一つで表現される。サーバーがくれたものとアプリが付け足したものが同じ形になるので、view は両者を区別する必要がない。
+これで画面のラジオは `defaultChecked={method.isDefaultMethod}` でオブジェクトに尋ねるだけになる。現金払いも同じ class のインスタンスなので、画面はサーバーがくれたものとアプリが付けたものを区別する必要がない。
 
-![Payment が usePaymentMethods を呼び、hook が PaymentMethod を作り、PaymentMethods は描画だけを担う構造](7.png?w=720)
+![Payment が usePaymentMethods を呼び、hook が PaymentMethod を作り、PaymentMethods は描画だけをする構造](7.png?w=720)
 
-著者はこの構造の利点として、テストが簡単になることを挙げる。原文はそこで止まっているが、どれだけ簡単になるかはコードで見たほうが早い。以下は筆者が書いたテストだ。React も、レンダラーも、fetch の mock もない。
+著者は、こうするとテストが楽になると言う。どれだけ楽になるかはコードで見るほうが早い。以下は筆者が書いたテストで、React も画面のレンダリングも fetch のモックも要らない。
 
 ```ts
 test("서버가 준 결제 수단 끝에 현금 결제를 기본값으로 붙인다", () => {
@@ -159,9 +160,9 @@ test("서버가 아무것도 주지 않으면 현금 결제도 보여 주지 않
 });
 ```
 
-同じルールを最初のコードで確かめるには、component を render し、fetch を横取りし、ラジオボタンが描かれるまで待たなければならなかった。ルールがオブジェクトとして外に出た瞬間、テストは関数呼び出し一行になる。
+最初のコードで同じルールを確かめるには、component を描き、fetch を横取りし、ラジオが現れるまで待たなければならなかった。ルールをオブジェクトに出したら、関数呼び出し一行で確かめられるようになった。
 
-もう一つの利点は、新しい要件が来たときに行き先が決まっていることだ。この時点のファイル構成はこうなる。
+この時点のファイル構成はこうだ。新しい要求が来たら、どこにコードを置くかが決まっている。
 
 ```text
 src
@@ -174,15 +175,13 @@ src
     └── PaymentMethod.ts
 ```
 
-構造が本当に持ちこたえるかは、新しい要件が来てみないとわからない。著者はここで機能をもう一つ加える。
+## 寄付機能と useRoundUp
 
-## 寄付機能と state machine としての hook
+この構造が本当に持ちこたえるかを見るために、著者は機能をもう一つ加える。注文金額を切り上げて、その差額を寄付できるようにする機能だ。19.80ドルの注文なら0.20ドルの寄付を尋ね、同意するとボタンに20ドルと表示する。
 
-新しい要件は、注文金額を切り上げてその差額を慈善団体に寄付できるようにすることだ。19.80 ドルの注文なら 0.20 ドルの寄付を尋ね、同意すればボタンに 20 ドルと表示する。
+![決済手段の下に0.2ドルの寄付チェックボックスが追加された決済画面](8.png?w=600)
 
-![決済手段の下に 0.2 ドル寄付のチェックボックスが追加された決済画面](8.png?w=600)
-
-著者はわざと、最初は同意の有無の state と計算を決済 component の中に入れる。チェックボックスのマークアップ、文言の分岐、合計の計算が一度に入ってきて、component は再び重くなる。整理する順番は前に見たとおりだ。state と計算は `useRoundUp` hook へ、文言の組み立ては helper 関数へ、チェックボックスのマークアップは `DonationCheckbox` component へ移る。
+著者はわざと、最初は同意の有無と計算を決済 component の中に入れる。すると component がまた重くなる。整理する順番は前と同じだ。state と計算は `useRoundUp` hook へ、文言づくりは helper 関数へ、チェックボックスは `DonationCheckbox` component へ移る。
 
 ```ts
 export const useRoundUp = (amount: number) => {
@@ -198,19 +197,17 @@ export const useRoundUp = (amount: number) => {
 };
 ```
 
-`toPrecision(10)` は、原文が理由を説明していない部分だ。筆者が Node 24 で動かしてみると、`20 - 19.8` は `0.1999999999999993` になった。浮動小数点の誤差を取り除くための仕掛けだ。
+`toPrecision(10)` は小数計算の誤差を取り除くコードだ。`20 - 19.8` をそのまま計算すると、0.2 ではなく `0.1999999999999993` が出る。
 
-著者はこうした hook を「view の背後にある state machine」と捉える。UI からイベントが来ると新しい state を作り、新しい state がまた render を引き起こす。hook は本来、複数の component が logic を共有するために作られたものだが、使う場所が一つでも component を render に集中させてくれるので切り出す価値がある、というのが著者の立場だ。
+著者はこうした hook を、画面の裏にある state machine と見る。画面からクリックが来ると新しい state を作り、新しい state がまた画面を描かせる。使う場所が一つだけでも、component を描画に集中させてくれるので取り出す価値がある、というのが著者の立場だ。
 
-ここに一つ付け加えると、React 公式ドキュメントの [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks) が指摘するように、custom hook が共有するのは state を扱う logic であって state そのものではない。この state machine は、hook を呼ぶ component ごとに一つずつ別々に生まれる。
+整理が終わると、決済 component は hook を二つ呼び、子 component 二つとボタン一つを並べる形になる。機能が一つ増えたのに、決済 component がやることは変わらない。
 
-整理が終わると、決済 component は hook を二つ呼び、子 component 二つとボタン一つを並べる形になる。機能が一つ増えたのに、決済 component の役割は変わらない。
-
-![Payment の下に useRoundUp と usePaymentMethods の二つの hook、PaymentMethods と DonationCheckbox の二つの子 component が置かれた構造](9.png?w=720)
+![Payment の下に useRoundUp と usePaymentMethods の二つの hook、PaymentMethods と DonationCheckbox の二つの component が置かれた構造](9.png?w=720)
 
 ## 国別ルールと shotgun surgery
 
-次の要件は、国ごとに切り上げ単位を変えることだ。日本は 100 円単位、デンマークは 10 クローネ単位だ。著者は「簡単な修正に見える」と言いながら、国コードを prop で受け取って分岐を入れるやり方をわざと先に見せる。
+次の要求は、国ごとに切り上げ単位を変えることだ。日本は100円単位、デンマークは10クローネ単位だ。著者は簡単な道に見える方法を、わざと先に見せる。国コードを prop で受け取り、あちこちに分岐を入れる方法だ。
 
 ```tsx
 // useRoundUp 안
@@ -225,15 +222,15 @@ const currencySign = countryCode === "JP" ? "¥" : "$";
 <button>{countryCode === "JP" ? "¥" : "$"}{total}</button>
 ```
 
-同じ `countryCode === "JP"` の判定が、hook、helper、ボタンの三か所に一つずつ入った。デンマークを追加すれば三か所すべてを直し直す必要があり、三項演算子で手に負えなくなると国コードから通貨記号を引く表が生まれる。その表も結局あちこちで別々に参照される。一つの変更のために複数のモジュールを同時に直さなければならないこの臭いを、shotgun surgery と呼ぶ。
+同じ `countryCode === "JP"` の判断が、hook、helper、ボタンの三か所に入った。デンマークを加えると、三か所すべてをまた直さなければならない。このように一つの変更のために複数のファイルを同時に直さなければならない状態を shotgun surgery と呼ぶ。
 
-![国別ルールを表す色の帯が、複数の component や hook、domain object に散らばっている図](10.png?w=720)
+![国別ルールを表す色の棒が、複数の component、hook、domain object に散らばっている図](10.png?w=720)
 
-この段階は前の三つの段階と違い、判断のシグナルがコードではなく変更要求から来る。今のコードだけを見れば、三つの分岐は読みにくくない。国を一つ増やすときに何か所直す必要があるかを数えてみて、初めて問題が見える。では、散らばった分岐をどこに集めればよいのか。
+この段階は前の段階と違って、コードを見ただけでは問題が見えない。分岐三つは読みにくくない。国をもう一つ加えるときに何か所直さなければならないかを数えてみて、はじめて問題が見える。
 
-## Strategy に集めた国ごとの違い
+## Strategy に集めた国別の違い
 
-著者の答えは、国ごとの違いそのものをオブジェクトにすることだ。まず [Extract Class](https://refactoring.com/catalog/extractClass.html) と [Replace Conditional with Polymorphism](https://refactoring.com/catalog/replaceConditionalWithPolymorphism.html) で、interface 一つと国ごとの実装を作る。
+著者は国ごとの違いそのものをオブジェクトにする。まず interface 一つと国ごとの class を作り、分岐を class に置き換える。リファクタリングカタログの [Extract Class](https://refactoring.com/catalog/extractClass.html) と [Replace Conditional with Polymorphism](https://refactoring.com/catalog/replaceConditionalWithPolymorphism.html) だ。
 
 ```ts
 interface PaymentStrategy {
@@ -245,7 +242,7 @@ class PaymentStrategyAU implements PaymentStrategy { /* 1달러 단위 */ }
 class PaymentStrategyJP implements PaymentStrategy { /* 100엔 단위 */ }
 ```
 
-作ってみると、実装ごとに異なるのは通貨記号と切り上げ関数の二つだけで、`getTip` のような残りは同じだ。そこで著者は [Inline Class](https://refactoring.com/catalog/inlineClass.html) で実装を一つの class にまとめ、異なる部分だけをコンストラクタで受け取る。国ごとに subclass を作らずに切り上げアルゴリズムを関数として受け取れるのは、JavaScript では関数が値だからだ。以下はその結果を筆者が短くして書いたものだ。
+作ってみると、国ごとに違うのは通貨記号と切り上げ計算の二つだけだった。そこで著者は [Inline Class](https://refactoring.com/catalog/inlineClass.html) で class を一つにまとめ、違う部分だけをコンストラクタで受け取る。JavaScript では関数を値のように渡せるので、切り上げ計算は関数で受け取ればいい。以下はその結果を筆者が短くして書いたものだ。
 
 ```ts
 class CountryPayment {
@@ -259,15 +256,15 @@ japan.getRoundUpAmount(3312); // 3400
 japan.getTip(3312);           // 88
 ```
 
-hook と component はもう国を知らない。このオブジェクト一つを受け取って `strategy.getRoundUpAmount(amount)` と `strategy.currencySign` を使うだけだ。国を一つ増やすならオブジェクトを一つ作れば終わりで、直すファイルはない。
+これで hook と component は国を知らない。このオブジェクト一つを受け取って、`strategy.getRoundUpAmount(amount)` と `strategy.currencySign` を使うだけだ。国を一つ加えるにはオブジェクトをもう一つ作ればよく、直すファイルはない。
 
-![component は PaymentStrategy 一つだけを見ており、国ごとの三つの実装がその背後に集まった構造](11.png?w=720)
+![component が PaymentStrategy 一つだけを見て、国別の実装三つがその後ろに集まった構造](11.png?w=720)
 
-interface を経由してからまたまとめ直した過程は、無駄に見えるかもしれない。筆者はこの部分が原文で最も学ぶ価値のあるくだりだと考える。ポリモーフィズムは目的ではなく共通点と相違点を浮かび上がらせる道具であり、違いが関数一つにまで縮んだのが見えたところで class 階層を取り払った。パターンを持ち込むことより、そのパターンをいつ取り払うかのほうが難しい判断だ。
+interface を作ってからまたまとめ直した過程は、無駄に見えるかもしれない。筆者はこの部分が原文で一番学ぶ価値があると考える。国ごとに class を作ってみたら共通点と違いが見えてきて、違いが関数一つにまで縮んだのが見えたところで class を取り払った。パターンを持ち込むことより、いつ取り払うかを判断することのほうが難しい。
 
 ## fetch を hook の外へ
 
-最後に取り出すのは、`usePaymentMethods` の中の fetch と変換だ。hook は React の概念なので view 側に残る。error handling や retry を入れると hook はすぐに膨らみ、別の view library に移れば hook は使えない。一方、普通の関数はどこでも使える。
+最後に、`usePaymentMethods` の中の fetch と変換を普通の関数として取り出す。hook は React の中でしか使えず、エラー処理やリトライを入れるとすぐ大きくなる。普通の関数ならどこでも使える。
 
 ```ts
 const fetchPaymentMethods = async () => {
@@ -284,25 +281,21 @@ export const usePaymentMethods = () => {
 };
 ```
 
-著者は、この関数が Anti-Corruption Layer あるいは Gateway のように振る舞うと書く。サーバーのレスポンス構造が変わっても、直す場所がこの関数一つで済むという意味だ。
+こうしておけば、サーバーのレスポンス構造が変わってもこの関数一つを直せばいい。著者はこの関数が Anti-Corruption Layer や Gateway のように動くと書いているが、筆者は外部システムへのアクセスを一か所で包む [Gateway](https://martinfowler.com/articles/gateway-pattern.html) のほうがこの例に合う名前だと考える。サーバーのレスポンスが `{ name }` 一つだけなので、別のモデルの意味を翻訳してやることがほとんどないからだ。
 
-ただし二つの名前は同じものではない。Fowler の [Gateway](https://martinfowler.com/articles/gateway-pattern.html) は外部システムへのアクセスを一か所に包むオブジェクトであり、Anti-Corruption Layer は Eric Evans の DDD から来た言葉で、意味体系の異なる外部モデルが自分のモデルを汚染しないよう翻訳する境界だ。この例のサーバーレスポンスは `{ name }` 一つだけで、翻訳すべき意味の違いがほとんどないので、筆者は Gateway のほうが正確な名前だと考える。サーバーが別チーム所有のレガシーで、決済手段の意味そのものが異なる場合に、同じ場所が Anti-Corruption Layer になる。
+最終的な構造はこうだ。描画は component に、state は hook に、ルールは domain object に、ネットワークリクエストは関数にある。
 
-最終的な構造はこうだ。render は component に、state は hook に、ルールは domain object に、ネットワークリクエストは関数にある。
+![Payment と子 component、二つの hook、PaymentStrategy と PaymentMethod、Fetcher がそれぞれの枠に置かれた最終構造](12.png?w=720)
 
-![Payment と子 component、useRoundUp と usePaymentMethods の hook、PaymentStrategy と PaymentMethod の domain object、Fetcher がそれぞれの枠に置かれた最終構造](12.png?w=720)
+著者はこう分けた利点として五つを挙げる。問題のある場所を見つけやすい、コードを再利用し組み合わせやすい、読みやすい、機能を加えても全体が揺らがない、画面の layer だけを差し替えられる。最後のものについては、ほとんどのプロジェクトではきわめてまれなことだと著者自ら付け加えている。
 
-著者は、このように分けた結果として五つの利点を挙げる。欠陥のある場所を見つけやすくなる。コードを再利用し組み合わせやすくなる。読みやすくなる。機能を加えても全体が揺らがない。そして domain logic が view を知らないので、view layer だけを差し替えられる。最後の一つについては、著者自身が大半のプロジェクトでは非常にまれなことだと断りを入れている。五つとも測定値はないという点も、あわせて覚えておく価値がある。
+## サンプルを動かすと見えること
 
-ここまでが原文のあらすじだ。ところが、このコードを実際に動かしてみると、記事からは見えなかったものが出てくる。
-
-## サンプルを動かすと見えるもの
-
-筆者は著者のサンプルリポジトリ(コミット 16 件、最終コミット `de186c5`)を取得して、`tsc --noEmit` とテスト 7 件を回した。どちらも通り、原文で定義が抜けていた helper もリポジトリの `src/utils.ts` にあった。ところが構造をのぞいてみると、持ち込む前に知っておくべきことが三つあった。
+著者のサンプルリポジトリを取ってきて型チェックとテストを走らせると、すべて通る。ところが構造をのぞいてみると、そのまま持ち込む前に知っておくべきことが三つある。二つはリポジトリのコードにすでにあり、一つは構造を広げるときに生じる。
 
 ### render のたびに新しく作られる Strategy
 
-決済 component は Strategy を prop で受け取り、渡されなければデフォルト値を `new` で作る。そして `useRoundUp` はその Strategy を `useMemo` の dependency に入れる。
+決済 component は Strategy を prop で受け取り、渡されなければデフォルト値を `new` で作る。そして `useRoundUp` は、その Strategy が変わったときだけ計算し直すように `useMemo` に入れている。
 
 ```tsx
 export const Payment = ({
@@ -314,11 +307,9 @@ export const Payment = ({
 };
 ```
 
-JavaScript の default parameter は[呼び出しのたびに評価される](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters)。そして `useMemo` は dependency を `Object.is` で比較する。この二つが重なると、render のたびに新しいインスタンスが生まれ、memo は毎回再計算する。
+問題は、JavaScript のデフォルト値が[関数を呼ぶたびに新しく作られる](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters)という点だ。画面を描き直すたびに新しい Strategy ができるので、`useMemo` は毎回変わったと見て計算し直す。同じインスタンスを渡せば一度だけ計算する。リポジトリの `App.tsx` は Strategy を渡さないので、アプリは実際にこの経路を通る。
 
-React 18 で同じ構造を四回 render したところ、デフォルト値を使う場合は計算が 4 回、同じインスタンスを渡す場合は 1 回走った。リポジトリの `App.tsx` は `<Payment amount={19.9} />` で Strategy を渡さないので、アプリの実行経路はまさにデフォルト値の側だ。
-
-この例の計算は足し算数回なのでコストはない。問題は構造だ。Strategy を誰がどこで作って渡すのかが記事にもリポジトリにも決まっておらず、テストだけが日本とデンマークのインスタンスを作っている。筆者なら、インスタンスを module レベルの定数に置き、国コードで取り出して渡す。
+この例の計算は足し算が数回なので遅くはならない。問題は、Strategy を誰がどこで作って渡すのかが、記事にもリポジトリにも決められていないことだ。筆者なら、インスタンスをファイルの先頭に定数として作っておき、国コードで取り出して渡す。
 
 ```ts
 const strategies = {
@@ -331,13 +322,17 @@ const strategies = {
 
 ### dependency 配列のない fetch
 
-原文のコードの `useEffect` には `[]` があるが、リポジトリの `usePaymentMethods` には最初のコミットから最後のコミットまで dependency 配列がない。配列のない effect は render のたびに再実行される。レスポンスが来ると新しい配列で state を変え、それが render を引き起こし、effect がまた fetch する。`convertPaymentMethods` が毎回新しい配列を返すので止まらない。
+原文の記事の `useEffect` には `[]` があるが、リポジトリの `usePaymentMethods` には dependency 配列がない。配列のない effect は、画面を描くたびにまた走る。
 
-fetch をすぐ応答する mock に置き換え、Jest で 300ms の間の呼び出し回数を数えると、四回測って 152、225、231、233 回になった。`[]` を入れれば 1 回だ。リポジトリのテストは画面に文言が出るかどうかしか見ないので、この繰り返しを捕まえられず、すべて通る。原文に沿って打ち込んだ読者にはこの問題はなく、リポジトリをそのまま取得して使う場合にだけ引っかかる。
+そのため fetch が止まらない。レスポンスが来ると state を変え、state が変わったので画面を描き直し、描き直したので effect がまた fetch する。`convertPaymentMethods` が毎回新しい配列を返すので、React は state が変わったと見なす。
 
-### 国コードを prop で受け取った瞬間に生じる race
+fetch をすぐに応答する偽物に替えて呼び出し回数を数えると、短い時間で百回以上呼ばれる。`[]` を入れれば一回だ。リポジトリのテストは画面に文言が出るかだけを見るので、この繰り返しを捕まえられない。原文の記事を見て写経した人は大丈夫で、リポジトリのコードをそのまま持ってきて使うときだけ引っかかる。
 
-原文のコードの fetch effect にも cleanup がない。React 公式ドキュメントの [Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects) は、effect の中で fetch すると遅れて届いた以前のレスポンスが最新のレスポンスを上書きしうるので、`ignore` フラグで以前のレスポンスを捨てるよう勧めている。原文は mount 時に一度だけ fetch するので、今は問題がない。しかし URL の `countryCode=AU` を prop で受け取った瞬間に dependency が生まれ、race の余地が開く。筆者はこの構造を持ち込むなら、最初からこう書く。
+### 国コードを prop で受け取ると生じる race
+
+原文の fetch effect には後片付けのコードもない。今は最初に一度だけ fetch するので問題ない。しかし URL の `countryCode=AU` を prop で受け取った瞬間に問題が生じる。
+
+国が変わるたびに新しいリクエストが出るが、遅れて届いた前の国のレスポンスが新しい国のレスポンスを上書きすることがある。React 公式ドキュメントの [Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects) は、こういうときは `ignore` フラグで前のレスポンスを捨てるようにと言う。筆者はこの構造を持ち込むとき、最初からこう書く。
 
 ```ts
 useEffect(() => {
@@ -349,27 +344,23 @@ useEffect(() => {
 }, [countryCode]);
 ```
 
-もう一つ付け加えると、原文の切り上げは `Math.floor(amount + 1)` なので、金額がすでに整数ならさらに 1 上がる。20 ドルの注文は 21 ドルになる。原文は 19.80 ドルと 3312 円しか例に挙げていないので、これが意図なのかはわからない。実際のサービスに持ち込むなら、`Math.ceil` と何が違うのかをまず決める必要がある。
+原文の切り上げ計算 `Math.floor(amount + 1)` は、金額がすでに整数だとさらに1を足して20ドルが21ドルになる。実際のサービスに持ち込むなら、これが意図したものかどうかから決める必要がある。
 
 ## この構造はいつ使うのか
 
-著者自身、分けることは固定のルールではないと言う。小さくまとまった component は一つのファイルに置いたほうが動作を理解しやすく、警戒すべきはファイルが理解できないほど大きくなることだ。Todo アプリやフォーム一つだけのアプリは全部 component に入れても構わず、サンプルはパターンを多く見せるためにわざと複雑にしたと明かしている。ほかの資料も同じ方向の但し書きを付けている。
+著者自身、こう分けるのは固定のルールではないと言う。小さくまとまった component は一つのファイルに置くほうが理解しやすい。Todo アプリやフォーム一つだけのアプリは全部 component に入れても構わないし、例はパターンをたくさん見せるためにわざと複雑にしたと明かしている。
 
-Fowler は同じ layering の記事で、この区分は比較的小さな単位にだけ使うよう述べている。view、model、data をトップレベルのフォルダにするのは小さなシステムなら構わないが、どれか一つが大きくなりすぎたら、トップレベルをドメイン単位に分け、その中を layer で分けよということだ。前に見た `components/`、`hooks/`、`models/` フォルダを大きなアプリのトップレベル構造としてそのまま持ち込むと、Fowler が避けるよう言った形になる。
+Fowler も同じ記事で、この区分は小さな単位にだけ使えと言う。アプリが大きくなったら、一番上のフォルダは業務領域ごとに分け、その中で層を分けろということだ。先ほど見た `components/`、`hooks/`、`models/` フォルダを大きなアプリの一番上の構造にそのまま持ち込むと、Fowler が避けろと言った形になる。
 
-Dan Abramov にも似た経緯がある。2015 年に [presentational と container component](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0) に分けようと提案し、2019 年に冒頭へ、今はそう分けることを勧めないという更新文を付けた。Hooks が同じことを恣意的な区分なしにやってくれるというのが理由で、必要もないのに教条的に強制されるのをあまりにも多く見てきたと付け加えた。
+Dan Abramov も似た道をたどった。2015年に、state を持つ component と描画だけをする component を[分けようと書いた](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0)が、2019年に記事の一番上に、今はもう勧めないという一文を付けた。Hooks が同じことを無理に分けずにやってくれるからだ。
 
-原文の hook の抽出は、この更新文が言うやり方に近い。container という名前の component を別に置かず、hook を呼ぶ `Payment` がその役割を兼ねる。
+原文の hook の抽出もこのやり方に近い。state を持つ component を別に置かず、hook を呼ぶ `Payment` がその役割も一緒に担う。
 
-fetch については、React 公式ドキュメントがさらに一歩進む。[You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) は、fetch logic を custom hook に切り出しておけば後でより良い戦略へ移しやすいとしながらも、第一候補としてはフレームワーク組み込みの fetching や TanStack Query のような client cache を勧めている。原文の最終段階のように fetch を普通の関数に切り出しておけば、その関数をそのまま TanStack Query の `queryFn` に渡せて、前の節の race と繰り返し呼び出しは library が引き受ける。
+fetch については React 公式ドキュメントがもう一歩進む。[You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) は、fetch を custom hook に出しておけば後で移しやすいと言いながらも、まず最初に framework のデータ取得機能や TanStack Query のようなツールを勧める。原文のように fetch を普通の関数に出しておけば、その関数を TanStack Query にそのまま渡せて、先ほど見た race と繰り返しの呼び出しは library が引き受けてくれる。キーと関数をまとめる方法は [queryKey](/260104) で別に扱った。
 
-筆者は、これが原文が一文でしか触れなかった最も実用的な利点だと見ている。キーと関数を結び付ける方法は [queryKey](/260104) で別に扱った。
+まとめると、原文の順番である hook、pure component、domain object、Strategy、fetch 関数はそのまま従う価値がある。各段階で、その段階の不便が次の段階の理由になるからだ。ただし最後まで行く必要はない。画面と関係のないコードが多ければ hook まで、同じ判断が散らばっていれば domain object まで、一つの変更で複数のファイルを直しているなら Strategy まで行けばいい。
 
-まとめると、筆者の判断はこうだ。原文の順番(hook、pure component、domain object、Strategy、network client)はそのまま従う価値がある。段階ごとに、その段階の不便が次の段階の理由になるからだ。ただし最後まで進む必要はなく、今抱えている不便がどの段階のものかを見て、そこで止まればよい。render と無関係なコードが多ければ hook まで、同じ判定が散らばっていれば domain object まで、一つの変更で複数のファイルを直しているなら Strategy までだ。
-
-そして Strategy を使うなら、まずインスタンスを作る場所を決め、fetch を effect に置くなら cleanup と dependency から書く。原文が省いたこの二つが、実際に持ち込んだときに真っ先に壊れる場所だった。
-
-正解はないが、この記事を読んでいる読者の皆さんも、自分のコードが今何段階目の不便を抱えているのか一度確かめてみてほしい。
+そして Strategy を使うならインスタンスを作る場所を先に決め、fetch を effect に置くなら後片付けのコードと dependency 配列から書く。原文が省いたこの二つが、実際に持ち込んで使うときに真っ先に壊れる。いま自分のコードが何番目の段階の不便を抱えているのか、一度確かめてみてほしい。
 
 :::ref
 - [docs] [Microsoft Azure Architecture Center, Anti-corruption Layer pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)

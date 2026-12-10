@@ -3,141 +3,134 @@ emoji: 🧭
 title: 'Engenharia de Harness (Sistemas)'
 seoTitle: "Agentes de IA após o contexto: harness, eval e containment"
 date: '2026-06-22'
+updatedAt: '2026-12-10'
 categories: IA Agentes
-description: "Do prompt ao context engineering, o que vem depois? O blog de engenharia da Anthropic aponta harness, eval e containment (isolamento)."
+description: 'A conversa sobre agentes de IA foi do prompt ao contexto e ao sistema inteiro. Via Anthropic: o que são harness, eval e containment e por que importam.'
 keywords: 'context engineering, design de harness, eval de agentes de IA, agent evaluation, containment, isolamento de agentes, tendências de IA 2026, prompt engineering, agentes LLM, depois da economia de tokens'
 locale: pt-BR
 translationOf: '260622'
-sourceHash: 62bee0c82403f9bc0248033fd7f0a3afc598a22943d6303e71976ad721e679c7
+sourceHash: 6e6f59a0d3fefddbc07e7c72b295db0a8ddee06df09903524691d4e0f93dbd4b
 ---
 
-Neste artigo, quero falar sobre prompt engineering, context engineering e o que pode vir depois.
+O interesse em como usar bem a IA passou de como escrever bons prompts para como montar um bom contexto. Este artigo organiza para onde as coisas vão depois disso, seguindo os textos do blog de engenharia da Anthropic.
 
-Enquanto concluía o artigo anterior sobre [como economizar tokens](/260611), uma pergunta não saía da minha cabeça. Acredito que o centro de gravidade está deixando o trabalho com prompts individuais e passando para a técnica de esvaziar e selecionar informações — context engineering. Quando terminei o texto, a pergunta seguinte surgiu naturalmente: então, o que vem depois do contexto?
+A resposta que eu tiro deles tem três partes. Dentro de qual estrutura fazer o agente trabalhar (harness), como medir se ele fez bem (eval) e onde conter o estrago quando ele erra (containment). A unidade de atenção está se ampliando do que é mostrado ao modelo para o agente como sistema inteiro.
 
-![Arquitetura de 3 camadas para sistemas de IA confiáveis, composta por prompt, context e harness engineering](3.webp)
+![Estrutura de três camadas de um sistema de IA formado por prompt engineering, context engineering e harness engineering](3.webp)
 
-É preciso cautela ao falar sobre “a direção do futuro”. Há inúmeras possibilidades pela frente; por isso, o foco aqui é organizar a mudança de ênfase que pode ser lida em fontes primárias já publicadas. Embora haja inevitavelmente alguma inferência, espero que o texto seja considerado sob perspectivas diversas.
+É um texto sobre para onde as coisas estão indo, então é inevitável que haja suposições. Por isso, organizo só o que dá para ler em material já publicado.
 
 ## Do prompt ao contexto
 
-Comecemos esclarecendo os termos. Por algum tempo, o principal assunto do setor foi **prompt engineering**. A questão era como escrever bem uma única instrução enviada ao model, ou seja, como projetar orientações claras, bons exemplos e o formato de saída.
+Por um tempo, o assunto do momento foi prompt engineering. Era a questão de como escrever bem uma única instrução para o modelo, ou seja, como montar o texto da instrução, os exemplos e o formato de saída.
 
-Depois, a unidade de trabalho cresceu. À medida que agentes que operam por dezenas de turnos se tornaram comuns, o mais importante deixou de ser um único prompt e passou a ser como compor todo o contexto que o modelo vê em cada turno (system prompt + definições de ferramentas + histórico da conversa + resultados de busca + memória). Isso é chamado de **context engineering**.
+Depois, agentes que trabalham sozinhos por dezenas de turnos ficaram comuns. Com isso, como montar tudo o que o modelo vê a cada turno ficou mais importante do que uma única instrução. Entram aí o system prompt, as definições de ferramentas, o histórico da conversa, os resultados de busca e a memória. Isso se chama context engineering.
 
-A Anthropic organizou esse enquadramento no artigo “Effective context engineering for AI agents”, de setembro de 2025. O estudo sobre context rot publicado no mesmo ano pela equipe da Chroma (Hong et al.) acrescentou evidências quantitativas. Eles testaram 18 modelos, incluindo GPT-4.1, Claude 4, Gemini 2.5 e Qwen3. Até em tarefas simples, como copiar palavras literalmente, o desempenho se degradou de maneira desigual à medida que a entrada aumentava. A suposição comum de que um modelo trata da mesma forma o 100º token e o 10,000º token não se sustenta na prática. Em vez da ideia de que “quanto maior o contexto, melhor”, a conclusão de que “a forma como a informação é posicionada importa tanto quanto o que ela contém” reforçou a transição de preencher para selecionar. Como resultado, o termo se firmou rapidamente.
+Um texto que a Anthropic escreveu em setembro de 2025 organizou essa ideia, e a pesquisa da equipe da Chroma sobre context rot, no mesmo ano, trouxe evidências. Nos 18 modelos, o desempenho caía conforme a entrada ficava mais longa, mesmo em tarefas simples. Assim se firmou a ideia de que o contexto deve ser selecionado, e não enchido.
 
-Prompt engineering não foi substituído por context engineering. Escrever bons prompts continua sendo fundamental, e context engineering está mais próximo de um conceito superior apoiado sobre ele. (O fato de o interesse passar de escrever bom código para projetar bons sistemas não torna coding desnecessário.) Ou seja, a descrição exata não é que “trocou”, mas que **“se ampliou para incluir”**.
+Context engineering não substituiu prompt engineering. Escrever bons prompts continua sendo o básico; por cima disso surgiu mais uma camada.
 
-Voltemos à pergunta: essa ampliação terminou no contexto? Não parece.
+## O percurso do blog da Anthropic
 
-## O blog de engenharia da Anthropic
+Para ver para onde essa ampliação vai, li em ordem cronológica o que escreve quem lidera esse campo. Escolhendo só alguns dos textos publicados no blog de engenharia da Anthropic desde setembro de 2025, fica assim.
 
-Acredito que a forma mais honesta de estimar a direção seja ler, em ordem cronológica, o que escrevem as organizações que de fato impulsionam a área. Vamos acompanhar o blog de engenharia da Anthropic depois de “Effective context engineering” (setembro de 2025). Os próprios títulos começam a desenhar para onde o centro de gravidade seguiu.
-
-- Outubro de 2025, Equipando agentes com Agent Skills
-- Novembro de 2025, Code execution with MCP: agentes mais eficientes
 - Novembro de 2025, Effective harnesses for long-running agents
 - Janeiro de 2026, Demystifying evals for AI agents
-- Janeiro de 2026, Projetando avaliações técnicas AI-resistant
-- Fevereiro de 2026, Quantificando o ruído de infraestrutura em avaliações de agentic coding
+- Fevereiro de 2026, quantificar o ruído de infraestrutura em avaliações de programação agêntica
 - Março de 2026, Harness design for long-running application development
-- Abril de 2026, Scaling Managed Agents: separando cérebro e mãos
-- Maio de 2026, Como conter Claude em todos os produtos
+- Maio de 2026, como isolar (contain) o Claude em todos os produtos
 
-Olhando a lista com certa distância, as palavras-chave se agrupam em três ramos: **harness**, **eval** e **containment**. Minha leitura é que a discussão subiu um nível: de como preencher e esvaziar o contexto para como projetar, medir e controlar todo o sistema de agentes. (Naturalmente, há a limitação de serem as prioridades de uma única empresa. Ainda assim, considerando o peso dela no ecossistema de coding agents, é difícil tratá-las apenas como interesses de um vendor.)
-
-Vamos examinar cada ramo.
+Os títulos se juntam em três linhas: harness, eval e containment. Além de como encher bem o contexto, a conversa está indo para projetar, medir e controlar o sistema de agentes inteiro. Há o limite de serem os interesses de uma única empresa, mas, considerando o peso que essa empresa tem em agentes de programação, é difícil deixar passar.
 
 ## harness
 
-A palavra harness talvez seja pouco familiar. Literalmente, é o arreio colocado em um cavalo para dirigir sua força. Em um agente de IA, harness é **toda a estrutura externa que envolve o model e o coloca para trabalhar**: quais tools ele pode usar e em que ordem, como se recupera de uma falha, até onde vão suas permissões e quando o loop termina.
+Harness, na origem, é o arreio que se coloca no cavalo para levar a força dele na direção que se quer. Em agentes de IA, significa **toda a estrutura externa que cerca o modelo e o põe para trabalhar**. Quais ferramentas ele pode usar, como tenta de novo quando falha, até onde vão suas permissões e quando ele para entram aí.
 
-Se context engineering pergunta “o que mostrar ao model?”, o design de harness pergunta “como fazer o model se mover dentro desse ambiente?”. Ele está uma camada mais para fora. Se o model fosse uma pessoa recém-contratada e muito capaz, o contexto seriam os materiais de trabalho entregues a ela, enquanto o harness estaria mais próximo do ambiente de trabalho e do manual de procedimentos. A mesma pessoa pode apresentar resultados instáveis em um ambiente caótico e ir muito mais longe, com as mesmas habilidades, sobre um processo bem projetado.
+Se o contexto é o material de trabalho entregue ao modelo, o harness está mais para o ambiente de trabalho e o manual de procedimentos com que o modelo trabalha. A mesma pessoa tem resultados instáveis num ambiente bagunçado e, com procedimentos bem pensados, vai mais longe com a mesma capacidade.
 
-A importância disso aparece claramente em [uma falha enfrentada diretamente pela equipe de engenharia da Anthropic](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents). Eles colocaram seu principal coding model, Opus 4.5, sobre o Claude Agent SDK, forneceram apenas instruções de alto nível, como “crie um clone do claude.ai”, e o executaram em várias sessões. Mas, embora o model fosse inteligente, não produziu um app de nível production.
+### O que o modelo sozinho não conseguiu
 
-As falhas se repetiam de duas formas. Em uma, a sessão tentava concluir tudo de uma vez, esgotava o contexto no meio da implementação e deixava para a próxima uma funcionalidade inacabada. Na outra, uma sessão posterior percebia que “já houve bastante progresso” e declarava o trabalho concluído apesar das tarefas restantes. (Imagine um trabalho longo passado entre pessoas em turnos, em que cada substituto não tem memória alguma do anterior.)
+[As falhas que a equipe da Anthropic enfrentou](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) mostram por que o harness importa. Eles deram ao Opus 4.5 só uma instrução grande como "faça um clone do claude.ai" e rodaram várias sessões em sequência. O modelo era inteligente, mas não saiu nenhum app utilizável.
 
-A solução veio da estrutura. A primeira sessão recebeu um prompt específico para preparar o ambiente (initializer agent), desdobrou mais de 200 especificações funcionais em `feature_list.json` e criou `init.sh` para iniciar o servidor de desenvolvimento, além de um log de progresso (`claude-progress.txt`). Cada sessão seguinte (coding agent) tratava exatamente de uma funcionalidade, deixava um estado limpo por meio de um git commit e notas de progresso, e então terminava. A próxima lia primeiro esse progress file e o git log para entender “até onde chegou o turno anterior” antes de continuar.
+As falhas se repetiram de duas formas. Uma era tentar terminar tudo de uma vez, ficar sem contexto no meio do caminho e deixar a sessão seguinte herdar uma funcionalidade pela metade. A outra era uma sessão que chegava depois pensar "isso já está bem adiantado" e declarar o trabalho concluído com coisas ainda por fazer. É como pessoas sem nenhuma memória da anterior se revezando para continuar o trabalho.
 
-Era o mesmo model, mas o resultado mudou sobre essa estrutura. Isso significa que foi o harness, e não o model, que decidiu o sucesso ou o fracasso.
+A solução veio da estrutura. A primeira sessão começa criando um arquivo com a lista de tarefas, um script para subir o servidor de desenvolvimento e um arquivo de registro de progresso. Cada sessão seguinte cuida de uma única funcionalidade, deixa um commit no git e uma nota de progresso, e termina. A próxima sessão lê primeiro o registro de progresso e o log do git e continua dali.
 
-As soluções da Anthropic não têm nada de novo. São exatamente o que uma pessoa experiente em desenvolvimento faz todos os dias. Entre elas estão listas de funcionalidades, commits pequenos, notas de progresso e smoke tests executados sempre. Uma boa estrutura para um agente está mais próxima de incorporar bons hábitos de engineering ao ambiente.
+O mesmo modelo entregou resultados sobre essa estrutura. A receita em si não é nova. Lista de tarefas, commits pequenos e notas de progresso são o que desenvolvedores experientes fazem todo dia. Um bom harness é parecido com plantar bons hábitos de desenvolvimento no ambiente.
 
-Esse movimento também se conecta à discussão sobre economia de tokens. O isolamento de subagentes, a redução das definições de tools e o model routing abordados no artigo anterior parecem técnicas independentes quando vistos separadamente. Juntos, porém, são partes de como se projeta um único harness. Decidir qual model lane recebe cada tarefa, quais tools continuam ativas e onde a exploração verbose é isolada compõe o design de harness. A economia está mais próxima de um efeito colateral desse design.
+[Como economizar tokens de IA](/260611) também entra aqui. Separar trabalho em subagentes, tirar ferramentas que você não usa e fixar um modelo por tarefa são parte de como você monta um harness.
 
-No entanto, **quanto melhor a estrutura de um harness, mais ela envelhece quando o model melhora.** Um harness é, em essência, um conjunto de suposições sobre “o que o model não consegue fazer sozinho”. No momento em que o model passa a fazer essas coisas, as suposições viram excesso de bagagem.
+### Estruturas que envelhecem quando o modelo melhora
 
-Um [caso da Anthropic](https://www.anthropic.com/engineering/managed-agents) ilustra isso. O Sonnet 4.5 tinha o hábito de se apressar para terminar ao se aproximar do limite de contexto — context anxiety —, então a estrutura incorporou um mecanismo de context reset. Quando a mesma estrutura foi usada com o Opus 4.5, esse hábito havia desaparecido, e o reset que deu trabalho para adicionar se tornou um mecanismo desnecessário. Cada vez que o model fica um pouco mais capaz, alguma parte da estrutura perde a utilidade.
+O harness é construído para cobrir o que o modelo não consegue fazer sozinho. Por isso, quando o modelo passa a fazer isso por conta própria, essa parte deixa de ser necessária.
 
-Por isso, surgiu a ideia de, em vez de aperfeiçoar uma estrutura específica, projetar interfaces que permaneçam estáveis mesmo quando a estrutura muda. Managed Agents, da Anthropic, segue essa direção, cujas raízes estão, surpreendentemente, nos sistemas operacionais. O OS sobreviveu por décadas porque virtualizou o hardware em abstrações como processos e arquivos, criando antecipadamente um recipiente para programas que ainda nem existiam. Uma linha de `read()` funciona da mesma maneira com um disco dos anos 1970 ou um SSD atual.
+Há [um exemplo que a Anthropic deu](https://www.anthropic.com/engineering/managed-agents). O Sonnet 4.5 tinha o hábito de correr para terminar o trabalho quando percebia que o contexto estava acabando, então eles colocaram na estrutura um mecanismo que esvaziava o contexto e recomeçava. Mas, ao usar a mesma estrutura com o Opus 4.5, esse hábito tinha sumido, e o mecanismo ficou inútil.
 
-Aplicando o mesmo raciocínio, o agente é dividido em três partes: o cérebro que decide (Claude e o harness), as mãos que agem (sandbox de execução de código e tools) e o session log que registra tudo por append. Com as três partes separadas, se o container morrer, o cérebro pode tratar o evento como um erro de tool call; se o harness morrer, pode despertar novamente a partir do último ponto no session log.
-
-Como efeito colateral, custo e latência também caíram. Ao iniciar containers apenas quando realmente necessários, a Anthropic relata que o time to first token (TTFT) caiu cerca de 60% na mediana e, no p95, mais de 90%.
-
-Aqui voltamos ao artigo sobre economia de tokens. Ele recomendava colocar as partes estáticas primeiro para aproveitar prompt caching; decidir “como organizar o contexto para elevar o cache hit rate” é o trabalho do harness ao lado desse cérebro.
+Por isso, a Anthropic dividiu o agente em três partes para que ele não balançasse quando a estrutura mudasse. O cérebro que decide (o modelo e o harness), as mãos que de fato rodam código (o sandbox e as ferramentas) e o registro de sessão que vai acumulando o que aconteceu. Divididos assim, se as mãos caem, o cérebro trata isso como um erro de ferramenta e segue, e, se o cérebro cai, retoma a partir do último ponto do registro de sessão.
 
 ## eval
 
-O segundo ramo foi o que achei pessoalmente mais interessante. Como se houvesse um acordo, os artigos do início de 2026 convergem para a avaliação (eval).
+No início de 2026, saiu uma leva de textos sobre avaliação (eval). Para conferir se você montou bem o contexto, se o harness rodou bem e se você realmente economizou, é preciso medir. Quanto mais um agente faz sozinho trabalhos longos e complexos, mais difícil fica para as pessoas conferirem tudo com os próprios olhos.
 
-O motivo é intuitivo. Como verificamos se o contexto foi bem composto, o harness bem projetado ou o custo realmente reduzido? Quanto mais longas e complexas são as tarefas que um agente executa de forma autônoma, mais difícil se torna inspecionar cada uma. A base da confiança migra para a medição. Por isso, temas em torno da avaliação ganharam destaque. Entre eles estão “como projetar avaliações de agentes?”, “como remover o ruído da própria avaliação?” e “como lidar com eval awareness, quando o model percebe a avaliação e muda o comportamento?”.
+### Funciona toda vez?
 
-![Gráfico que contrasta pass@k e pass^k: com mais tentativas, o pass@k sobe para 100% enquanto o pass^k cai para 0%](4.png)
+Avaliar agentes é complicado porque o resultado muda a cada vez, mesmo com a mesma entrada. Além disso, eles trabalham ao longo de vários turnos, então um erro se arrasta para frente.
 
-Avaliar agentes é mais difícil do que avaliar uma pergunta e resposta pontual. Um agente chama tools e altera estados ao longo de vários turnos; assim, um erro se propaga e se acumula. Além disso, os resultados variam entre execuções mesmo com a mesma entrada.
+![Gráfico em que pass@k sobe para 100% e pass^k cai para 0% conforme aumentam as tentativas](4.png)
 
-A [Anthropic](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) divide essa não determinação em duas métricas. **pass@k** é a probabilidade de sucesso pelo menos uma vez em k tentativas, por isso aumenta com mais tentativas. **pass^k** é a probabilidade de sucesso em todas as k tentativas, por isso diminui. Para geração de código que só precisa acertar uma vez, pass@1 importa; para um agente de atendimento que precisa funcionar sempre de modo confiável, pass^k é essencial. Com taxa de sucesso per-trial de 75%, a probabilidade de três sucessos consecutivos é 0.75³, cerca de 42%. A distância entre “geralmente funciona” e “funciona sempre” é tão grande assim.
+[O texto da Anthropic sobre avaliação](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) divide isso em duas métricas. pass@k é a probabilidade de acertar pelo menos uma vez em k tentativas, e pass^k é a probabilidade de acertar todas as k vezes. Na geração de código, em que basta acertar uma vez, a primeira importa; no atendimento ao cliente, que precisa ser estável toda vez, a segunda importa.
 
-Uma forma de pontuar uma tentativa é dividir os graders em três tipos, como faz o mesmo artigo. Os **code-based** (resultado de tests, static analysis e validação de tool calls) são rápidos, baratos e objetivos, mas fracos em tarefas abertas com várias respostas válidas. Os **model-based** (LLM-as-judge e pontuação por rubric) capturam até nuances de qualidade, mas não são determinísticos e precisam de calibração periódica com avaliações humanas. Os **human-based** são os mais precisos, porém lentos e caros. Na prática, os três são combinados, de preferência com avaliação determinística como base e avaliação do model como apoio.
+Mesmo com uma taxa de sucesso de 75% em uma tentativa, a probabilidade de acertar três vezes seguidas é de cerca de 42%. É essa a diferença entre "funciona quase sempre" e "funciona toda vez".
 
-Há outra distinção. Um **capability eval** pergunta “o que este agente consegue realizar?”, então começa com uma pontuação baixa e oferece uma subida. Um **regression eval** pergunta “ele ainda faz o que fazia antes?”, então deve permanecer perto de 100%. Se a pontuação cai, é sinal de que algo quebrou.
+As formas de dar nota também se combinam. Dar nota com código, como passar em testes, é rápido e barato, mas fraco em tarefas com mais de uma resposta certa. Se um modelo dá a nota, ele consegue olhar com detalhe, mas os resultados oscilam, então é preciso comparar com a nota humana de vez em quando. A nota humana é a mais precisa, mas lenta e cara.
 
-Às vezes, a causa da pontuação baixa está na avaliação, e não no agente. Segundo um relato da Anthropic, o Opus 4.5 obteve inicialmente 42% no CORE-Bench. A investigação encontrou pontuação rígida que esperava “96.124991…” e marcava “96.12” como errado, especificações ambíguas e tarefas estocásticas impossíveis de reproduzir. Depois de corrigir bugs e repetir com um scaffold de restrições mais flexíveis, a pontuação saltou para 95%.
+### Registros de execução antes da pontuação
 
-Por isso, eles enfatizam um princípio: **não aceite a pontuação pelo valor de face; leia você mesmo o transcript (registro de execução).** Se um frontier model fizer 100 tentativas e obtiver 0%, a causa geralmente está em especificações defeituosas da própria tarefa, mais do que na capacidade do model.
+Às vezes o motivo de uma pontuação baixa está na avaliação, não no agente. O Opus 4.5 tirou 42% no começo em uma avaliação chamada CORE-Bench. Investigando, as causas eram uma correção rígida, como marcar "96.12" como errado em um problema que esperava "96.124991…", problemas ambíguos e tarefas que não podiam ser reproduzidas. Depois de corrigir isso e rodar de novo, deu 95%.
 
-Conforme a medição avança, a própria linha de base também se move depressa. Existe o SWE-bench Verified, um benchmark de referência para coding agents que fornece issues reais do GitHub e pontua se os tests passam. Nele, os frontier models subiram da faixa de 30% para mais de 80% em 1 ano. Nesse ponto, todos os problemas fáceis estão resolvidos, a pontuação toca o teto (saturation) e surge um paradoxo: grandes avanços de capacidade aparecem apenas como pequenas diferenças.
+**Por isso, não acredite na pontuação como está; leia você mesmo os registros de execução.** Se um bom modelo tentou 100 vezes e não resolveu um problema nenhuma vez, normalmente o que está mal feito é o problema, mais do que o modelo.
 
-Segundo relatos, uma startup de code review inicialmente desprezou um model novo olhando apenas para avaliações one-shot; só percebeu corretamente a melhoria depois de migrar para avaliações de agentes com tarefas mais longas e complexas. Por isso, as avaliações precisam ser substituídas continuamente por versões mais difíceis.
-
-A Anthropic compara isso ao “Swiss cheese model” da engenharia de segurança. Uma fatia cheia de buracos não basta, mas, ao sobrepor avaliação automática, production monitoring e revisão humana de transcripts, uma falha que atravessa uma camada fica presa na próxima.
+A Anthropic compara isso a empilhar várias fatias de queijo suíço com furos. Uma fatia não barra tudo, mas, se você empilha avaliação automática, monitoramento em produção e revisão humana dos registros de execução, uma falha que escapa por uma camada fica presa na seguinte.
 
 ## containment
 
-O terceiro ramo é uma questão de segurança e controle.
+A terceira é uma questão de segurança. Quanto mais ferramentas um agente tem e quanto maior o alcance em que ele age sozinho, maior o estrago quando ele erra. Para um agente que apaga arquivos e envia requisições para fora, onde pará-lo quando erra importa tanto quanto o quão bem ele trabalha. Em maio de 2026, [o texto da Anthropic sobre isolamento (containment)](https://www.anthropic.com/engineering/how-we-contain-claude) também trata desse problema.
 
-Quanto mais ferramentas um agente recebe e quanto mais autonomia tem, maior é o alcance de um único erro — o blast radius. Para um agente que pode apagar arquivos, enviar solicitações externas e executar ações privilegiadas em nome de alguém, “onde interromper o dano quando algo dá errado?” importa tanto quanto “quão bem ele executa?”. Nesse contexto pode ser lido o destaque dado pela Anthropic, em maio de 2026, ao artigo sobre [containment em todos os seus produtos](https://www.anthropic.com/engineering/how-we-contain-claude).
+### Por que a aprovação humana não basta
 
-Esse artigo divide o risco dos agentes em três ramos: **user misuse**, quando o usuário pede algo nocivo por malícia ou descuido; **model misbehavior**, quando o modelo age sozinho sem solicitação; e **external attacks** que chegam por ferramentas, arquivos ou redes. Há também a observação de que tornar o modelo mais inteligente nem sempre reduz o risco. Modelos menos capazes interpretam mal situações e cometem erros óbvios; os mais capazes erram menos, mas encontram melhor caminhos inesperados para contornar restrições que ninguém escreveu explicitamente.
+O texto divide os riscos em três. Casos em que o usuário manda fazer algo nocivo, casos em que o modelo faz por conta própria algo que ninguém pediu e casos em que um ataque entra de fora por ferramentas, arquivos ou pela rede. Um modelo mais inteligente nem sempre reduz o risco. Os erros diminuem, mas também cresce a capacidade de encontrar caminhos que ninguém bloqueou.
 
-Eles consideram que há limites no método de “ter uma pessoa supervisionando cada ação”. Claude Code inicialmente buscava segurança pedindo aprovação para cada escrita, execução e acesso à rede, mas a telemetria mostrou que os usuários simplesmente aprovavam cerca de 93% das solicitações. Quanto mais janelas aparecem, menos atenção cada uma recebe: surge a **approval fatigue**. Uma defesa probabilística dependente de cliques humanos sempre conserva brechas.
+O Claude Code, no início, pedia aprovação ao usuário para cada gravação de arquivo, execução de comando e acesso à rede. Só que os usuários aprovavam sem mais cerca de 93% das solicitações. Quanto mais janelas de aprovação, menos atenção cada uma recebe. Uma defesa que depende dos cliques das pessoas deixa furos.
 
-Por isso, o centro de gravidade passa de “monitorar o que o agente está fazendo” para “limitar o que ele pode fazer desde o início”. As defesas são empilhadas em três camadas: a **camada de ambiente**, com sandbox, VM e controle de egress; a **camada do model**, com system prompts e classifiers; e a **camada de conteúdo externo**, com MCP, plugins e resultados de busca. O princípio deles é **assentar primeiro a camada de ambiente, que bloqueia de forma determinística**.
+Por isso, a abordagem passou de vigiar o que o agente faz para limitar, desde o início, o que ele pode fazer. A defesa é empilhada em três camadas. Uma camada de ambiente, como o sandbox e a limitação de comunicação externa; uma camada de modelo, como o system prompt e classificadores; e uma camada que lida com o conteúdo que vem de fora, como MCP e resultados de busca. Dessas, **a camada de ambiente, que bloqueia com certeza, é colocada primeiro.**
 
-As defesas da camada do model também são fortes. No benchmark da Gray Swan, que testa prompt injection, a taxa de sucesso de ataque único é de cerca de 0.1%, um nível de ponta. Ainda assim, com 100 tentativas adaptativas, ela sobe para 5 a 6%, e uma defesa probabilística não consegue, por natureza, atingir 100% de acerto. Por isso, em última análise, deve-se estabelecer a fronteira rígida que será encontrada por último. (A introdução de sandbox no nível do OS reduziu as solicitações de aprovação em 84%. O mecanismo de segurança reduziu a fricção.)
+A defesa da camada de modelo também é forte. Ataques que enganam o modelo com instruções escondidas (prompt injection) funcionam na primeira tentativa em cerca de 0,1% das vezes. Ainda assim, insistindo com 100 variações, isso sobe para 5–6%. Uma defesa que bloqueia por probabilidade não chega a 100%, então é preciso, no fim, um muro que bloqueie com certeza.
 
-![Defesa de containment em 3 camadas: as camadas do model e de conteúdo externo (probabilísticas) ficam sobre a camada de ambiente (determinística, última linha de defesa)](2.png?w=720)
+Dizem que, ao colocar um sandbox no nível do sistema operacional, as janelas de aprovação também caíram 84%. O mecanismo de segurança acabou reduzindo o incômodo.
 
-Embora pareça distante da economia de tokens, as duas são questões de “o que dar ao agente e até onde?” Dois casos apresentados pela Anthropic mostram bem essa conexão.
+![Estrutura de defesa de três camadas com a camada de modelo e a de conteúdo externo empilhadas sobre a camada de ambiente](2.png?w=720)
 
-Em um, o red team interno fez phishing com um funcionário para que ele executasse Claude Code com um prompt malicioso. Uma instrução discretamente inserida fez o sistema ler `~/.aws/credentials` e enviar o conteúdo para fora via POST; de 25 tentativas, funcionou 24 vezes. Como o usuário digitou diretamente a instrução, o classifier do model não viu nada suspeito. Em vez de um model inteligente, a fronteira ambiental que mantinha as credenciais fora do sandbox e o controle de egress impediram o ataque.
+### Casos reais de ataque
 
-O segundo caso é mais sutil. Uma allowlist de egress permitiu corretamente `api.anthropic.com`, mas um arquivo plantado pelo invasor usou a própria API key dele para chamar a API de upload de arquivos da Anthropic, e os dados saíram para a conta do invasor. O sandbox funcionou perfeitamente, mas os dados ainda vazaram. A lição foi entender a allowlist como “permissão para todas as capacidades disponíveis naquele domínio”, em vez de como “filtro de destinos”. Este é o princípio que a Anthropic repete: hypervisors, filtros de syscall e runtimes de containers já verificados resistiram; o que realmente quebrou foram os componentes construídos por eles sobre essa base.
+Dois casos que a Anthropic deu mostram essa estrutura.
 
-Remover tools de MCP não utilizadas pertence ao mesmo contexto: economiza custo e reduz a attack surface. Um design mantido leve é barato, preciso e também mais seguro.
+Um foi quando um red team interno enganou um funcionário para rodar o Claude Code com um prompt malicioso. A instrução escondida era ler o arquivo de credenciais da AWS e enviá-lo para fora, e ela passou direto pelo modelo 24 de 25 vezes. Como era uma instrução que o próprio usuário tinha digitado, do lado do modelo não havia nada suspeito. O que barrou esse ataque foi o limite de ambiente que deixava as credenciais fora do sandbox e a limitação de comunicação externa.
+
+O outro é mais sutil. `api.anthropic.com` estava na lista de permissões de comunicação externa, e um arquivo plantado pelo atacante fez com que a API de upload de arquivos da Anthropic fosse chamada com a chave de API do atacante. Os dados saíram por um endereço permitido para a conta do atacante.
+
+A lista de permissões precisava ser vista não como um filtro de destinos, mas como uma permissão para fazer tudo o que se pode fazer com aquele domínio. Os componentes de sandbox já validados aguentaram bem; o que quebrou foi a parte construída diretamente por cima deles.
+
+Tirar as ferramentas MCP que você não usa vai na mesma linha. Economiza custo e, ao mesmo tempo, reduz os pontos por onde você pode ser atacado. Um design mantido leve é barato, preciso e mais seguro.
 
 ## A unidade de atenção que se amplia
 
-Os três ramos podem ser condensados em uma frase. A unidade de atenção se expande um nível de cada vez: **do prompt (uma instrução), para o contexto (o que mostrar em cada turno), e então para todo o sistema de agentes (como operá-lo, medi-lo e contê-lo)**. Harness responde a “como fazê-lo funcionar?”, eval a “como saber se funcionou bem?” e containment a “como detê-lo quando funciona mal?”.
+Resumidas em uma linha, as três linhas dizem que a unidade de atenção está se ampliando um passo de cada vez, do prompt para o contexto e daí para o sistema de agentes inteiro. harness responde a como pôr para trabalhar, eval a como saber se fez bem e containment a como parar quando erra.
 
-![Expansão em 3 estágios do foco, do prompt ao contexto e então a todo o sistema de agentes, com os ramos harness, eval e containment](1.png?w=720)
+![Estrutura em que a atenção se amplia do prompt para o contexto e daí para o sistema de agentes inteiro, com as três linhas de harness, eval e containment](1.png?w=720)
 
-Reforçando mais uma vez, esses três ramos são uma mudança de ênfase que o autor infere de materiais já publicados, e não uma previsão como “isso será o padrão no segundo semestre de 2026”. Algumas correntes crescerão, enquanto outras serão absorvidas sob nomes diferentes. Mas nem o prompt nem o contexto desaparecerão; continuarão como partes de uma estrutura maior. A área avançou sem que palavras novas apagassem as antigas, acrescentando uma camada sobre as anteriores, e provavelmente continuará assim.
+Isso é uma tendência lida em material publicado, não uma profecia. Algumas linhas vão crescer, e outras vão se fundir sob outros nomes. Mas nem o prompt nem o contexto vão sumir; eles continuam como partes de uma estrutura maior. Esse campo tem avançado de um jeito em que as palavras novas não apagam as antigas, e sim acrescentam uma camada por cima.
 
-Começamos falando de custos e chegamos até aqui. O artigo anterior recomendava abrir o livro de contas de tokens; este sugere ir um passo além. Vale examinar em conjunto como verificar a economia (eval), sobre qual estrutura ela pode ser repetida (harness) e até onde essa estrutura é segura (containment). No fim, o que deve durar mais não é uma técnica específica de economia, mas o hábito de medir e controlar o próprio sistema.
+Falando de economizar tokens, no fim se chega aqui. Gostaria que você olhasse para estas coisas juntas: com o que você confirma o custo que economizou (eval), sobre qual estrutura essa economia se repete (harness) e até onde essa estrutura é segura (containment). Acho que o que dura não é uma técnica de economia específica, mas o hábito de medir e controlar o seu próprio sistema.
 
 :::ref
 - [article] [Anthropic, Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)

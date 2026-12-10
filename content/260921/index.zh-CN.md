@@ -3,27 +3,28 @@ emoji: 🪟
 title: 'overlay-kit'
 seoTitle: 'overlay-kit：以声明式接口打开 React 模态框与 openAsync 核心结构'
 date: '2026-09-21'
+updatedAt: '2026-12-10'
 categories: 前端 React 库
-description: '把用全局状态保存模态框开关的代码换成一行 await，我得到了什么又失去了什么。顺着源码追踪 overlay-kit 的事件、reducer 与 openAsync 核心逻辑，并亲手测试重新打开的行为，直到发现它与文档不符之处。'
+description: '把打开状态放在全局 store、由调用方负责开关的模态框，改成了一行 await。我还把接口相似的 overlay-kit 一直读到源码，整理了在调用处直接写 JSX 和用字符串 key 打开这两种方式各自得到了什么、又失去了什么。'
 keywords: 'overlay-kit, React 模态框状态管理, 声明式接口, openAsync, useOverlay, Promise 模态框, React overlay, nice-modal-react'
 locale: zh-CN
 translationOf: '260921'
-sourceHash: d6fdd491ede5eb3e36eee84d2e943b12fd2e9bb7d087a4646c02345739a8d092
+sourceHash: d2aedd220a07b1aa962b4ee538ad694b48a25bc39879da1f664ed3236140512a
 ---
 
-这篇文章想聊聊以声明式方式处理 overlay 的接口。
+这篇文章记录的是我修改公司里自己负责的页面中模态框代码的过程。原来的做法是把模态框是否打开放在全局 store 里，由打开模态框的一方自己关闭它。我把它改成了用一行 `await` 打开并拿到结果的方式。
 
-笔者喜欢声明式的代码。打开 overlay、关闭它、在其中做异步处理，这一连串行为笔者认为应该由 overlay 自己管理。调用方持有 `isOpen` 并来回切换的做法，会把处理状态的代码和渲染该状态的组件放到两个不同的地方。
+修改期间，我把接口相似的 [overlay-kit](https://github.com/toss/overlay-kit) 一直读到了源码。这个过程中弄明白了两件事。
 
-然而笔者在公司负责的页面，模态框却正好相反。是否打开被放在全局 store 里，调用方打开，调用方关闭。连关闭模态框的代码和接收结果的回调，都是调用方直接写的。所以笔者花了很长时间琢磨如何把它挪向声明式的方向，最后直接重写了一遍。
+我改的不是状态放在哪里，而是关闭的代码由谁来写。另外，像 overlay-kit 那样在调用处直接写模态框的 JSX，读起来很舒服，但传进去的 JSX 会被存成函数，外部无法再修改。用同一个 id 重新打开时，新传入的 JSX 会被忽略，原因也在这里。
 
-做这项工作时笔者看了 [overlay-kit](https://github.com/toss/overlay-kit)。它和笔者想要的接口很接近。本文记录 overlay-kit 的声明式接口，以及笔者如何设计公司内部的模态框系统。
+我喜欢声明式的代码。我认为弹出模态框、关闭它、在里面做异步处理，这些事交给模态框那一侧更好。
 
-## 曾经用状态持有的模态框
+## 作为状态保存的模态框
 
-笔者在关于[状态管理](/260518)的文章里，把模态框的开关标志当作最简单的局部状态的例子。笔者写道，那是只在一个组件内部使用、外部既无需也无权知道的状态。这个看法现在依然成立。但一旦模态框有了几十种、彼此层叠出现、还必须把结果值返回给调用方，这个状态就不会再留在组件内部了。
+我在[状态管理](/260518)一文中，把模态框是否打开当作最简单的局部状态例子。我写的是，它只在一个组件内部使用，外部既没必要知道，也没有权利知道。但当模态框多到几十种、会互相叠在一起弹出、还要把结果返回给调用方时，这个状态就不会老老实实待在组件里了。
 
-笔者接手的代码把打开的模态框列表放在全局 store 里。由于是公司代码，下面的例子只保留结构、替换了标识符。
+我遇到的代码把已打开的模态框列表放在全局 store 里。因为是公司内部代码，下面的例子改了名字，只保留了结构。
 
 ```tsx
 const [openPopup, closePopup] = useModalStore(
@@ -42,27 +43,17 @@ const handleAddNote = useCallback(() => {
 }, [closePopup, openPopup, itemId]);
 ```
 
-这段代码让笔者别扭的地方有三处。
+用这段代码弹出一个模态框，调用方得写三样东西：打开的代码、接收结果的回调、关闭的代码。
 
-### 必须从 hook 里取出的打开函数
+打开函数必须从 store 里取出来，所以只能在组件内部拿到。于是，想在拦截 API 响应的地方或路由这类不能用 Hook 的地方弹出模态框，就得把这个函数当作参数一路传下去。
 
-第一，打开用的函数必须从 hook 里取出来。`openPopup` 和 `closePopup` 是要从 store 中选取的值，因此只能在组件内部拿到。这意味着打开模态框的代码走不出组件。想在用不了 hook 的地方打开模态框，比如拦截 API 响应的位置或路由守卫，就只能把那个函数当作参数一路传下去。
+结果通过 `onSubmit` 和 `onClose` 两个回调返回。如果弹出模态框之后还有事要做，这些事就会进到回调里；连续弹出两个模态框，就会出现回调套回调。
 
-### 通过回调返回的结果
-
-第二，结果通过回调返回。笔记是否保存了、用户是否直接关掉了，要通过 `onSubmit` 和 `onClose` 两条分支来接收。打开模态框之后要做的事都得写进回调里。如果需要接连打开两个模态框，回调里就会再套一层回调。
-
-### 调用方承担的关闭责任
-
-第三，关闭的责任在调用方。`closePopup(PopupType.ADD_NOTE)` 是调用方来调的。不是由模态框自己关闭，而是打开模态框的一方记着它是哪一种模态框，然后去关。所以同一个常量会在一个函数里出现三次。
-
-这三点的共同之处在于，打开一个模态框，调用方要写三种代码：打开的代码、接收结果的回调，以及关闭的代码。
-
-如果说决定显示什么才是调用方的职责，那么这里调用方连之后的事情也一并扛下了。尤其是 `closePopup(PopupType.ADD_NOTE)` 用字符串常量指名要关闭的对象。写成别的模态框的常量也照样能通过类型检查，因为它们属于同一个枚举，结果关掉的是别的模态框。
+关闭也由调用方负责。打开模态框的一方要记住模态框的类型，再用 `closePopup(PopupType.ADD_NOTE)` 关闭它。所以同一个常量会在一个函数里出现三次。就算写错成别的模态框的常量，因为类型相同，也能通过类型检查，结果关掉的是另一个模态框。
 
 ## 等待结果的接口
 
-那么这三点中可以减掉哪一个呢。笔者得到的答案是，把打开模态框变成一次函数调用，并让这个函数返回一个携带结束结果的 Promise。
+我的改法是用函数调用打开模态框，并让这个函数以 Promise 返回模态框结束时的结果。
 
 ```tsx
 const result = await openModalAsync('ADD_NOTE', { itemId });
@@ -71,17 +62,15 @@ if (result.reason !== 'confirmed') return;
 await saveNote(result.value);
 ```
 
-变化有三点。打开用的函数从 hook 改为模块函数，因此可以在组件外调用。结果从回调参数改为返回值，因此后续处理留在了调用函数自身的流程里。而关闭这件事交给了模态框组件自己。
+这样一改，有三处变了。打开函数不再是 Hook，而是普通函数，在组件外也能调用。结果以返回值的形式回来，所以之后要做的事可以在同一个函数里接着写。关闭则由模态框自己完成。
 
-由于返回类型是 `Promise<ModalResult<V>>`，模态框的结束被收拢成了一个值。
+Promise 只能结束一次。所以模态框以什么方式结束，必须全部装进这一个结果里，我把 `reason` 分成了五种：用户确认了、取消了、只是关掉了、被同类型的新模态框替换了，还是在清理整个页面时被强制关闭了。如果只用一个真假值，“取消”和“整个页面被清理”就会变成同一个值，而需要做善后处理的页面必须区分这两者。
 
-Promise 只会结束一次。对已经结束的 Promise 再次 resolve 不会发生任何事，所以结束的原因必须全部塞进这一个值里。于是笔者把 `reason` 分成了五种：用户确认了、用户明确取消了、没有值就关闭了、被同类型的新模态框替换了，或者因整体清理被强制结束了。若只用一个布尔值，"取消"和"整个页面被清理掉"就成了同一个值，而在需要善后的流程里必须区分这两者。
+反过来，如果 Promise 一直不结束，调用方就会永远等下去。回调不调用也不会出什么事，但 `await` 会一直卡在那里。所以每当出现一条把模态框从页面上撤下的新路径，都得确认这条路径也会结束 Promise。替换和强制关闭各自拥有一个 `reason`，原因就在这里。
 
-反过来，如果不结束它，调用方就会永远等下去。回调不调用也不会发生什么，但 `await` 会一直不返回。因此每当新增一条把模态框从画面上移除的路径，笔者都得确认那条路径是否也结束了 Promise。替换和强制结束各自拥有一个 `reason`，正是出于这个原因。
+## overlay-kit的调用处
 
-## overlay-kit 的调用处
-
-toss 的 overlay-kit，调用处长这样。
+在 overlay-kit 里打开模态框的代码长这样。
 
 ```tsx
 const confirmed = await overlay.openAsync<boolean>(({ isOpen, close }) => (
@@ -93,11 +82,9 @@ const confirmed = await overlay.openAsync<boolean>(({ isOpen, close }) => (
 ));
 ```
 
-笔者认为是好接口的地方有三处。
+我在这个接口里看到了三个优点。
 
-### 写在调用处的模态框种类
-
-打开的是什么，就写在调用处。笔者做的那一版传的是 `'ADD_NOTE'` 这样的字符串 key。这个 key 对应哪个组件，由 registry 文件知道。那是一个只装着一个对象的文件，把字符串 key 和加载该模态框的 `import()` 函数配成一对。
+第一，打开的是什么，在调用处就能看到。我做的那一套传的是 `'ADD_NOTE'` 这样的字符串 key，这个 key 对应哪个组件，由另一个文件掌握。那是一个把 key 和加载对应模态框的 `import()` 函数配成对的文件。
 
 ```tsx
 export const modalImporters = {
@@ -107,27 +94,21 @@ export const modalImporters = {
 } as const;
 ```
 
-overlay-kit 把 JSX 直接写在那里。读代码的人不必跳到那个文件，就知道会弹出什么。
+overlay-kit 直接在那个位置写 JSX，所以读代码的人不用跳到别的文件，也知道会弹出什么。
 
-### 在调用处确定的结果类型
+第二，结果类型在调用处决定。`openAsync<boolean>` 里的 `boolean`，既是传给 `close` 的值的类型，也是 `await` 结果的类型。不需要为每个模态框单独声明并注册结果类型。
 
-结果的类型在调用处确定。`openAsync<boolean>` 的类型参数既是 `close` 的参数类型，也是 `await` 的结果类型。不需要为每个模态框单独声明结果类型再登记到表里。
+第三，关闭和移除是分开的。`close` 只把 `isOpen` 改成 `false`，组件仍然保留。真正移除它的是 `unmount`。
 
-### 关闭与移除的分离
+[官方文档](https://overlay-kit.slash.page/ko/docs/guides/introduction)说明，为了展示关闭动画，`close` 之后它仍会留在内存里。我做的那一套一关闭就立刻从列表里移除，所以关闭动画交给了 UI 库的组件。
 
-关闭和移除是分开的。controller 接收的 props 有四个：`overlayId`、`isOpen`、`close`、`unmount`。`close` 把 `isOpen` 设为 `false`，组件原样保留。真正移除它的是 `unmount`。[官方文档关于打开和关闭 overlay 的说明](https://overlay-kit.slash.page/ko/docs/guides/introduction)是这样解释的。
+## 从overlay.open到渲染
 
-> 之所以会有这样的差别，是因为使用 `close` 时，为了展示 overlay 关闭的动画，会把它继续保留在内存中。
-
-笔者做的那一版没有这个区分。一关闭就立刻从列表里移除。这也就意味着笔者把关闭动画交给了组件库，并且只处理了能这样做的页面。
-
-## 从 overlay.open 到渲染
-
-接口合意之后，接下来好奇的就是内部。一个模块函数要在 React 树里画出组件，中间必须有什么东西把两边连起来。
+因为喜欢这个接口，我也读了它的内部。我很好奇，一个在组件外调用的函数，是怎样在 React 界面里画出模态框的。
 
 ### 事件与 reducer
 
-`overlay.open` 不改变状态。它只发出一个事件。
+`overlay.open` 不直接修改状态，而是发出一个事件。
 
 ```ts
 // packages/src/event.ts
@@ -141,7 +122,7 @@ const open = (controller: OverlayControllerComponent, options?: OpenOverlayOptio
 };
 ```
 
-接收方是 `OverlayProvider`。Provider 持有一个 `useReducer`，订阅事件并把 `ADD` 送进 reducer。这里要留意的是 `isOpen` 是以 `false` 进入的。
+接收事件的是包裹整个应用的 `OverlayProvider`。Provider 用 `useReducer` 保存 overlay 列表，事件到来时，就把新的 overlay `ADD` 进列表。这时 `isOpen` 设为 `false`。
 
 ```tsx
 // packages/src/context/provider/index.tsx
@@ -159,7 +140,7 @@ const open: OverlayEvent['open'] = useCallback(({ controller, overlayId, compone
 }, []);
 ```
 
-然后在 controller 挂载后的下一帧送入 `OPEN`，把 `isOpen` 变成 `true`。
+然后在 overlay 挂到页面上的下一帧发送 `OPEN`，把 `isOpen` 改成 `true`。
 
 ```tsx
 // packages/src/context/provider/content-overlay-controller.tsx
@@ -170,40 +151,27 @@ useEffect(() => {
 }, [overlayDispatch, overlayId]);
 ```
 
-这里有一处和笔者预想的不一样。
+我原以为既然是在组件外打开的函数，状态也会在 React 外面。实际上状态在 Provider 内部的 `useReducer` 里，React 外面只有一条不保存状态的事件通道。overlay-kit 也曾经把状态挪到 React 外的 store 里，后来因为和 Suspense 配合得不好，又[改了回来](https://github.com/toss/overlay-kit/issues/148)。只把调用的位置放在外面，状态仍然留在 React 里面。
 
-**状态并不在 React 之外。** 因为是用模块函数打开的 API，笔者以为 store 也会在模块层级，实际上却是 Provider 内部的 `useReducer`。在 React 之外的只有事件总线，而它并不持有状态。overlay 被渲染为 Provider 的 `children` 旁边的兄弟节点。它不使用 `createPortal`，也不 import `react-dom`。
+在调用方看来只是一行 `overlay.open()`，但内部有固定的顺序：发出事件，`ADD`，等一帧，再 `OPEN`。声明式的接口并没有让命令式代码消失，只是把它挪到了库的内部。
 
-还有一点值得注意。从调用处看是 `overlay.open()` 一行，而其内部是一套顺序固定的流程：发出事件、把 `ADD` 送进 reducer、等一帧、再送入 `OPEN`。声明式的接口并不是消灭了命令式代码，而是把它挪到了边界内侧。
+### 打开和关闭时的动画
 
-### 打开的一侧与关闭的一侧
+等一帧再打开，以及把 `close` 和 `unmount` 分开，都出于同一个原因。CSS 动画只有在起始样子和结束样子都真正被画到页面上时才会运行。[MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_transitions/Using_CSS_transitions)也提醒说，刚添加的元素会被当作一开始就处于结束样子来处理。
 
-前面看到的 `requestAnimationFrame`，和上一节看到的 `close` 与 `unmount` 的分离，乍看是两回事。实际上它们是堵住同一个约束两端的两个装置。
+所以打开和关闭时，各自的应对方法不同。
 
-这个约束就是：CSS 过渡只有在起始状态和结束状态都被真正渲染出来时才会执行。[MDN 的 CSS 过渡文档](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_transitions/Using_CSS_transitions)针对刚添加到 DOM 的元素给出了这样的警告。
-
-> This is treated as if the initial state had never occurred and the element was always in its final state.
-
-失败在这里表现为两种形态。打开时因为没有起始状态而不执行，关闭时因为结束状态还没画出来元素就消失了而不执行。
-
-| | 打开的一侧 | 关闭的一侧 |
+| | 打开时 | 关闭时 |
 |---|---|---|
-| 问题 | 没有起始状态 | 在画出结束状态之前就消失 |
-| 解法 | 先以关闭状态挂载，下一帧再打开 | 保持挂载，只关掉 `isOpen`，之后再移除 |
-| 装置 | `ADD(isOpen: false)`、rAF、`OPEN` | `CLOSE`、动画、`REMOVE` |
+| 问题 | 没有起始样子 | 还没画出结束样子就消失了 |
+| 解决办法 | 先以关闭状态挂上，下一帧再打开 | 只关掉 `isOpen`，之后再移除 |
 | 知道时机的一方 | 库 | 使用者 |
 
-关闭的一侧之所以归使用者负责，原因就在最后一行。打开的一侧，库知道"一帧就够"这个常量。关闭的一侧，库无从知道动画是 200 毫秒还是 400 毫秒。
+打开只需要等一帧，所以由库来处理。关闭时，库无从知道动画要持续多久，所以使用者必须在动画结束后调用 `unmount`。
 
-### 以 `unmount` 交出的关闭
+### 用Promise包裹的openAsync
 
-关闭的一侧能够成立，依据在 reducer 里。`CLOSE` 只翻转 `overlayData` 中的 `isOpen`，不碰 `overlayOrderList`。Provider 遍历那个列表来渲染，因此只要还留在列表里，组件就活着。只有 `REMOVE` 把它从列表中移除，才会真正卸载。
-
-不过，rAF 并非总是必要。react-transition-group [默认不会在首次挂载时执行 enter 过渡](https://reactcommunity.org/react-transition-group/transition)。即使 `in` 已经是 `true` 也会跳过，必须开启 `appear`。overlay-kit 的 rAF 会在挂载之后把 `isOpen` 从 `false` 改为 `true`，正好覆盖了这种情况。
-
-### 用 Promise 包起来的二十行
-
-`openAsync` 是包住 `open` 的一层薄封装。
+`openAsync` 是在 `open` 外面包了一层。
 
 ```ts
 // packages/src/event.ts
@@ -225,27 +193,15 @@ const openAsync = async <T>(controller: OverlayAsyncControllerComponent<T>, opti
 };
 ```
 
-它所做的全部事情，就是把传给 controller 的 `close` 换掉。原本的 `close` 不接收参数，这里则接收参数，用它 resolve Promise，然后再调用原来的 `close`。结果类型之所以在调用处确定，原因也在这里。`T` 既是 `close` 的参数类型，也是 Promise 的类型。
+它做的只是把传给模态框的 `close` 偷偷换掉。新的 `close` 接收一个值，结束 Promise 之后再调用原来的 `close`。结果类型能在调用处决定，原因也在这里。`T` 既是传给 `close` 的值的类型，也是 Promise 的类型。
 
-不过这个结构有一个漏洞。resolve 只有在调用 `close` 时才会发生。因此如果只用 `unmount` 移除 overlay，Promise 就会永远停留在 pending。[issue #169](https://github.com/toss/overlay-kit/issues/169)记录了这一点。笔者认为需要解决，而该 issue 目前仍然是打开状态。
+不过，Promise 只有在调用 `close` 时才会结束。如果只用 `unmount` 移除 overlay，Promise 就永远不会结束。这个问题已经作为 [issue #169](https://github.com/toss/overlay-kit/issues/169) 提出，至今仍未关闭。
 
-resolve 的时机是 `close`，这一点还有另一层含义。它不是关闭动画结束的时机，而是开始关闭的时机。如果流程是拿到确认后调用 API 就没问题，但如果是拿到确认后打开下一个模态框，那么前一个还在消失的过程中，后一个就已经升起来了。
+另外，Promise 不会等关闭动画结束，而是在开始关闭时就结束。如果是确认后调用 API 的流程，这没有关系；但如果是确认后打开下一个模态框的流程，前一个模态框还在消失，后一个就已经弹上来了。
 
-### 设计绕了一圈的地方
+## 用同一个id重新打开时
 
-为了探究设计的过程，笔者顺着提交记录看了一遍，发现这个结构也曾中途改过一次，后来又恢复了。1.0 用的是和现在相同的事件加 reducer 的组合。1.2.0 把状态挪到模块层级的外部 store，改用 `useSyncExternalStore` 读取，而 1.8.0 又退回了 reducer。
-
-退回的理由写在 [issue #148](https://github.com/toss/overlay-kit/issues/148) 里。
-
-> `useSyncExternalStore` resolves tearing issues, but it doesn't work well with suspense.
-
-在 overlay 内部取数据导致 suspend 时，React 会警告说组件在响应同步输入的过程中 suspend 了。挪到外部 store 的本意是让人不用 hook 也能读到 overlay 的状态，而当时的 PR 正文里写明了这个目标并没有按预期达成。最终目标是靠 hook 解决的，只有存储方式回到了原处。
-
-笔者从这段记录里得到的不是结论，而是标准。把状态放到 React 之外，调用位置会变自由，代价是留出了与 React 调度错位的余地。overlay-kit 只把调用位置放到了外面，状态留在了里面。
-
-## 用同一个 id 再次打开时
-
-读 reducer 的时候有一处卡住了笔者。`ADD` 的最前面有这样一个分支。
+读 reducer 时，我发现了一处奇怪的地方。用同一个 id 关闭后再重新打开，它会丢掉新传入的 JSX，原样重新打开以前那个。
 
 ```ts
 // packages/src/context/reducer.ts
@@ -264,11 +220,9 @@ case 'ADD': {
   // ...
 ```
 
-指定 `overlayId` 打开一个 overlay，`close` 之后再用同一个 id 打开，就会走进这个分支。但此时返回的状态没有用新传入的 `action.overlay`，而是原样沿用了既有的 `overlay` 对象。
+指定 `overlayId` 打开的 overlay，在 `close` 之后用同一个 id 重新打开，就会走进这个分支。这里返回的状态原样沿用以前的 `overlay`，完全不看新传入的 `action.overlay`。新传入的组件哪里都没有用到。
 
-新传进来的 `action.overlay` 的 `controller` 哪里都没有被用到。
-
-只靠阅读还不能确信，于是笔者把库的仓库拉下来，自己加了测试。准备两个渲染不同内容的组件，用同一个 id 依次打开。
+光读代码我还没有把握，于是在库的仓库里加了测试。我用同一个 id，先后打开了两个渲染不同文字的组件。
 
 ```tsx
 const ControllerA = ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div data-testid="b">AAA</div> : null);
@@ -279,46 +233,29 @@ overlay.close('id-close');
 overlay.open(ControllerB, { overlayId: 'id-close' });
 ```
 
-结果如下。在 overlay-kit 1.9.0 时点的 main 分支上用 vitest 执行。
-
-| 步骤 | 渲染出来的内容 |
+| 步骤 | 页面上显示的内容 |
 |---|---|
-| 打开 A、`close`、再用 B 打开 | `AAA`。B 被丢弃 |
-| 打开 A、`unmount`、再用 B 打开 | `BBB`。正常替换 |
-| 把计数器加到 1、`close`、再打开 | `1`。组件状态被保留 |
+| 打开 A，`close` 后再用 B 重新打开 | `AAA`。B 被丢弃 |
+| 打开 A，`unmount` 后再用 B 重新打开 | `BBB`。正常替换 |
+| 计数器加到 1，`close` 后重新打开 | `1`。组件状态被保留 |
 
-第三行是文档作为功能来说明的行为，所以和预期一致。问题在第一行。
+第三行是文档作为功能来介绍的行为，符合预期。问题在第一行。
 
-### 被忽略的新 JSX
+同一个 reducer 的后半部分，有注释和代码说关闭后重新打开会把它移到最前面。可是前面的分支先返回了，所以这段代码不会执行。我叠着打开两个 overlay，把压在下面的那个关闭后再重新打开，DOM 顺序并没有改变。
 
-笔者在这里又确认了一件事。同一个 reducer 的后半部分有这样一段注释。
+我做的那一套把这种情况留给了选项。重新打开同类型的模态框时，由调用方选择是保留已有的那个，还是换成新的 props。如果选择替换，原来的 Promise 会以 `replaced` 结束。
 
-```ts
-/**
- * @description Brings the overlay to the front when reopened after closing without unmounting.
- */
-overlayOrderList: [...state.overlayOrderList.filter((item) => item !== action.overlay.id), action.overlay.id],
-```
+**两种设计的区别在于，把模态框当作数据来处理，还是当作函数来处理**。我的方式中，字符串 key 和 props 都在 store 里，所以之后可以替换或更新。overlay-kit 原样保存传入的 JSX 函数，一旦存进去，外部就没有办法修改它的内容。
 
-意思是关闭之后再次打开会把 overlay 带到最前面。可是因为前面的分支会先 `return`，这一行在那种情况下根本不会执行。笔者把两个 overlay 叠着打开，对压在下面的那个执行 `close` 再重新打开，DOM 顺序并没有变化。
+## 调用处写JSX的代价
 
-### 与注释不符的实际行为
+在调用处写 JSX 的方式，并不总是比字符串 key 的方式好。它要付出三项代价。
 
-保持 DOM 顺序并再次打开后，是否会立刻在画面上出现问题，笔者并未确认。测试只检查了 DOM 顺序，而且大多数对话框库都使用自己的 z-index 或 portal，所以 DOM 顺序并不等同于视觉顺序。
+### 默认不做的代码分割
 
-笔者做的那一版把同样的情况作为选项暴露出来。再次打开同一种模态框时，由调用方选择是保留既有的还是用新的 props 替换。选择替换的话，既有的 Promise 会以 `replaced` 结束。前面把结果类型分成五种的原因之一就是这个。
+要在调用处写 JSX，就得在那个位置 import 模态框组件。如果模态框是一个很重的编辑页面，而点那个按钮的用户又很少，这份重量也会一起打进列表页面的文件里。
 
-**两种设计的差异在这里显现出来。** 笔者的做法把模态框当作数据。字符串 key 和 props 都在 store 里，所以之后可以替换、可以更新。overlay-kit 把模态框当作函数。controller 是一个闭包，一旦存下来，就没有办法从外部改变它的内容。
-
-## 在调用处写 JSX 的代价
-
-那么在调用处写 JSX 的方式就始终比字符串 key 的方式好吗？笔者认为并非如此。要付出的代价有三个。
-
-### 从默认值里掉出去的代码分割
-
-代码分割从默认值里掉了出去。调用处写 JSX，意味着调用处 import 了那个组件。如果模态框是一个沉重的编辑页面，而按下那个按钮的用户只是少数，那份重量就会进到列表页面的 bundle 里。
-
-`React.lazy` 在 controller 内部是可以工作的。笔者用和前面测试相同的方式量了一下：`open` 之前模块没有被加载，打开时 `Suspense` 的 fallback 先出现，然后主体才渲染出来。
+可以用 `React.lazy` 来拆分。我亲自试了一下，`open` 之前不会加载模块，打开时先显示加载界面，然后才出现正文。
 
 ```tsx
 const Heavy = React.lazy(() => import('./HeavyModal'));
@@ -328,49 +265,40 @@ overlay.open(({ isOpen, close }) => isOpen ? (
 ) : null);
 ```
 
-所以差别不在能不能，而在于默认值。
-
-笔者做的那一版，registry 文件里的值全都是 `import()` 函数，因此代码分割在结构上是被强制的。overlay-kit 则需要在每个调用处手写。
+区别在于默认值。我做的那一套里，key 文件的值全都是 `import()`，所以代码会自动拆分。overlay-kit 则要在每个调用处自己写。
 
 ### 调用 unmount 的位置
 
-调用 `unmount` 的位置要由使用者决定。只调用 `close` 就收手的话，overlay 的信息会留在内存里。官方文档也警告了这一点，并针对每个设计系统分别说明该把 `unmount` 挂在哪里。MUI 和 Mantine 有过渡结束的回调，挂在那里即可，而对于没有这类回调的库，文档建议按动画时长设置一个定时器。指引文档要按库分开写，这件事本身就是这个决定的成本。
+如果只调用 `close` 就结束，overlay 的信息会留在内存里。所以 `unmount` 什么时候调用，得由使用者决定。官方文档也针对每个设计系统分别说明了应该在哪里调用 `unmount`。
 
-### 在 Provider 位置的渲染
+MUI 和 Mantine 只要在动画结束时触发的回调里调用就行，如果没有这样的回调，文档建议设置一个和动画时长相同的定时器。说明要按库分开写，这件事本身就是这种设计的成本。
 
-overlay 在 Provider 所在的位置渲染。因为不使用 portal，同一份代码也能在 React Native 上运行，这是优点。反过来说，在 `OverlayProvider` 之下提供的 context，在 overlay 内部是看不到的。打开依赖路由或表单 context 的模态框时，需要先确认这一点。
+### 在 Provider 位置渲染
 
-## 声明式这个词的范围
+overlay 会画在 `OverlayProvider` 的旁边。它不使用 portal，所以在 React Native 里同样的代码也能运行。代价是，在 `OverlayProvider` 内层提供的 context，在 overlay 里看不到。如果模态框依赖路由或表单的 context，要先确认这一点。
 
-写到这里，有一件事让笔者在意。笔者是以"声明式"来称呼这个接口开篇的，可 `overlay.openAsync(...)` 怎么看都是一次函数调用。
+## 声明式一词的范围
 
-先从定义说起。[React 官方文档](https://react.dev/learn/reacting-to-input-with-state)是这样划分两者的。
+我在文章开头把这个接口称为声明式，可 `overlay.openAsync(...)` 怎么看都是一个函数调用。
 
-> In React, you don't directly manipulate the UI--meaning you don't enable, disable, show, or hide components directly. Instead, you **declare what you want to show,** and React figures out how to update the UI.
+[React 官方文档](https://react.dev/learn/reacting-to-input-with-state)把声明式的方式解释为：不直接开关界面的各个部分，而是说出想要展示的内容，由 React 自己去更新。文档还打了个比方：命令式是给开车的人逐个指路，声明式是坐上出租车只说目的地。前面看到的 overlay-kit 也是这样。调用方只写一行，但内部在执行发出事件、dispatch 两次的流程。
 
-同一份文档举的比喻更鲜明。命令式是给开车的人一个路口一个路口地报路，声明式则是坐上出租车只说目的地。
+overlay-kit 的文档把用 `useState` 保存是否打开、在事件处理函数里切换的代码称为命令式。Toss 技术博客上[关于声明式代码的文章](https://toss.tech/article/frontend-declarative-code)范围更广，把抽象层次提高了的代码都称为声明式。
 
-**声明式的接口并不是消灭命令式的流程，而是把它挪到边界的另一侧，并给那条边界起个名字。** 前面看到的 overlay-kit 内部正是这样。调用处只有一行，而内部跑着发出事件、两次 dispatch 的流程。
+我决定把这个词收窄来用，意思是调用方不写关闭的代码。什么时候关闭、关闭期间留下什么，由模态框一侧决定，调用方只写要弹出什么、结果会拿到什么。
 
-那么来看各个项目把这个词用在哪里。overlay-kit 的文档把以往的方式称为命令式。它所指的是用 `useState` 持有开关标志、在事件处理器里翻转那个值的代码。相反，它称为声明式的，是把 overlay 当作状态的替代物来处理的那一侧。toss 技术博客的[关于声明式代码的文章](https://toss.tech/article/frontend-declarative-code)把这个词定义得更宽：声明式的代码就是抽象层级更高的代码，而把显示 overlay 这一行为抽象出来的 hook 就是一个例子。
-
-于是笔者决定把这个词收窄为“调用方不写关闭的代码”这个意思。什么时候关、关闭过程中留下什么，由 overlay 一侧决定；调用方只写显示什么，以及期望拿回什么结果。
-
-按这个标准来看，用 `useState` 持有 `isOpen` 的代码，和把打开的列表放在全局 store、由调用方来关闭的代码，站在同一边。只是存放位置不同，关闭的语句由调用方来写这一点是一样的。
+按这个标准看，用 `useState` 保存 `isOpen` 的代码，和把已打开列表放在全局 store、由调用方关闭的代码，属于同一边。只是保存的位置不同，关闭的代码都由调用方来写，这一点是一样的。
 
 ## 结语
 
-笔者在公司代码里改掉的，归根结底并不是存放位置。而是关闭的代码由谁来写。
+我在公司代码里改的，不是状态的保存位置，而是关闭的代码由谁来写。用全局 store 的时候，状态其实已经在组件之外了，但打开和关闭的代码依然在调用方。直到改成一行 `await`，关闭的代码才进入了模态框内部。
 
-即便在使用全局 store 的时期，状态也已经在组件之外了，但打开和关闭的语句依然留在调用处。换成一行 `await` 之后，那些语句才进到模态框内部。
+overlay-kit 到达同一个地方之后，又往前走了一步。它让你连要弹出什么都写在调用处。读起来很舒服，但相应地，模态框变成了函数，一旦存进去，外部就无法修改。用同一个 id 重新打开时新 JSX 被忽略，也是由此而来。
 
-overlay-kit 抵达了同一个位置之后又往前走了一步：把显示什么也写在调用处。笔者认为那个接口读起来很好。而在写这篇文章的过程中，笔者也弄明白了这一步的代价是什么。
+反过来，用字符串 key 来处理，模态框就成了数据，可以替换、更新、拆分代码，但调用方只知道一个名字。
 
-**那是把模态框当作函数还是当作数据的差别。** 在调用处写 JSX，controller 就成了闭包，而闭包一旦被存下来，其内容就无法从外部改变。用同一个 id 再次打开时新的 JSX 被忽略，正是从这个结构里来的。用字符串 key 来处理，模态框就变成了装在 store 里的值，可以替换、可以更新、可以代码分割，但调用方只会知道一个名字。
-
-笔者认为，在挑选库的时候，“喜欢这个接口”的感觉是个相当可靠的信号。但要把这种感觉究竟指向什么，用语言表述一次。若不表述，就分不清自己喜欢的是接口本身，还是使用这个库的人们的口碑。也建议读到这里的各位，针对现在正在用的库做一次这样的梳理。
+觉得一个接口用着顺手，这种感觉相当可靠。不过，这种感觉到底指的是什么，至少要用语言表达一次。希望你也对现在正在用的库试着这样做一次。
 
 :::ref
-- [docs] [overlay-kit 官方文档](https://overlay-kit.slash.page/)
 - [repo] [desko27/react-call](https://github.com/desko27/react-call)
 :::

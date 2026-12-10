@@ -3,31 +3,29 @@ emoji: 🛠️
 title: 'Reflexiones sobre la refactorización del segundo simulacro de Toss Frontend Fundamentals'
 seoTitle: "Refactorización del 2º simulacro de Toss Frontend"
 date: '2026-03-28'
+updatedAt: '2026-12-10'
 categories: frontend React refactorización
-description: "Refactorización de la app de reserva de salas del segundo simulacro de Toss Frontend Fundamentals: separación de componentes y lógica de dominio."
+description: "Dos días refactorizando una app de reserva de salas en Toss Frontend Fundamentals: en qué orden la dividí, cuándo abstraer y la URL como estado."
 keywords: "Toss Frontend Fundamentals, refactorización frontend, separación de componentes React, revisión de código, simulacro de Toss, diseño frontend"
 locale: es
 translationOf: '260328'
-sourceHash: 9a775ac75ba3b71bcf0885509ea05422d397921c11314f6143690d13ef55845c
+sourceHash: a2c135f05ba0e0ed877d7c888f7e6247511056604ee8c74a41900946d9867a60
 ---
 
-En este artículo quiero hablar de mi experiencia de refactorización al participar en el segundo simulacro de Toss Frontend Fundamentals.
+Pasé dos días refactorizando una app de reserva de salas de reuniones en el segundo simulacro de Frontend Fundamentals que publicó Toss. Dividí dos páginas, cada una con cientos de líneas metidas en un solo archivo, en este orden: código de servidor y utilidades, modelos de dominio y, por último, componentes. Este artículo explica por qué elegí ese orden y con qué criterio decidí hasta dónde abstraer.
 
-Como siempre me han interesado las revisiones de código y la refactorización, decidí afrontar este interesante ejercicio publicado por Toss bajo el formato de simulacro de Frontend Fundamentals. El ejercicio consistía en refactorizar una aplicación de reserva de salas de reuniones. También incluía tests, por lo que contaba con una red de seguridad para comprobar que ninguna funcionalidad se rompiera durante el proceso.
+Siempre me han interesado la revisión de código y la refactorización. El ejercicio consistía en recibir una app de reserva de salas y refactorizarla. Venía con tests, así que mientras hacía cambios podía comprobar al momento si había roto alguna funcionalidad.
 
-Al final, dediqué dos días a la refactorización y quiero resumir lo que aprendí durante el proceso.
+## El código a primera vista
 
+Al abrir el código, lo primero que leí fueron las especificaciones de los tests, porque los tests son el documento más honesto sobre lo que debe hacer la app. Repasé `App.easy.spec.tsx` y `App.hard.spec.tsx` para entender todos los requisitos.
 
-## El primer encuentro con el código
+En el código real, dos componentes llamaban la atención.
 
-Lo primero que hice al abrir el código fue leer las especificaciones de los tests. Los tests son la documentación que explica con mayor honestidad qué debe hacer una aplicación. Revisé `App.easy.spec.tsx` y `App.hard.spec.tsx` para comprender todos sus requisitos.
+- `ReservationStatusPage` tenía 385 líneas. La selección de fecha, la línea de tiempo, el tooltip con el detalle de la reserva, la lista de mis reservas y la cancelación estaban todos en un mismo archivo.
+- `RoomBookingPage` tenía unas 300 líneas. Los filtros, la lista de salas, la creación de reservas y la sincronización de parámetros de URL estaban todos enredados.
 
-Después examiné el código real y encontré dos componentes monolíticos.
-
-- `ReservationStatusPage` era un componente de 385 líneas que reunía en un único archivo la selección de fecha, la visualización de la línea temporal, el tooltip con los detalles de la reserva, la lista de mis reservas y la función de cancelación.
-- `RoomBookingPage` era un componente de unas 300 líneas en el que se entrelazaban los filtros, la lista de salas, la lógica de creación de reservas y la sincronización de los parámetros de la URL.
-
-Mientras leía el código, antes de decidir que «había que mejorarlo», me centré en clasificar sus características: qué partes contenían información de dominio, cuáles tenían carácter de utilidad y cuáles pertenecían exclusivamente a la capa de UI.
+Antes de arreglar nada, primero clasifiqué el código por su naturaleza. Separé el código con información de negocio, el código de tipo utilidad, el código que maneja estado del servidor y el código que solo dibuja la pantalla.
 
 ```typescript
 // 도메인 정보: 장비 라벨, 타임 슬롯 등 비즈니스 상수
@@ -46,59 +44,50 @@ const { data: reservations = [] } = useQuery(['reservations', date], () => getRe
 // UI + 비즈니스 로직 혼재: 필터링, 정렬, 충돌 감지가 JSX 사이에 산재
 ```
 
-Esta clasificación hizo que empezara a resultar evidente por dónde debía comenzar. Añadí comentarios breves en cada área del código para anotar posibles mejoras. (Me recordó a cuando entré en mi empresa actual y tuve que migrar un proyecto basado en jquery).
+Con el código dividido así, vi por dónde empezar. Dejé en comentarios notas sobre cómo mejorar cada área. (Me sentí parecido a cuando entré en mi empresa actual y estaba migrando un proyecto basado en jQuery)
 
-Entonces, ¿por dónde debía empezar?
+## Orden de la refactorización
 
+Decidí refactorizar en este orden.
 
-## Definir la estrategia de refactorización
-
-Decidí llevar a cabo la refactorización en el siguiente orden.
-
-1. **Gestión del código de servidor**: separar queries y mutations
+1. **Manejo del código de servidor**: separar queries y mutations
 2. **Separación de la lógica de dominio**: modelos Equipment, Room y Reservation
-3. **Declaración de tipos**: organizar el sistema de tipos a partir de los modelos de dominio
-4. **Separación de funciones de utilidad**: formato de fechas, cálculos de la línea temporal, etc.
-5. **Separación de la capa de UI**: dividir los componentes en unidades manejables según sus responsabilidades
-6. **Abstracción y separación de responsabilidades**: gestión de errores/carga y de query keys
+3. **Declaración de tipos**: ordenar un sistema de tipos basado en los modelos de dominio
+4. **Separación de funciones utilitarias**: formato de fechas, cálculo de la línea de tiempo, etc.
+5. **Separación de la capa de UI**: dividir los componentes por responsabilidad
+6. **Abstracción y separación de responsabilidades**: manejo de errores/carga, gestión de query keys
 
-Elegí este orden para avanzar desde el exterior hacia el interior siguiendo la dirección de las dependencias. Primero organizaría la infraestructura —código de servidor y utilidades—, después establecería los modelos de dominio y, por último, puliría la UI. Si separaba primero los componentes de UI, podía acabar trasladando entre varios componentes una lógica de dominio y un código de queries que todavía no estaban organizados.
+El orden es: primero ordenar el código de servidor y las utilidades, luego establecer los modelos de dominio y dejar la UI para el final. Si divides primero la UI, acabas llevando de un componente a otro lógica de dominio y código de queries que todavía no están ordenados. Si ordenas primero aquello de lo que depende el resto del código, eso no pasa.
 
-Con la estrategia definida, era hora de ponerla en práctica paso a paso.
+## Ordenar el código de servidor y las utilidades
 
+### Utilidad para mostrar fechas
 
-## Empezar por el código de servidor y las utilidades
-
-### Separar la utilidad de formato de fecha
-
-Lo primero que modifiqué fue la función `formatDate`, porque estaba definida inline por separado y de forma idéntica en ambas páginas.
+Lo primero que toqué fue `formatDate`. Las dos páginas tenían cada una su copia de la misma función.
 
 ```typescript
 // utils/formatYYYYMMDD.ts
 export function formatYYYYMMDD(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
-  const date = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${date}`;
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 ```
 
-Aunque era un cambio pequeño, tenía un significado importante como primer commit de la refactorización. Era una especie de calentamiento: empezar por la parte más independiente y con menos efectos secundarios para comprobar que los tests siguieran pasando.
+Era un cambio pequeño, pero tenía sentido como primer commit. Era un calentamiento: arreglar primero el sitio con menos impacto en el resto del código y comprobar que los tests seguían pasando.
 
-### Separar los hooks de React Query
+### Hooks de React Query
 
-A continuación, extraje a archivos independientes las llamadas a `useQuery` y `useMutation` que estaban escritas directamente dentro de los componentes. Utilicé el patrón `queryOptions` para convertir la configuración de las queries en unidades reutilizables.
+Después saqué a archivos aparte las llamadas a `useQuery` y `useMutation` que estaban dentro de los componentes. Usé `queryOptions` para que la configuración de las queries se pudiera reutilizar.
 
-Durante este proceso también definí de forma explícita los tipos de respuesta de la API que se encontraban en `remotes.ts`. Los tipos que antes se propagaban como `any` pasaron a estar claramente definidos como `GetRoomsResponse`, `GetReservationsResponse`, etc.
-
-Una vez organizada la capa de infraestructura, podía centrarme en los modelos de dominio.
-
+En ese momento también definí los tipos de respuesta de la API en `remotes.ts`. Valores que circulaban como `any` pasaron a tener tipos como `GetRoomsResponse` y `GetReservationsResponse`.
 
 ## Separar los modelos de dominio
 
-El punto de inflexión más importante de la refactorización fue **separar los modelos de dominio en un directorio `models/` independiente**.
+El punto de inflexión más importante de la refactorización fue sacar los modelos de dominio al directorio `models/`.
 
-En el código original, constantes de negocio como `EQUIPMENT_LABELS` y `TIME_SLOTS` estaban declaradas al principio de los archivos de componentes. Los tipos de `Room` y `Reservation` solo existían en el handler del servidor (`_tosslib/server/types.ts`) y, en el código del cliente, se utilizaban prácticamente como `any`.
+Al principio, constantes de negocio como `EQUIPMENT_LABELS` y `TIME_SLOTS` estaban en la parte de arriba de los archivos de componentes. Los tipos de `Room` y `Reservation` solo existían en el manejador del servidor (`_tosslib/server/types.ts`), y en el código del cliente se usaban casi como `any`.
 
 ```ts
 // models/equipment.ts
@@ -131,16 +120,13 @@ export interface Reservation {
 }
 ```
 
-¿Por qué es importante separar los modelos de dominio? Cuando la lógica de negocio depende de un componente de UI, para modificarla también hay que revisar la lógica de renderizado del componente. En cambio, si reside de forma independiente en el directorio `models/`, las reglas de negocio pueden modificarse por separado de la UI. Por supuesto, una separación perfecta es difícil de lograr en la práctica, pero como mínimo hay que crear una estructura que permita predecir que «esta lógica estará aquí».
+Cuando la lógica de negocio está dentro de un componente, incluso para cambiar una regla hay que leer también el código de renderizado. Si está aparte en `models/`, puedes cambiar solo la regla sin tocar la pantalla. Separarla del todo es difícil, pero al menos hay que construir una estructura en la que puedas ir a buscar pensando "esta lógica estará aquí".
 
-Una vez separados los modelos de dominio, ¿hasta qué punto podía aligerarse la UI?
-
-
-## Descomponer los componentes
+## Dividir los componentes
 
 ### ReservationStatusPage
 
-Este fue el commit que produjo el cambio más drástico y también el que más tiempo me llevó. Dividí el componente monolítico de 385 líneas de la siguiente manera.
+Fue la tarea que más tiempo llevó y la que más cambió. Dividí el componente de 385 líneas así.
 
 ```
 ReservationStatusPage/
@@ -151,13 +137,13 @@ ReservationStatusPage/
     └── MyReservation.tsx        # 내 예약 목록 + 취소
 ```
 
-El criterio para separar cada parte fue «¿tiene este código sentido de manera independiente?». Visualizar la línea temporal es una responsabilidad independiente que recibe los datos de las reservas de una fecha y dibuja una cuadrícula. Consultar y cancelar las reservas del usuario también lo es. No había ningún motivo para que estuvieran en el mismo archivo.
+El criterio fue "¿este código tiene sentido por sí solo?". La línea de tiempo recibe las reservas por fecha y dibuja una cuadrícula, y la lista de mis reservas carga y cancela las reservas del usuario. No había razón para que estuvieran en el mismo archivo.
 
-Después de la separación, `index.tsx` quedó limitado al papel de **orquestador (orchestrator)**. Se encargaba de gestionar el estado, mostrar mensajes y componer los subcomponentes, mientras que delegaba en ellos el fetching de datos y los detalles de renderizado.
+Después de dividirlo, `index.tsx` solo combina los componentes hijos y gestiona el estado y los mensajes. Cargar y dibujar los datos es trabajo de los componentes hijos.
 
 ### RoomBookingPage
 
-Dividí la página de reservas siguiendo el mismo principio.
+La página de reservas la dividí con el mismo criterio.
 
 ```
 RoomBookingPage/
@@ -169,20 +155,17 @@ RoomBookingPage/
     └── useBookingParams.ts      # URL searchParams 기반 상태 관리
 ```
 
-Durante el proceso tomé una decisión interesante. Al principio intenté introducir `react-hook-form` + `zod` para validar el formulario. Sin embargo, finalmente los eliminé y los sustituí por el hook personalizado `useBookingParams`. Más adelante explicaré esta decisión con mayor detalle.
+Al principio añadí validación de formularios con `react-hook-form` y `zod`, pero al final los quité y lo cambié por un hook propio, `useBookingParams`. Explico el motivo más abajo.
 
-Llegados a este punto, surge una pregunta de forma natural: ¿hasta dónde debemos abstraer?
+## Hasta dónde abstraer
 
+Fue lo que más me hizo pensar en este simulacro.
 
-## El nivel adecuado de abstracción
+### Nombres para las funciones de condición
 
-Esta fue la parte sobre la que más reflexioné durante el simulacro.
+Para decidir si una sala se puede reservar hay que mirar cuatro condiciones: si caben los asistentes, si tiene el equipamiento necesario, si está en la planta preferida y si el horario no se solapa. En el original, todas estas condiciones estaban en un solo callback de `filter`.
 
-### ¿Hasta qué punto conviene descomponer las condiciones anidadas?
-
-La lógica que determina si una sala se puede reservar combina varias condiciones: si la capacidad es suficiente, si cuenta con el equipamiento necesario, si está en la planta preferida y si existe un solapamiento horario. En el código original, todas ellas estaban escritas inline dentro de un único callback de `filter`.
-
-Al extraer esta lógica a `models/roomFilter.ts`, separé cada condición en una función con nombre.
+Al moverlo a `models/roomFilter.ts`, separé cada condición en una función con nombre.
 
 ```typescript
 const isEnoughCapacity = (room: Room, attendees: number) => room.capacity >= attendees;
@@ -208,13 +191,13 @@ export function filterAvailableRooms(rooms: Room[], reservations: Reservation[],
 }
 ```
 
-**Solo separé en funciones aquello que podía recibir un nombre claro.** Nombres como `isEnoughCapacity` y `hasRequiredEquipment` permiten predecir qué hace cada función sin mirar su implementación. Si el nombre tuviera que ser ambiguo, como `processRoomConditions`, la abstracción podría aumentar la carga cognitiva de quien lee el código.
+**Solo saqué una función cuando podía tener un nombre claro.** Con `isEnoughCapacity` y `hasRequiredEquipment` se sabe qué hacen sin mirar la implementación. En cambio, si el nombre va a quedar inevitablemente vago, como `processRoomConditions`, esa función solo añade carga a quien lee. En ese caso se lee mejor si se deja el código dentro.
 
-Esto no significa, por supuesto, que sea la única respuesta correcta. Mi criterio fue «¿se puede predecir el comportamiento con solo leer el nombre de la función?». Si es así, merece la pena abstraer; si no, dejarlo inline puede favorecer la legibilidad.
+No quiero decir que esta sea la respuesta correcta. Mi criterio era "¿puedes predecir el comportamiento solo con el nombre de esta función?".
 
-### searchParams frente al estado del formulario
+### searchParams y el estado del formulario
 
-También reflexioné bastante sobre dónde debía residir el estado de los filtros de reserva. En el código original, cada valor se gestionaba mediante `useState` y se sincronizaba con los searchParams de la URL mediante `useEffect`.
+También pensé mucho dónde guardar el estado de los filtros. El original tenía un `useState` por cada valor de filtro y los sincronizaba con los searchParams de la URL mediante `useEffect`.
 
 ```typescript
 // 원본: useState + useEffect 동기화 방식
@@ -231,7 +214,7 @@ useEffect(() => {
 }, [date, startTime, endTime, ...]);
 ```
 
-Primero probé a introducir `react-hook-form` + `zod` para gestionarlos como un formulario. Sin embargo, finalmente los eliminé y los sustituí por el hook `useBookingParams`, que utiliza los searchParams como **única fuente de verdad (Single Source of Truth)**.
+Al principio probé a gestionarlo como un formulario con `react-hook-form` y `zod`. Al final lo quité y lo cambié por un hook `useBookingParams` que usa solo los searchParams como estado.
 
 ```typescript
 // useBookingParams: searchParams가 곧 상태
@@ -255,18 +238,17 @@ export function useBookingParams() {
 }
 ```
 
-El motivo de esta decisión fue considerar que «no conviene que estos estados evolucionen por separado». Si tanto `useState` como `searchParams` mantienen su propio estado, pueden producirse discrepancias según el momento de la sincronización. En cambio, si solo se utilizan los searchParams como estado, la URL pasa a ser el estado de la aplicación y el problema de sincronización desaparece por completo. Además, si el usuario comparte la URL, se puede reproducir el mismo estado de los filtros.
+El motivo es que, si guardas el mismo valor en dos sitios, tarde o temprano se desajustan. Si `useState` y los searchParams tienen cada uno su propio estado, pueden diferir según cuándo se sincronicen. Si usas solo los searchParams, la URL es el estado, así que no hay nada que sincronizar. Además, al compartir la URL se abren los mismos filtros tal cual.
 
-Encontré reflexiones similares en los artículos de otros participantes: «unifiqué los searchParams de la URL como única fuente de verdad» y «opté por agrupar las props individuales de los filtros en un único objeto `filter`». Aunque las soluciones se expresaban de forma distinta, partían del mismo diagnóstico: «los estados dispersos deben agruparse bajo un solo concepto».
+En las crónicas de otros participantes vi preocupaciones parecidas. Hubo quien hizo de la URL el único estado, y quien agrupó las props de filtro dispersas en un solo objeto `filter`. Los métodos eran distintos, pero la idea de que hay que reunir el estado disperso en un solo lugar era la misma.
 
-
-## Estabilidad
+## Manejo de errores y carga
 
 ### Suspense y ErrorBoundary
 
-Una vez definida la estructura de los componentes, añadí la gestión de errores y estados de carga. El orden es importante porque solo se puede decidir dónde establecer un Boundary después de definir el árbol de componentes.
+Añadí el manejo de errores y de carga después de fijar la estructura de componentes, porque dónde poner los límites solo se sabe cuando el árbol de componentes está decidido.
 
-Utilicé la librería `react-error-boundary` para envolver cada unidad independiente de fetching de datos con `ErrorBoundary` y `Suspense`. Aunque falle la línea temporal, la lista de mis reservas debe seguir mostrándose con normalidad, y viceversa.
+Con `react-error-boundary`, envolví en `ErrorBoundary` y `Suspense` cada zona que carga sus propios datos. Si la línea de tiempo falla, la lista de mis reservas debe seguir viéndose, y al revés también.
 
 ```tsx
 {/* 각 영역이 독립적으로 에러/로딩을 처리 */}
@@ -283,11 +265,11 @@ Utilicé la librería `react-error-boundary` para envolver cada unidad independi
 </ErrorBoundary>
 ```
 
-### Gestión centralizada de las query keys
+### Gestión de query keys
 
-Al separar los hooks de las queries durante la refactorización, surgió el problema de que las query keys quedaron dispersas en varios archivos. Esto dificultaba saber qué key debía utilizarse para la invalidation dentro del `onSuccess` de una mutation.
+Al ir separando los hooks de queries, las query keys se dispersaron por varios archivos. Se volvió difícil encontrar qué caché de qué key había que invalidar después de crear o cancelar una reserva.
 
-Introduje `@lukemorales/query-key-factory` para gestionar las query keys de forma centralizada.
+Así que pasé a gestionar las query keys en un solo lugar con `@lukemorales/query-key-factory`.
 
 ```typescript
 // queries/queryKeys.ts
@@ -301,39 +283,30 @@ export const reservationKeys = createQueryKeys('reservations', {
 });
 ```
 
-Así se pueden utilizar con la forma `useSuspenseQueries({ queries: [roomKeys.list, reservationKeys.list(date)] })`, de modo que la query key y la función de fetching siempre se desplazan juntas. También extraje las rutas como constantes `PATHS` para eliminar strings hardcodeados.
+Ahora, escribiendo algo como `useSuspenseQueries({ queries: [roomKeys.list, reservationKeys.list(date)] })`, la query key y la función que carga los datos van siempre juntas. También saqué las rutas a una constante `PATHS` para no escribir las cadenas directamente.
 
+## Qué buscaba el ejercicio
 
-## ¿Cuál era la intención de quienes diseñaron el ejercicio?
+Al terminar la refactorización, pensé en qué quería ver este simulacro.
 
-Después de terminar la refactorización, tomé cierta distancia y reflexioné: ¿qué pretendía evaluar este simulacro?
+Las crónicas de otros participantes compartían una frase: "El código no se lee, se predice". La gente no interpreta el código línea por línea; lo lee prediciendo lo que viene a partir de patrones acumulados con la experiencia. Cuando esa predicción falla, leer se vuelve mucho más difícil de golpe.
 
-Al leer los artículos de otros participantes, descubrí un punto en común interesante. En casi todos aparecía la frase «el código no se lee, se predice». Nuestro cerebro no interpreta el código línea por línea, sino que lo lee anticipándose a partir de los patrones acumulados mediante la experiencia. Cuando esas predicciones fallan, la carga cognitiva aumenta drásticamente.
+Visto así, creo que lo que quería ver este simulacro era, más que la habilidad de programar, lo predecible que puedes hacer el código que leerán tus compañeros. (Leer la mente de quien pone el examen y de los compañeros quizá sea la verdadera habilidad de un ingeniero de software)
 
-Desde esta perspectiva, el simulacro no evalúa simplemente la capacidad de programar, sino la capacidad de colaborar: «¿hasta qué punto puedes hacer que el código que leerán tus compañeros sea predecible?». (Tal vez la auténtica habilidad de un ingeniero de software sea leer la mente tanto de quienes diseñan el ejercicio como de sus compañeros).
+También me identifiqué con crónicas que decían "entender código que escribió otra persona no es fácil" y "diseñar primero la interfaz es importante, pero ante un código existente enorme ese enfoque puede tambalearse". A mí me pasó lo mismo. Ante código que ya funciona, dan ganas de justificar su estructura con un "¿para qué cambiarlo?". Pero esta vez tuve que ir más allá de esa idea y juzgar según lo rápido que otra persona podría entender este código al leerlo.
 
-Al revisar las experiencias de otros participantes, me identifiqué con ideas como «no es fácil entender el código que ha escrito otra persona» y «es importante diseñar primero la interfaz, pero ese enfoque puede tambalearse ante una gran base de código existente». Yo también viví algo parecido. Cuando el código existente ya funciona, surge la tentación de justificar su estructura: «Si ya funciona, ¿para qué cambiarlo?». Sin embargo, en el simulacro había que superar precisamente esa tentación y evaluar con el criterio de «con qué rapidez podría entender este código otra persona y si uno es capaz de analizar y resolver el problema con su propio criterio».
+## Lo que aprendí
 
+En resumen, tres cosas.
 
-## Lo que aprendí de la refactorización
+- **Orden**: ordenar primero aquello de lo que depende el resto del código (código de servidor, utilidades, modelos de dominio) hizo que, al dividir los componentes, quedara claro de qué dependía cada uno.
+- **Abstracción**: si el nombre explica el comportamiento, sácalo a una función; si el nombre queda vago, déjalo.
+- **Dónde vive el estado**: el estado que tiene que moverse junto va en un solo lugar. Usar solo los searchParams es mejor que sincronizar `useState` con los searchParams.
 
-### Orden de la refactorización
+## Cierre
 
-El orden de la refactorización determina el resultado. Avanzar desde el exterior —la infraestructura— hacia el interior —la UI— fue la ruta más segura para evitar enredos a mitad del proceso. Al dividir los componentes después de organizar las utilidades y los modelos de dominio, las dependencias de cada componente quedaron claras.
+Al terminar el ejercicio, lo comenté con dos compañeros. En la conversación salieron cosas que no veía yo solo. Cuando a una elección que yo había dado por obvia le llegó un "¿por qué lo hiciste así?", vi huecos en mi criterio de los que no era consciente.
 
-### Criterio de abstracción
+Es cierto que la IA reduce mucho el tiempo de escribir y revisar código. Aun así, experiencias como esta son la razón por la que creo que la revisión de código y las reuniones diarias siguen siendo importantes. La IA puede comprobar si el código es correcto, pero quien te señala "este es el punto de vista que se te escapó" es un compañero que comparte el mismo contexto.
 
-El criterio para abstraer es el «nombre». Si al extraer algo a una función o variable su nombre puede explicar el comportamiento, merece la pena abstraerlo. Si el nombre será inevitablemente ambiguo, dejarlo inline puede ser una opción mejor.
-
-### Ubicación del estado
-
-La ubicación del estado es la arquitectura. Los estados que deben evolucionar juntos tienen que residir en el mismo lugar. Desde un punto de vista estructural, es más sano utilizar únicamente los searchParams como fuente de verdad que sincronizar `useState` con `searchParams`.
-
-
-## Conclusión
-
-Después de terminar el ejercicio, conversé con dos compañeros. Al hablar y desarrollar mis ideas empezaron a surgir aspectos que no había visto mientras examinaba el código en solitario. En cuanto alguien pregunta «¿por qué lo hiciste así?» sobre una decisión estructural que yo había dado por sentada, aparecieron lagunas de criterio de las que no era consciente.
-
-Es cierto que la IA está reduciendo mucho el tiempo necesario para escribir y revisar código. Aun así, experiencias como esta son la razón por la que sigo considerando importantes las revisiones de código y las reuniones diarias. La IA puede comprobar la coherencia del código, pero señalar «esta es la perspectiva que has pasado por alto» sigue siendo responsabilidad de un compañero que comparte el mismo contexto. Descubrir lo que yo no había visto y estabilizar el producto gracias a ese descubrimiento: ¿no es esa la esencia de la colaboración?
-
-No existe una única respuesta correcta al escribir código mientras resolvemos un problema. Otros participantes que hicieron el mismo simulacro eligieron caminos distintos, cada uno con sus propios motivos. **Lo importante es poder explicar «por qué está escrito así».** Recomiendo a quienes lean este artículo que, al menos una vez, observen su código desde la perspectiva de alguien que lo ve por primera vez. Esa mirada puede convertirse en el criterio más poderoso para determinar la calidad del código.
+No hay una única respuesta correcta al escribir código. Los demás participantes que hicieron el mismo simulacro eligieron cada uno un camino distinto, y cada uno tenía sus motivos. **Lo importante es si puedes explicar "por qué lo escribiste así".** Te animo a que tú también leas tu propio código al menos una vez con los ojos de alguien que lo ve por primera vez.

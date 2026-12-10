@@ -3,79 +3,77 @@ emoji: 🧬
 title: "La diferencia entre LZ77 y LZ78"
 seoTitle: "LZ77 vs LZ78: ventana deslizante, diccionario y DEFLATE"
 date: "2024-07-01"
-updatedAt: "2026-10-08"
+updatedAt: "2026-12-10"
 categories: curiosidades software
-description: "Cómo difieren LZ77 y LZ78 al manejar su diccionario y al olvidar lo antiguo, y cómo DEFLATE, ZIP, GZIP y Zstd descienden de la familia LZ77."
-keywords: "LZ77, LZ78, LZ77 vs LZ78, algoritmo LZ77, compresión con ventana deslizante, LZW, cómo funciona DEFLATE, compresión basada en diccionario"
+description: "LZ77 y LZ78 cambian repeticiones por referencias cortas. Comprimimos la misma cadena con ambos para ver qué los separa y por qué zip y gzip vienen de LZ77."
+keywords: "LZ77, LZ78, diferencia LZ77 LZ78, algoritmo LZ77, compresión sliding window, LZW, cómo funciona DEFLATE, compresión basada en diccionario"
 locale: es
 translationOf: '240701'
-sourceHash: 015620bdc558e6e324af71f227b35d70d29b008d3588c5045a2e5a5a57c4efbb
+sourceHash: b647ac2e9b3a1349ab99a9223479d4270f79fe4f7f12fd0140eee37821316357
 ---
 
-En este artículo quiero hablar de en qué se diferencian LZ77 y LZ78.
+LZ77 y LZ78 reducen el tamaño de los datos cambiando los fragmentos repetidos por una referencia corta que dice "eso que vimos antes". La diferencia está en dónde guardan "lo que vimos antes". LZ77 usa como diccionario, tal cual, los datos por los que acaba de pasar. LZ78 numera cada fragmento que ve y lo guarda aparte.
 
-Este artículo es para desarrolladores que usan herramientas como zip, gzip o zstd y se han preguntado cómo funciona la compresión basada en diccionario que llevan dentro. Al terminar, podrás explicar en qué se diferencian ambos algoritmos al manejar su diccionario y de cuál de los dos descienden los compresores dominantes actuales.
+Este artículo explica esa diferencia comprimiendo la misma cadena de las dos maneras. También explica por qué zip, gzip y zstd, los formatos que usamos hoy, salieron todos del lado de LZ77.
 
-Si se comparan formatos para comprimir artefactos de compilación, tarde o temprano se acaba remontando a estos dos algoritmos.
+Cuando comparas en qué formato comprimir los artefactos de build, acabas remontándote a estos dos algoritmos. Por eso quiero dejarlos ordenados por separado.
 
-## Compresión basada en diccionarios
+## Compresión basada en diccionario
 
-La compresión sin pérdida permite reconstruir los datos originales a la perfección. A diferencia de la compresión con pérdida, habitual en imágenes y audio, el resultado descomprimido no difiere del original ni en un solo bit. Cuando la integridad es esencial, como ocurre con el código fuente o los artefactos de compilación, hay que utilizar compresión sin pérdida.
+La compresión sin pérdida es la que, al descomprimir, devuelve exactamente el original, sin un solo bit distinto. Las imágenes y el audio aguantan que se emborronen un poco, así que usan compresión con pérdida. El código fuente y los artefactos de build no admiten ni un carácter distinto, así que usan compresión sin pérdida.
 
-Su idea central consiste en aprovechar la redundancia estadística presente en los datos. Si sustituimos patrones repetidos por representaciones más cortas, reducimos el tamaño total.
+La compresión sin pérdida reduce el tamaño buscando las partes que se repiten dentro de los datos y escribiéndolas de forma más corta. La familia más usada de este tipo es la compresión basada en diccionario.
 
-Entre estas técnicas, los métodos **basados en diccionarios (Dictionary-Based)** forman una familia muy extendida. Aquí, el diccionario es el mecanismo que permite volver a señalar datos ya vistos. Que ese mecanismo sean los propios datos ya recorridos o una lista construida aparte es lo que separa a LZ77 de LZ78.
+Por ejemplo, si la palabra "Linux" aparece 100 veces, a partir de la segunda no vuelves a escribir la palabra, sino una referencia corta que apunta a "ese fragmento que vimos antes". Si la referencia es más corta que la palabra original, el conjunto se hace más pequeño. El lugar que permite volver a encontrar los fragmentos vistos se llama diccionario.
 
-LZ77, propuesto por Jacob Ziv y Abraham Lempel en un [artículo](https://doi.org/10.1109/TIT.1977.1055714) de 1977 en IEEE Transactions on Information Theory, y LZ78, del [artículo que ambos publicaron al año siguiente](https://doi.org/10.1109/TIT.1978.1055934), son los antepasados de esta familia. “LZ” toma una letra de cada apellido. Los algoritmos posteriores basados en diccionarios, como DEFLATE, LZMA, LZ4 y Zstd, descienden de ellos.
+Jacob Ziv y Abraham Lempel propusieron este enfoque por primera vez en un [artículo](https://doi.org/10.1109/TIT.1977.1055714) de 1977 (LZ77) y, al año siguiente, presentaron otro método en un [segundo artículo](https://doi.org/10.1109/TIT.1978.1055934) (LZ78). LZ viene de las iniciales de sus apellidos. DEFLATE, LZMA, LZ4 y Zstd, que llegaron después, partieron todos de estos dos algoritmos.
 
-Pensemos en un ejemplo sencillo. Si la palabra “Linux” se repite cien veces, a partir de la segunda aparición se escribe, en lugar del texto original, una referencia corta que apunta a “ese fragmento visto antes”. Si la referencia es más corta que el original, el tamaño total se reduce.
+## La sliding window de LZ77
 
-Entonces, ¿en qué se diferencian exactamente LZ77 y LZ78?
+LZ77 no construye un diccionario aparte. Usa como diccionario, tal cual, un tramo fijo de los datos que acaba de comprimir. Ese tramo se llama sliding window (ventana deslizante), porque la ventana avanza tanto como los datos procesados.
 
-## LZ77: el método de la ventana deslizante
+El compresor busca si la parte que va a comprimir ya apareció en algún lugar dentro de la ventana. Si es así, sustituye esa parte por tres valores: (distancia, longitud, siguiente carácter). Significa: retrocede tantos caracteres, copia tantos y luego añade este carácter.
 
-LZ77 no crea un diccionario explícito independiente. Usa una región del propio flujo de entrada como diccionario. Esa región se llama **ventana deslizante** porque se desplaza hacia delante tanto como se ha procesado.
+Al comprimir `"banana_banana"` de esta forma salen cinco tokens.
 
-La ventana se divide en dos zonas.
+```text
+(0,0,b) (0,0,a) (0,0,n) (2,3,_) (7,5,a)
+```
 
-- **Búfer de búsqueda (Search Buffer)**: datos ya procesados. Cumple el papel de diccionario.
-- **Búfer de anticipación (Look-ahead Buffer)**: datos aún no procesados que se comprimirán a continuación.
+Los tres primeros son caracteres vistos por primera vez, así que no hay nada que copiar y solo contienen el carácter. El segundo `"banana"` se resuelve con un solo token, el último, `(7,5,a)`. Significa "retrocede 7 caracteres, copia 5 y añade `a`". No copia los seis caracteres porque el código de ejemplo de este artículo está escrito para dejar siempre el último carácter de la entrada en la posición de "siguiente carácter".
 
-El algoritmo busca si el comienzo del búfer de anticipación ya apareció en alguna parte del búfer de búsqueda. Si encuentra el mismo patrón, codifica la coincidencia como una tupla (distancia, longitud, carácter siguiente). La distancia indica cuántos caracteres hay que retroceder para llegar al inicio de la coincidencia y la longitud, cuántos caracteres abarca. El artículo original registraba el primer valor como una posición dentro del búfer; las implementaciones actuales registran la misma información como una distancia.
-
-Por ejemplo, si comprimimos la cadena `"banana_banana"` con el codificador didáctico incluido más adelante en este artículo, salen cinco tokens LZ77: `(0,0,b)` `(0,0,a)` `(0,0,n)` `(2,3,_)` `(7,5,a)`. Los tres primeros son caracteres vistos por primera vez, así que solo llevan el carácter siguiente, sin coincidencia.
-
-El segundo `"banana"` se resuelve con un único token, el último, `(7,5,a)`. Significa “retrocede siete caracteres, copia cinco y añade `a`”. No copia los seis caracteres porque este codificador siempre deja el último carácter de la entrada en la posición del carácter siguiente.
-
-En `(2,3,_)`, la longitud 3 es mayor que la distancia 2. Con `ban` ya escrito, el decodificador empieza a copiar desde la `a` situada dos caracteres atrás y, al copiar el tercer carácter, vuelve a leer la `a` que acaba de escribir. Así sale `ana` y después se añade `_`. Seguido carácter a carácter, queda así.
+`(2,3,_)` parece un poco raro. Dice retroceder 2 caracteres y copiar 3, pero 2 caracteres atrás solo hay 2 caracteres. Aun así funciona. La copia se hace carácter a carácter, así que al copiar el tercero se vuelve a leer el carácter que se acaba de copiar.
 
 | Paso | Carácter leído | Salida |
 |---|---|---|
-| Inicio | ninguno | `ban` |
-| Copia 1 | 2.º carácter, `a` | `bana` |
-| Copia 2 | 3.º carácter, `n` | `banan` |
-| Copia 3 | 4.º carácter, `a` (escrito en la copia 1) | `banana` |
-| Carácter siguiente | `_` del token | `banana_` |
+| Inicio | Ninguno | `ban` |
+| Copia 1 | La `a` de 2 caracteres atrás | `bana` |
+| Copia 2 | La `n` de 2 caracteres atrás | `banan` |
+| Copia 3 | La `a` escrita en la copia 1 | `banana` |
+| Siguiente carácter | El `_` del token | `banana_` |
 
-[RFC 1951](https://www.rfc-editor.org/rfc/rfc1951) especifica el mismo comportamiento: si los dos últimos bytes son X e Y, `<length = 5, distance = 2>` añade X,Y,X,Y,X. Esto es posible porque el diccionario son los datos que se acaban de restaurar.
+LZ77 no envía el diccionario por separado. El lado que descomprime también construye por sí mismo la misma ventana a medida que descomprime desde el principio. El diccionario son, sin más, los datos que acaba de descomprimir.
 
-En este método **el diccionario no se guarda ni se transmite por separado.** El decodificador reconstruye por sí mismo el búfer de búsqueda mientras descomprime, de modo que el diccionario queda implícito en los propios datos. Como las referencias apuntan a datos anteriores, la descompresión avanza, en principio, en orden desde el comienzo.
+A cambio, la distancia a la que puede apuntar una referencia tiene un límite. DEFLATE, que usan zip y gzip, solo puede apuntar hasta 32KB atrás según el [RFC 1951](https://www.rfc-editor.org/rfc/rfc1951). Una ventana grande capta repeticiones más alejadas y hace la salida más pequeña, pero usa más memoria y tiene más candidatos que revisar, así que suele ser más lenta.
 
-Sin embargo, las referencias solo alcanzan hasta donde llega la ventana. RFC 1951 limita las referencias de DEFLATE a un máximo de 32K bytes hacia atrás. El `Z_FULL_FLUSH` de zlib reinicia el estado de compresión para que la descompresión pueda reanudarse desde ese punto si los datos comprimidos anteriores se dañaron o si se necesita acceso aleatorio. [zlib.h](https://github.com/madler/zlib/blob/v1.3.1/zlib.h) advierte que usarlo con demasiada frecuencia puede degradar seriamente la compresión.
+## El diccionario explícito de LZ78
 
-El tamaño de la ventana mantiene una relación directa de compromiso con la tasa de compresión. Una ventana mayor puede referirse a patrones más lejanos y comprime mejor, pero usa más memoria y, como hay más candidatos que revisar, la búsqueda de coincidencias suele volverse más lenta.
+LZ78 construye un diccionario aparte en lugar de una ventana. Da un número a cada fragmento que ha visto, lo mete en el diccionario y, cuando el mismo fragmento vuelve a aparecer, lo sustituye por ese número.
 
-## LZ78: un diccionario explícito
+Un token tiene dos valores: (número de diccionario, siguiente carácter). El compresor busca la entrada del diccionario que coincide en mayor longitud y emite su número y el carácter inmediatamente siguiente. Después añade "entrada coincidente + siguiente carácter" al diccionario como entrada nueva. Así el diccionario crece de carácter en carácter.
 
-A diferencia de LZ77, LZ78 construye un diccionario explícito durante la compresión. No utiliza una ventana deslizante. Guarda los patrones observados como entradas indexadas y sustituye las repeticiones posteriores por sus índices.
+Al comprimir la misma `"banana_banana"` con LZ78 salen ocho tokens, y en el diccionario se acumulan siete entradas.
 
-LZ78 produce etiquetas con la forma (índice del diccionario, carácter siguiente). El codificador busca la entrada más larga que coincida, emite su índice junto al carácter que rompe la coincidencia y añade “la entrada coincidente más el nuevo carácter” como otra entrada. El diccionario crece gradualmente durante el proceso.
+```text
+토큰 (0,b) (0,a) (0,n) (2,n) (2,_) (1,a) (3,a) (7,)
+사전 1:b 2:a 3:n 4:an 5:a_ 6:ba 7:na
+```
 
-Si comprimimos el mismo `"banana_banana"` con LZ78, salen ocho tokens y el diccionario acumula siete entradas. Los tokens son `(0,b)` `(0,a)` `(0,n)` `(2,n)` `(2,_)` `(1,a)` `(3,a)` `(7,)`, y el diccionario es `1:b` `2:a` `3:n` `4:an` `5:a_` `6:ba` `7:na`. El segundo `"banana"` se divide en tres tokens que producen `ba`, `na` y `na`. Es la parte que LZ77 resolvió con un solo token.
+El segundo `"banana"` se divide en tres tokens: `ba`, `na`, `na`. Es la parte que LZ77 resolvió con un solo token. Como las entradas del diccionario solo se alargan un carácter cada vez, hay que ver la misma palabra varias veces para que exista una entrada larga. El último, `(7,)`, es el caso en que la entrada ha terminado y no queda siguiente carácter que añadir.
 
-Una entrada del diccionario de LZ78 crece solo un carácter cada vez, así que solo aparece una entrada larga después de ver la misma palabra varias veces. El último token, `(7,)`, es el caso en que la entrada termina y no hay carácter siguiente. Este codificador no empaqueta los tokens en bits, por lo que el número de tokens no sirve para comparar tasas de compresión.
+LZ78 tampoco envía el diccionario. El lado que descomprime añade entradas en el mismo orden que el compresor mientras lee los tokens, así que se reconstruye el mismo diccionario.
 
-Ambas secuencias de tokens se pueden reproducir con el código siguiente. Es el resultado de guardarlo en un archivo y ejecutar `node lz.mjs` el 2026-10-08 en macOS 26.6.2 con Node v24.16.0.
+Puedes generar tú mismo los tokens de arriba con el código de abajo. Guárdalo en un archivo y ejecútalo con `node`. Los dos decodificadores reciben solo los tokens, no el diccionario.
 
 ```js
 // LZ77: (거리, 길이, 다음 문자). 가장 긴 일치를 고르고, 겹친 복사를 허용한다
@@ -149,40 +147,37 @@ LZ78 (0,b) (0,a) (0,n) (2,n) (2,_) (1,a) (3,a) (7,) true
 사전 1:b 2:a 3:n 4:an 5:a_ 6:ba 7:na
 ```
 
-## Dónde se separan los dos
+Este código no empaqueta los tokens en bits, así que no se puede comparar la tasa de compresión de los dos métodos por el número de tokens.
 
-Los dos decodificadores del código reciben solo tokens. Eso significa que LZ78 tampoco transmite su diccionario. El decodificador lee los tokens y añade entradas en el mismo orden que el codificador, así que se reconstruye el mismo diccionario.
+## Cómo olvidan lo antiguo
 
-No transmitir el diccionario es algo que comparten ambos algoritmos; donde se separan es en **cómo olvidan el contenido antiguo**. La ventana de LZ77 avanza y olvida los datos viejos por sí sola. El diccionario de LZ78 sigue creciendo si se deja como está. El artículo original lo vaciaba por completo cada vez que terminaba un bloque de longitud fija, y las implementaciones reales limitan su tamaño y, cuando se llena, lo congelan, lo vacían o reutilizan algunas entradas.
+En no enviar el diccionario, los dos métodos coinciden. Donde se separan es en cómo olvidan el contenido antiguo.
 
-La variante más conocida de LZ78 es **LZW** (Lempel-Ziv-Welch). Terry Welch publicó esta mejora en 1984, y se utilizó en el formato GIF y en la utilidad Unix `compress`, cuya extensión es `.Z`.
+La ventana de LZ77 olvida los datos antiguos por sí sola a medida que avanza. El diccionario de LZ78, si se deja tal cual, crece sin fin. Por eso el artículo original vaciaba el diccionario entero cada cierta longitud fija, y las implementaciones reales ponen un límite al tamaño del diccionario y, cuando se llena, lo vacían o dejan de ampliarlo.
 
-Ambas implementaciones pusieron un límite al diccionario. La [especificación GIF89a](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) limita los códigos a 12 bits (valor máximo 4095) y define aparte un Clear code que devuelve el diccionario a su estado inicial. Según la [página de manual de ncompress](https://github.com/vapier/ncompress/blob/v5.0/compress.1), `compress` vigila la tasa de compresión una vez que la longitud de código alcanza el límite de `-b` (16 bits por defecto) y, si la tasa baja, descarta el diccionario y lo reconstruye desde cero.
+La variante más conocida de LZ78 es LZW, que Terry Welch refinó en 1984. Las imágenes GIF y el comando `compress` de Unix (archivos `.Z`) usan LZW.
 
-Cada artículo demostró optimalidad asintótica dentro de su propio modelo. El artículo de 1977 mostró que la tasa de compresión de LZ77 “uniformly approaches the lower bounds” (se acerca uniformemente a las cotas inferiores) alcanzables por códigos diseñados conociendo la fuente de antemano, y el artículo de 1978 mostró, para secuencias individuales, que el incremental parsing de LZ78 es asintóticamente óptimo. Como los modelos son distintos, estos resultados por sí solos no permiten comparar ambos.
+Ambos tienen un límite de diccionario. La [especificación GIF89a](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) limita los números del diccionario a 4095 como máximo y tiene una señal aparte que devuelve el diccionario a su estado inicial. [compress](https://github.com/vapier/ncompress/blob/v5.0/compress.1) desecha el diccionario y vuelve a construirlo desde cero cuando, ya lleno, la tasa de compresión empieza a bajar.
 
-## Descendientes de LZ77
+## Los descendientes de LZ77
 
-¿De cuál de los dos lados vienen, entonces, los algoritmos modernos? La mayoría de los algoritmos de compresión dominantes hoy son **descendientes de LZ77**.
+La mayoría de los compresores que se usan hoy salieron del lado de LZ77.
 
-**LZSS**, que surgió del artículo de Storer y Szymanski de 1982, es una variante de LZ77. Cuando una coincidencia es tan corta que el puntero resultaría más largo que el original, emite un literal (el carácter original) en lugar del puntero.
+LZSS, que Storer y Szymanski presentaron en 1982, es una pequeña modificación de LZ77. Cuando la coincidencia es tan corta que la referencia sería más larga que los caracteres originales, escribe los caracteres tal cual en vez de la referencia.
 
-**DEFLATE** lo diseñó Phil Katz para PKZIP 2, y su especificación se recogió en 1996 como RFC 1951. RFC 1951 describe DEFLATE como la combinación de LZ77 y la **codificación Huffman**, que asigna secuencias de bits más cortas a los símbolos frecuentes. Su salida es una secuencia que mezcla literales y pares (longitud, distancia), y une literales y longitudes de coincidencia en un solo alfabeto (0 a 285) que se distingue con un único código Huffman.
+Phil Katz creó DEFLATE para PKZIP 2, y en 1996 quedó recogido en el RFC 1951. Convierte las repeticiones en referencias con LZ77 y luego reduce el resultado una vez más con la codificación de Huffman, que da códigos de bits más cortos a los símbolos frecuentes. La mayoría de los archivos zip, gzip y PNG usan este DEFLATE. Los `.zip`, `.gz` y `.png` que tocamos a diario son, en la práctica, descendientes directos de LZ77.
 
-El método de compresión que la mayoría de los programas ZIP usan por defecto, así como GZIP y PNG, usan este DEFLATE. Por tanto, la mayoría de los archivos `.zip`, `.gz` y `.png` que manejamos a diario son descendientes directos de LZ77.
+Una de las razones por las que el lado de LZ77 se volvió dominante son las patentes. El RFC 1951 afirma que DEFLATE se puede implementar sin chocar con patentes. La [especificación PNG](https://www.w3.org/TR/png-3/) presenta PNG como un reemplazo de GIF libre de patentes, y lo que usa GIF es el LZW que vimos antes.
 
-No hay una sola razón que explique por qué el lado de LZ77 se volvió dominante, pero una que las propias especificaciones destacan son las patentes. RFC 1951 señala que muchas variantes de LZ77 están patentadas y afirma que el formato DEFLATE puede implementarse fácilmente de una manera no cubierta por patentes. La [especificación PNG](https://www.w3.org/TR/png-3/) presenta PNG desde su comienzo como un reemplazo de GIF libre de patentes. GIF es el formato que usa el LZW visto antes.
+LZMA (7-Zip, xz), LZ4 y Zstd, que vinieron después, también partieron de la sliding window de LZ77. LZMA y Zstd mejoraron a la vez la forma de buscar repeticiones y la forma de reducir los bits después, mientras que LZ4 eliminó por completo la etapa posterior y eligió la velocidad. El lado de LZ78 sigue vivo en forma de LZW en formatos como GIF.
 
-Algoritmos posteriores como LZMA (7-Zip y XZ), LZ4 y Zstd también partieron de la idea de la ventana deslizante de LZ77. LZMA y Zstd desarrollaron a la vez la búsqueda de coincidencias y la codificación entrópica, mientras que LZ4 prescindió por completo de la codificación entrópica y optó por la velocidad con un formato orientado a bytes. La familia LZ78 sigue presente, en forma de LZW, dentro de formatos como GIF.
+## Para terminar
 
-## Conclusión
+LZ77 y LZ78 partieron de la misma idea: cambiar los fragmentos repetidos por referencias cortas. Ninguno envía el diccionario; el lado que descomprime lo reconstruye. Pero LZ77 apunta a una posición en los datos ya recorridos y LZ78 apunta a un número de un diccionario que construye aparte. También olvidan lo antiguo de forma distinta: la ventana de LZ77 avanza sola, mientras que el diccionario de LZ78 hay que vaciarlo explícitamente.
 
-LZ77 y LZ78 partieron de la misma idea, sustituir patrones repetidos por referencias breves. Ninguno transmite su diccionario y en ambos lo reconstruye el decodificador, pero se separaron en si una referencia apunta a una posición de los datos ya recorridos o al número de una entrada de un diccionario construido aparte, y también olvidan lo antiguo de forma distinta. Los compresores dominantes que van de DEFLATE a LZMA, LZ4 y Zstd descienden de LZ77, mientras que el lado de LZ78 sigue vivo como LZW en formatos como GIF.
+Los compresores que usamos hoy, como zip, gzip y zstd, son descendientes de LZ77. La comparación de velocidad y tasa de compresión de estos formatos, y qué elegir para los artefactos de build, está en [Cómo funcionan los algoritmos de compresión](/240706).
 
-Cómo se traduce este linaje en la elección de un formato real, comparando la velocidad y la tasa de compresión de ZIP, GZIP, ZSTD y XZ y decidiendo qué usar para artefactos de compilación, lo trato en [Cómo funcionan los algoritmos de compresión](/240706).
-
-La próxima vez que descomprimas un archivo `.zip` o `.gz`, ojalá recuerdes que dentro se están intercambiando instrucciones como “retrocede tantos caracteres y copia tantos”.
-
+La próxima vez que descomprimas un archivo `.zip` o `.gz`, ojalá recuerdes, aunque sea una vez, que dentro van y vienen instrucciones del tipo "retrocede tantos caracteres y copia tantos".
 
 :::ref
 - [paper] [Storer, Szymanski, Data compression via textual substitution (1982)](https://doi.org/10.1145/322344.322346)

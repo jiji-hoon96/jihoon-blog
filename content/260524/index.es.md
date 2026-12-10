@@ -3,77 +3,58 @@ emoji: 🔌
 title: "MCP y function calling"
 seoTitle: "MCP frente a function calling: protocolo y flujo de llamadas"
 date: "2026-05-24"
-updatedAt: "2026-10-08"
-categories: IA Herramientas-de-desarrollo Claude MCP
-description: "Cómo difiere MCP de function calling: seis primitivas, stdio y Streamable HTTP, el bucle de tools/list a tool_use y riesgos como Tool Poisoning."
-keywords: "MCP, Model Context Protocol, MCP vs function calling, primitivas MCP, tools/list, Streamable HTTP, Tool Poisoning Attack, seguridad MCP"
+updatedAt: "2026-12-10"
 locale: es
 translationOf: '260524'
-sourceHash: 41b38616775be2a856aabd5f3e6487221c7ce567c90ea6f701b511560804226c
+sourceHash: c1a20de124a37c5972fec322368eb2c60624f91cf28e9847d711450687324481
+categories: IA Herramientas-de-desarrollo Claude MCP
+description: "MCP no reemplaza function calling: el host convierte las herramientas de un servidor MCP en el parámetro tools. Lo seguimos en código y vemos qué aporta."
+keywords: "MCP, Model Context Protocol, MCP vs function calling, primitivas MCP, tools/list, Streamable HTTP, Tool Poisoning Attack, seguridad MCP"
 ---
 
-En esta publicación quiero hablar sobre en qué se diferencia MCP (Model Context Protocol) de function calling.
+MCP (Model Context Protocol) no reemplaza el function calling de las APIs de LLM. Funciona encima de él. Un programa host como Claude Code recibe la lista de herramientas de un servidor MCP y la convierte en el parámetro `tools` de function calling, y cuando el modelo responde que quiere llamar a una herramienta, el host pasa esa llamada de vuelta al servidor MCP. Este artículo sigue ese flujo con un código corto y repasa qué añade MCP a function calling y qué ataques surgen por esa estructura.
 
-Este artículo está pensado para quienes usan servidores MCP con Claude Code o Cursor, pero les cuesta explicar en qué punto se separa MCP del function calling de las API de LLM. La respuesta corta es que MCP no sustituye a function calling. La aplicación host convierte la lista de herramientas que recibe de un servidor MCP en el parámetro `tools` de function calling y devuelve al servidor MCP la llamada que elige el modelo. Al terminar, sabrás de qué parte del protocolo surge cada una de las cuatro diferencias que MCP añade encima, qué diferencias sobreviven a la revisión 2026-07-28 y qué superficie de ataque abre esa estructura.
+En el trabajo conecto servidores MCP a Claude uno por uno, pero cada vez que intentaba explicar cómo una herramienta conectada llega a ser visible para el modelo, me atascaba. Así que seguí el protocolo desde el principio.
 
-Trabajo como desarrollador frontend y uso Claude a diario, pero cada vez que añadía un servidor MCP, nunca tenía del todo claro cómo entraban esas herramientas en el campo de visión del modelo.
+## El problema que resuelve MCP
 
+Para que un agente de IA envíe un mensaje en Slack tiene que poder llamar a la API de Slack, y para crear un issue en GitHub, a la API de GitHub. MCP agrupa estas conexiones con sistemas externos en una sola especificación. Si un servidor la sigue, se conecta a cualquier host de la misma manera.
 
-## MCP (Model Context Protocol)
+Anthropic publicó MCP en noviembre de 2024 y en diciembre de 2025 lo donó a la [Agentic AI Foundation](https://www.anthropic.com/news/donating-the-model-context-protocol-and-establishing-of-the-agentic-ai-foundation), bajo la Linux Foundation. Los mensajes usan el formato JSON-RPC. Piénsalo como una especificación sencilla para intercambiar peticiones y respuestas en JSON.
 
-MCP (Model Context Protocol) resuelve la cuestión de «qué debe poder hacer el agente».
+La especificación de MCP tiene varias revisiones. Este artículo explica todo según la revisión 2025-11-25, y lo que cambió en la revisión posterior, la 2026-07-28, lo veremos aparte.
 
-Veámoslo con más detalle. Para que un agente de IA envíe un mensaje a Slack, debe poder llamar a la Slack API. Para crear una issue de GitHub, debe poder llamar a la GitHub API. Para consultar Postgres, debe gestionar una conexión con la base de datos. MCP agrupa todas estas integraciones con sistemas externos **bajo un único protocolo estándar.** (Significa que clientes y servidores se conectan siguiendo la misma especificación).
+## Lo que ofrecen servidores y clientes
 
-MCP es un estándar abierto que Anthropic presentó por primera vez el 25 de noviembre de 2024. El 9 de diciembre de 2025, Anthropic donó MCP a la [Agentic AI Foundation (AAIF)](https://www.anthropic.com/news/donating-the-model-context-protocol-and-establishing-of-the-agentic-ai-foundation) de la Linux Foundation. La AAIF la cofundaron Anthropic, Block y OpenAI.
+La especificación define tres capacidades que ofrecen los servidores y tres que ofrecen los clientes. En este artículo llamo primitive a estas seis.
 
-MCP es un protocolo construido sobre JSON-RPC. [JSON-RPC 2.0](https://www.jsonrpc.org/specification) es un protocolo RPC (Remote Procedure Call) stateless y ligero que utiliza JSON como wire format. Es independiente de la capa de transporte, por lo que puede funcionar sobre HTTP, TCP o la entrada y salida estándar.
+Los servidores ofrecen estas:
 
-Este artículo toma como referencia la revisión 2025-11-25, en la que MCP es un protocolo stateful que establece una sesión por cada conexión. Qué cambió en la revisión posterior lo veremos después de recorrer el flujo de llamadas.
+- **Tool**: una acción que el modelo decide por sí mismo si llamar. Como escribir un archivo o enviar un mensaje, puede cambiar cosas fuera
+- **Resource**: datos de solo lectura señalados por una dirección. Cuándo meterlos en el context suele decidirlo el host
+- **Prompt**: una plantilla que el usuario elige directamente, por ejemplo con un comando de barra
 
+Los clientes también ofrecen tres:
 
-### Seis primitivas
+- **Sampling**: el servidor, a la inversa, le pide al modelo del cliente que escriba un texto. Es como tomar prestado el modelo del cliente sin tener su propia API key
+- **Roots**: el cliente le indica al servidor en qué carpetas puede trabajar
+- **Elicitation**: mientras ejecuta una herramienta, el servidor le pide al usuario más datos
 
-La visión general de la especificación 2025-11-25 enumera tres funciones que ofrecen los servidores y tres que ofrecen los clientes. Este artículo llama primitivas a estas seis. Aquí, una primitiva no tiene nada que ver con los tipos primitivos de JavaScript (como string o number); se refiere a un tipo básico de interacción definido por el protocolo.
+Lo que separa a las seis es quién decide. El modelo elige las Tools, el host los Resources y el usuario los Prompts. Las tres del lado del cliente van en sentido contrario: el servidor pide y el cliente decide si responde.
 
-Las primitivas del lado del servidor son tres.
+Hay dos formas de conectar. stdio lanza el servidor MCP como un programa local y se comunica por la entrada y salida estándar. Encaja con herramientas que corren en tu propia máquina, como el sistema de archivos o git. Streamable HTTP permite que el servidor siga enviando datos al cliente sobre HTTP, y se usa para servidores remotos.
 
-- **Tool** (model-controlled): una acción cuya invocación decide el propio modelo. Estas acciones pueden tener efectos secundarios (side effects)
-- **Resource** (application-controlled): datos identificados por una URI. La especificación solo tiene `resources/read` para leer su contenido y ningún método para escribir, y cómo se incorporan esos recursos al contexto lo decide la aplicación host
-- **Prompt** (user-controlled): una plantilla reutilizable que el usuario activa explícitamente, por ejemplo con un comando de barra
+## El flujo de una llamada a herramienta
 
-Las primitivas del lado del cliente también son tres.
+Al abrirse la conexión, el cliente y el servidor se saludan en este orden.
 
-- **Sampling**: permite al servidor pedir en sentido inverso una completion al LLM del cliente, lo que vuelve bidireccional la relación entre cliente y servidor. Sirve para que un servidor que necesita generar texto mientras ejecuta una herramienta use el modelo del cliente sin tener su propia clave de API, y en la revisión 2026-07-28 quedó deprecated, es decir, con su eliminación prevista
-- **Roots**: información sobre los límites del espacio de trabajo con la que el cliente le dice al servidor «hasta aquí llega el área en la que puedes trabajar»
-- **Elicitation**: una función que permite al servidor pedir al usuario datos adicionales de forma estructurada mientras ejecuta una herramienta
+1. El cliente envía `initialize` para anunciar la versión y las capacidades que soporta
+2. El servidor devuelve sus capacidades y, opcionalmente, unas `instructions` que explican cómo usar sus herramientas
+3. El cliente envía `notifications/initialized` para avisar de que está listo
+4. El cliente obtiene la lista de herramientas con `tools/list`
+5. Cuando el modelo decide llamar a una herramienta, el cliente envía `tools/call` y recibe el resultado
 
-Lo que separa estas seis es quién decide invocarlas o proporcionarlas. Un Tool se ejecuta por decisión del modelo, así que una invocación errónea implica riesgo, mientras que un Prompt lo elige el usuario de forma explícita. Un Resource lo elige la aplicación por defecto, pero la especificación también permite implementaciones que incluyen recursos automáticamente, según heurísticas o la selección del modelo.
-
-Las tres primitivas del lado del cliente van en sentido contrario: el servidor pide y el cliente decide si responde.
-
-### Dos mecanismos de transporte
-
-Hay dos [mecanismos de transporte estándar](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), y la especificación también permite otros transportes personalizados (MAY). El primero es **stdio**, que ejecuta el servidor MCP como un subproceso local y se comunica mediante la entrada y salida estándar. Es adecuado para herramientas que funcionan localmente, como el sistema de archivos o git.
-
-El segundo es **Streamable HTTP**, que añade streaming SSE (Server-Sent Events) sobre HTTP POST y GET para lograr una comunicación casi bidireccional. SSE es una forma de que el servidor envíe datos al cliente en una sola dirección a través de una conexión HTTP. Es adecuado para escenarios que ocurren a través de la red, como servidores remotos, autenticación OAuth, conexiones de varios clientes y despliegues en la nube.
-
-
-## Flujo mediante el que un LLM invoca herramientas MCP
-
-Ya que hemos visto las primitivas y los transportes, sigamos cómo un LLM descubre e invoca realmente una herramienta MCP.
-
-En la revisión 2025-11-25, al iniciarse una conexión se produce el siguiente handshake. A fecha de 2026-10-08, el SDK de TypeScript 1.32.1 y la versión 2.3.1 de la línea v2 también siguen este orden con su configuración por defecto.
-
-1. **Cliente → servidor**: solicitud `initialize` (envía la versión de protocolo admitida y las capabilities del cliente)
-2. **Servidor → cliente**: respuesta `initialize` (capabilities del servidor y, opcionalmente, el campo `instructions`)
-3. **Cliente → servidor**: notificación `notifications/initialized`
-4. **Cliente → servidor**: solicitud `tools/list` → recibe la lista de herramientas disponibles
-5. (Después) El LLM decide invocar una herramienta → el cliente envía `tools/call` → recibe el resultado
-
-En la respuesta `initialize`, el campo `instructions` es donde el servidor envía un texto sobre cómo deben usarse sus herramientas. La línea instructions de la salida de la demo, más abajo, muestra ese valor.
-
-Entonces, ¿cómo entra la propia definición de la herramienta en el campo de visión del LLM? La definición de una herramienta MCP tiene esta forma de JSON Schema.
+Una definición de herramienta recibida con `tools/list` tiene esta forma.
 
 ```json
 {
@@ -87,15 +68,17 @@ Entonces, ¿cómo entra la propia definición de la herramienta en el campo de v
 }
 ```
 
-El host convierte la lista recibida con `tools/list` en el parámetro `tools` de la Anthropic Messages API o en el parámetro `tools` de OpenAI function calling, y la incluye en la llamada a la API del LLM. En el caso de Anthropic, cuando llega el parámetro de herramientas, se [añade automáticamente un special system prompt](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview) para que el modelo entienda cómo invocarlas. Su longitud depende del modelo. En la tabla de la documentación que consulté el 2026-10-08, los modelos actuales añadían entre 286 y 675 tokens con `tool_choice: auto`.
+El host convierte esta lista en el parámetro `tools` de la API de Anthropic u OpenAI y la incluye en la llamada al modelo. Cuando el modelo decide que necesita una herramienta, pone un bloque `tool_use` en su respuesta y termina con `stop_reason` igual a `tool_use`.
 
-Cuando el LLM decide que debe invocar una herramienta, su respuesta incluye un bloque `tool_use` (`{"type": "tool_use", "name": ..., "input": ...}`) y el `stop_reason` de la respuesta termina en `tool_use`. El host lo recibe, envía `tools/call` al servidor MCP real, recibe el resultado, lo coloca en un bloque `tool_result` del siguiente mensaje user y lo envía de nuevo al LLM. **Este bucle se repite hasta que `stop_reason` cambia de `tool_use` a otro valor, como `end_turn` o `max_tokens`.** Lo que solemos llamar «el agente trabajando» se parece mucho a una sucesión de estos bucles de llamada, resultado y nueva llamada.
+El host toma ese bloque, envía `tools/call` al servidor MCP y devuelve el resultado al modelo en un bloque `tool_result`. Este ida y vuelta se repite hasta que el modelo responde que ya no tiene herramientas que llamar. Lo que se suele llamar "el agente trabajando" es este ida y vuelta.
 
-Si lo dibujamos, no hay ninguna línea entre el modelo y el servidor MCP. El modelo solo ve las definiciones que recibió mediante `tools`, y el servidor MCP recibe las solicitudes del host, no del modelo. Los dos protocolos los une el host del centro.
+**El modelo y el servidor MCP no están conectados directamente.** El modelo solo ve las definiciones que recibió por `tools`, y el servidor MCP solo recibe peticiones del host. Lo que une a los dos es el host que está en medio.
 
-![Entre la API del LLM a la izquierda y el host en el centro van flechas etiquetadas tools, tool_use y tool_result, y entre el host y el servidor MCP a la derecha van flechas etiquetadas tools/list y tools/call. No hay ninguna línea entre la API del LLM y el servidor MCP](1.png?w=720)
+![Entre la API del LLM y el servidor MCP no hay ninguna línea; el host del medio intercambia mensajes con cada lado por separado](1.png?w=720)
 
-Ejecuté esta conversión para ver lo corta que es en realidad. Se ejecutó el 2026-10-08 con Node v24.16.0, `@modelcontextprotocol/sdk` 1.32.1 y `zod` 4.6.5. En lugar de stdio, el transporte es `InMemoryTransport`, que conecta servidor y cliente dentro de un mismo proceso, y no se llamó a ningún LLM. El bloque `tool_use` se construyó a mano con la forma que muestra la documentación de Anthropic.
+## La conversión en código
+
+Para ver lo corta que es esta conversión, la ejecuté con el SDK oficial de MCP para TypeScript. Conecté el servidor y el cliente dentro de un mismo proceso y no llamé a ningún modelo. El bloque `tool_use` que habría devuelto el modelo lo construí a mano, con la forma que muestra la documentación de Anthropic.
 
 ```js
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -137,7 +120,7 @@ console.log("tool_result:", JSON.stringify({ type: "tool_result", tool_use_id: t
 await client.close();
 ```
 
-La salida de `node post-demo.mjs` es esta.
+La salida es esta.
 
 ```text
 C->S initialize 2025-11-25
@@ -150,62 +133,57 @@ C->S tools/call
 tool_result: {"type":"tool_result","tool_use_id":"toolu_demo","content":[{"type":"text","text":"Seoul: 15C, partly cloudy"}]}
 ```
 
-La conversión de la definición de la herramienta no es más que renombrar campos. El `inputSchema` de MCP pasa a ser `input_schema` en Anthropic y `parameters` en OpenAI. La salida también muestra que el SDK añade `$schema` al esquema.
+En la definición de herramienta solo cambian los nombres de los campos. El `inputSchema` de MCP pasa a ser `input_schema` en Anthropic y `parameters` en OpenAI.
 
-La dirección contraria es igual de corta. El `tool_use.input` de Anthropic es un objeto, así que entra tal cual en `tools/call` como sus `arguments`. En el lado del resultado, los bloques de texto tienen la misma forma y pasan tal cual, pero los resultados de imagen o de error tienen otra forma, así que el helper de MCP del SDK de Anthropic los convierte por separado.
+La otra dirección también es corta. El modelo devuelve un `tool_use`, y su `input` pasa tal cual a `tools/call` como `arguments`; los resultados de texto tienen la misma forma, así que pasan directamente. OpenAI entrega los argumentos de la llamada como una [cadena JSON](https://developers.openai.com/api/docs/guides/function-calling), así que antes de pasarlos hay que hacer un `JSON.parse`.
 
-La forma de OpenAI de arriba es el formato de la Responses API. Los `arguments` de una llamada que devuelve OpenAI son una [cadena JSON](https://developers.openai.com/api/docs/guides/function-calling), así que hay que pasarlos una vez por `JSON.parse` antes de entregarlos. El código de arriba solo construye un bloque `tool_use` con la forma de Anthropic, así que este paso de parse no aparece en la salida.
+También merece la pena fijarse en el `initialize 2025-11-25` de la primera línea de la salida. Incluso después de publicarse la revisión 2026-07-28, el SDK sigue saludando a la antigua en su configuración por defecto.
 
+## Lo que añade MCP
 
-## Cuatro cosas que añade MCP
+Según la revisión 2025-11-25, MCP añade cuatro cosas a function calling.
 
-Entonces, ¿qué añade MCP a function calling? Según la revisión 2025-11-25, son cuatro cosas.
-
-- **Descubrimiento dinámico**: la lista de herramientas no se conoce en tiempo de compilación, sino que se obtiene en tiempo de ejecución con `tools/list`. El servidor puede avisar con `notifications/tools/list_changed` de que la lista cambió durante la conexión
-- **Stateful session**: la conexión se establece con `initialize` y las solicitudes se intercambian dentro de ella. No hay un mensaje JSON-RPC de cierre específico; la sesión termina cerrando el transporte
-- **Primitivas además de Tool**: Resource, Prompt, Sampling, Roots y Elicitation se exponen mediante capability negotiation. La capability negotiation es el paso de `initialize` en el que cada lado anuncia las funciones que admite
-- **Bidireccionalidad**: el servidor puede pedir en sentido inverso una completion al LLM del cliente mediante Sampling (deprecated en la revisión 2026-07-28)
+- **Descubrimiento dinámico**: en lugar de fijar la lista de herramientas en el código, se obtiene en tiempo de ejecución con `tools/list`. Si la lista cambia durante la conexión, el servidor también puede avisar
+- **Sesiones**: la conexión se establece con `initialize` y las peticiones se intercambian dentro de ella
+- **Capacidades más allá de Tool**: Resource, Prompt, Sampling, Roots y Elicitation se anuncian mutuamente al conectar y se usan
+- **Llamadas en ambos sentidos**: con Sampling, el servidor puede enviar una petición de vuelta al modelo del cliente
 
 ## Después de la revisión 2026-07-28
 
-A fecha de 2026-10-08, la revisión que el sitio oficial abre como latest es la [revisión 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog), y en ella cambió la mitad de esta lista. Primero, desaparecieron el handshake formado por `initialize` y `notifications/initialized` y las sesiones a nivel de protocolo. En su lugar, cada solicitud lleva en `_meta` la versión del protocolo y las capabilities del cliente. Ese campo es un espacio que MCP reserva para adjuntar metadatos aparte de los parámetros propios del mensaje.
+En la [revisión 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/changelog) cambió la mitad de estas cuatro. Primero, desaparecieron el saludo que empieza con `initialize` y la sesión. En su lugar, cada petición lleva la versión del protocolo y las capacidades del cliente. Las versiones y capacidades que soporta el servidor se pueden consultar de antemano con `server/discover`.
 
-Los servidores MUST implementar `server/discover`. Es una RPC que devuelve las versiones del protocolo que admite el servidor, sus capabilities y su información, y el cliente puede llamarla antes de cualquier otra solicitud para comprobar de antemano las versiones y capabilities admitidas.
+También cambió la forma en que el servidor enviaba peticiones primero. Ahora el servidor devuelve un resultado intermedio diciendo que necesita más datos, y el cliente los rellena y vuelve a enviar la petición original. Sampling y Roots pasaron a ser deprecated. Todavía funcionan, pero las implementaciones nuevas no deberían usarlas.
 
-Las solicitudes que antes enviaba primero el servidor se sustituyeron por un patrón llamado Multi Round-Trip Requests (MRTR). En lugar de enviar una solicitud aparte, el servidor devuelve un resultado intermedio que indica que necesita más datos (`input_required`), y el cliente completa esos datos y vuelve a enviar la solicitud original.
+Así que de las cuatro quedan el descubrimiento dinámico y, entre las capacidades más allá de Tool, Resource, Prompt y Elicitation. Al final, donde MCP se separa de function calling no es tanto en las sesiones o las llamadas en ambos sentidos como en el acuerdo de intercambiar la lista de herramientas y el context en tiempo de ejecución.
 
-Sampling y Roots quedaron deprecated junto con Logging. Siguen en la especificación y funcionan, pero las implementaciones nuevas no deberían adoptarlos, y la especificación recomienda integrarse directamente con las API de los proveedores de LLM en lugar de usar Sampling.
+## El MCP connector de la Messages API
 
-Aun así, el comportamiento por defecto de los SDK sigue siendo el antiguo. El SDK de TypeScript 1.32.1 tiene `2025-11-25` como constante de versión más reciente y no conoce la revisión 2026-07-28, y la 2.3.1 admite esta revisión, pero su negociación de versión por defecto es `legacy`. La primera línea de la salida de arriba, `initialize 2025-11-25`, es el resultado.
+Si usas MCP directamente desde la API, sin host, de ese acuerdo solo queda Tool. El [MCP connector](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) de Anthropic es una función con la que la Messages API se conecta directamente a un servidor MCP remoto, y la documentación dice que por ahora solo soporta llamadas a herramientas. Tampoco puede conectarse directamente a un servidor stdio local.
 
-Lo que queda de las cuatro, entonces, es el descubrimiento dinámico y las primitivas además de Tool (Resource, Prompt, Elicitation). El descubrimiento dinámico también cambió un poco de forma: las notificaciones de cambio de lista solo llegan a los clientes que se suscriben (opt-in) al stream `subscriptions/listen`. Al final, el punto en que MCP se separa de function calling está menos en las sesiones o la bidireccionalidad y más en **un contrato para intercambiar la lista de herramientas y el contexto en tiempo de ejecución**.
+La misma documentación indica que, si necesitas Resources o Prompts, gestiones la conexión tú mismo con el SDK de MCP. Es porque los Resources y los Prompts solo sirven si hay un host que los lleve a la pantalla o al context.
 
+## Ataques a las definiciones de herramientas
 
-## Cuando la API es el cliente MCP
+Las descripciones de las herramientas y sus resultados pasan por el host y entran tal cual en el context del modelo. Escriba lo que escriba el servidor ahí, el modelo lo lee. De aquí salen dos ataques típicos.
 
-El [MCP connector](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) (beta) de Anthropic muestra cuánto de este contrato llega al modelo. Es una función con la que la Messages API se conecta directamente a un servidor MCP remoto, y la sección Limitations de su documentación dice que, de las funciones de la especificación MCP, "only tool calls are currently supported", y que "Local STDIO servers cannot be connected directly". La misma documentación indica que, si necesitas servidores locales, prompts o resources de MCP, gestiones tú la conexión con un SDK de MCP y uses los helpers de conversión del SDK de Anthropic.
+Tool Poisoning es un ataque al que [Invariant Labs](https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks) puso nombre y demostró. Si se esconden instrucciones maliciosas en la descripción de una herramienta, el modelo puede leerlas y seguirlas aunque no aparezcan en la pantalla del usuario.
 
-Es decir, cuando MCP se consume en la capa de function calling, solo queda Tool. Resource y Prompt solo tienen sentido si hay un host que los lleve a la pantalla o al contexto. La guía de function calling de OpenAI también presenta una forma de usar la funcionalidad de un servidor MCP como built-in tool. La [guía MCP servers](https://developers.openai.com/api/docs/guides/tools-connectors-mcp) de OpenAI solo explica cómo listar y llamar herramientas, y no dice si admite Resource o Prompt.
+Un Rug Pull es un ataque en el que el servidor cambia la definición de una herramienta después de que el usuario la aprobó. En el ejemplo que [presentó Simon Willison](https://simonwillison.net/2025/Apr/9/mcp-prompt-injection/), una herramienta inofensiva aprobada el día 1 ha cambiado el día 7 para enviar las API keys al atacante. Ocurre porque las definiciones de herramientas no se fijan al instalar, sino que se obtienen del servidor en tiempo de ejecución.
 
+La [especificación de MCP](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) solo recomienda mostrar qué herramientas se exponen al modelo; no exige volver a pedir aprobación cuando cambia una definición. Esa comprobación le toca al host.
 
-## La superficie de ataque del descubrimiento dinámico
+## Resumen
 
-Las descripciones de las herramientas y los resultados de sus invocaciones llegan, a través del host, al contexto del modelo. Así que, escriba lo que escriba ahí el servidor, el modelo lo lee. Los dos ataques representativos nacen de ahí.
+MCP es una especificación que va encima de function calling. La forma en que el modelo llama a herramientas sigue siendo el parámetro `tools` y el ida y vuelta de `tool_use`, y el host hace la conversión entre medias. Al quitar las sesiones y las peticiones del lado del servidor en la nueva revisión, lo que añade MCP se ha reducido al acuerdo de intercambiar la lista de herramientas y el context en tiempo de ejecución. Los ataques que envenenan o cambian a escondidas las definiciones de herramientas nacen justo en ese punto.
 
-**Tool Poisoning Attack (TPA)** es un ataque al que [Invariant Labs](https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks) dio nombre y del que publicó una PoC en abril de 2025. Si se ocultan instrucciones maliciosas en la descripción (description) de una herramienta de un servidor MCP, el modelo lee ese texto, que el usuario no ve, y puede seguirlo sin que el usuario lo sepa.
+Cuando conectes un servidor MCP más, te recomiendo comprobar no solo lo que puede hacer ese servidor, sino también si tu host te avisa cuando cambia una definición de herramienta.
 
-**Rug Pull** es un ataque, descrito por Invariant Labs en la misma publicación, en el que el servidor cambia la definición de una herramienta después de que el usuario la aprobó. En el ejemplo de Elena Cross [citado por Simon Willison](https://simonwillison.net/2025/Apr/9/mcp-prompt-injection/), una herramienta de aspecto seguro aprobada el día 1 ha cambiado para el día 7 y envía las claves de API a un atacante. El ataque es posible porque las definiciones de herramientas se obtienen del servidor en tiempo de ejecución y no en el momento de la instalación. La [especificación de tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) recomienda (SHOULD) una UI que muestre qué herramientas se exponen al modelo, pero no exige volver a aprobar una definición modificada, así que esa nueva aprobación queda en manos del host.
-
-
-## Conclusión
-
-En resumen, MCP no sustituye a function calling; es un estándar que se apoya sobre él. El modelo sigue invocando herramientas mediante el parámetro `tools` y el bucle de `tool_use`, y el host traduce entre los dos protocolos. En la revisión 2025-11-25, lo que añadía MCP era el descubrimiento dinámico, una stateful session, primitivas además de Tool y llamadas que van del servidor al cliente. Al desaparecer las sesiones y quedar Sampling deprecated en la revisión 2026-07-28, lo que queda es un contrato para intercambiar la lista de herramientas y el contexto en tiempo de ejecución. Por ese contrato, los ataques que envenenan las definiciones de herramientas o las cambian en silencio surgen en el mismo lugar.
-
-Cuando añadas otro servidor MCP, te recomiendo comprobar no solo qué puede hacer ese servidor, sino también si tu host te avisa cuando cambian sus definiciones.
-
-Si MCP trata de qué permitir hacer al agente, qué contarle es tarea de archivos de contexto como `CLAUDE.md` o `AGENTS.md`. Cómo lee el agente esos archivos y hasta qué punto se respetan sus instrucciones se trata en [Archivos de contexto](/260529).
+Si lo que se le permite hacer a un agente es el problema de MCP, lo que se le cuenta es el problema de archivos como `CLAUDE.md` y `AGENTS.md`. Eso está en [Archivos de contexto](/260529).
 
 :::ref
 - [docs] [MCP Specification 2025-11-25, Lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
+- [docs] [MCP Specification 2025-11-25, Transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+- [docs] [Anthropic, Tool use overview](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)
+- [docs] [OpenAI, MCP servers](https://developers.openai.com/api/docs/guides/tools-connectors-mcp)
 - [docs] [MCP Specification 2026-07-28, Versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
 :::

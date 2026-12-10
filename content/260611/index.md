@@ -176,7 +176,7 @@ Cursor 같은 도구가 만든 코딩 전용 모델을 쓰는 방법도 있다.
 
 Anthropic 이 내놓은 memory tool 과 context editing 도 같은 생각에서 나왔다. memory tool 은 모델이 정해진 폴더에 직접 파일을 쓰고 읽게 하는 도구다. 대화가 끝나도 그 파일은 남으므로 다음 세션에서 이어 쓸 수 있다. context editing 은 컨텍스트가 한도에 가까워지면 더는 쓰지 않는 오래된 도구 결과를 자동으로 비운다.
 
-[Anthropic 의 발표](https://www.anthropic.com/news/context-management)에 따르면 100턴짜리 웹 검색 평가에서 토큰 사용이 84% 줄었다. 자기 제품을 자기가 잰 값이라는 점은 감안해야 하지만, 컨텍스트를 채우는 것보다 비우는 쪽이 중요해지고 있다는 방향은 분명하다.
+[Anthropic 의 발표](https://www.anthropic.com/news/context-management)에 따르면 100턴짜리 웹 검색 평가에서 context editing 만 켜도 토큰 사용이 84% 줄었다. 자기 제품을 자기가 잰 값이라는 점은 감안해야 하지만, 컨텍스트를 채우는 것보다 비우는 쪽이 중요해지고 있다는 방향은 분명하다.
 
 ## 마무리
 

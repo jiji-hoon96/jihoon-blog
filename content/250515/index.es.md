@@ -3,41 +3,39 @@ emoji: ⏱️
 title: "Por qué React usa MessageChannel"
 seoTitle: "Por qué React usa MessageChannel y no requestIdleCallback"
 date: "2025-05-15"
-updatedAt: "2026-10-08"
+updatedAt: "2026-12-10"
 categories: frontend React
+description: "React Scheduler programa el siguiente trabajo con MessageChannel, no con requestIdleCallback ni setTimeout. Sus PRs explican por qué, y medimos los 4ms."
+keywords: "requestIdleCallback, MessageChannel, React Scheduler, setTimeout 4ms, cómo funciona React Scheduler, shouldYieldToHost, requestAnimationFrame, React Fiber"
 locale: es
 translationOf: '250515'
-sourceHash: fc25c7ef3cb6d19d2a5964bc69db4ce3db19ba8d4244d573c5040013c6402ccb
-description: "Por qué el Scheduler de React usa MessageChannel y no requestIdleCallback, rAF ni setTimeout: los PR de React y el retraso de 4 ms medido en Chrome."
-keywords: "requestIdleCallback, MessageChannel, React Scheduler, setTimeout 4 ms, cómo funciona el scheduler de React, shouldYieldToHost, requestAnimationFrame, React Fiber"
+sourceHash: 805b21cff1079c21d7db2d6b9702cd78702a036484f2abf58097bd36898ee356
 ---
 
-En esta entrada quiero hablar de por qué React programa su trabajo con MessageChannel en lugar de requestIdleCallback.
+El Scheduler de React ejecuta el trabajo de renderizado en trozos cortos y programa el siguiente trozo con `MessageChannel`. Es porque `requestIdleCallback` no se llamaba con la frecuencia que React quería, y `setTimeout`, encadenado muchas veces, se detenía más de 4ms cada vez. Este artículo sigue los enfoques que React descartó hasta llegar a esa conclusión y mide cuánto pesan en realidad esos 4ms.
 
-Está pensada para desarrolladores frontend que, estudiando Fiber, leyeron que React «trabaja un poco cada vez que el navegador está ocioso» y luego se confundieron al encontrar `MessageChannel` en el código fuente real de React. Adelanto la respuesta: `requestIdleCallback` no se llamaba con la frecuencia que React necesitaba, y `setTimeout` añade un retraso de más de 4 ms cuando las llamadas se anidan. Por eso el paquete Scheduler de React usa `MessageChannel`, que en el navegador permite programar la siguiente macrotask sin ningún retraso artificial. Cuánto pesan en realidad esos 4 ms lo compruebo con números medidos en Chrome headless.
+Cuando estudias Fiber, a menudo ves ejemplos de `requestIdleCallback` junto con la explicación de que "trabaja poco a poco cuando el navegador está libre". Pero cuando abres de verdad el código fuente de React, aparece `MessageChannel`. Yo también me confundí en este punto, y por eso me puse a buscar la razón.
 
+## Enfoques de programación descartados
 
-## Métodos de programación descartados
+Al principio, React usó de verdad `requestIdleCallback`. Esta API llama al callback cuando el navegador no tiene nada que hacer. Después pasó por varios PR hasta llegar a su forma actual.
 
-Al explicar el concepto de Fiber se suele usar código que reparte el trabajo con `requestIdleCallback`. Es un modelo en el que se procesa una unidad de trabajo cada vez que el navegador no tiene nada que hacer. React también usó esta API al principio, y pasó por varios PR hasta llegar a su forma actual.
+1. Enero de 2017: usaba el `requestIdleCallback` nativo y, en los navegadores que no lo tenían, una implementación alternativa que lo imitaba con `requestAnimationFrame` y `postMessage` ([PR #8833](https://github.com/facebook/react/pull/8833)). Safari [todavía no soporta esta API](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback#browser_compatibility).
+2. Marzo y abril de 2018: se cambió para usar la implementación alternativa incluso cuando existía la API nativa ([PR #12385](https://github.com/facebook/react/pull/12385), [PR #12648](https://github.com/facebook/react/pull/12648)). Había un problema por el que el trabajo de React no conseguía oportunidad de ejecutarse y se iba aplazando una y otra vez.
+3. Noviembre de 2018: los mensajes que la implementación alternativa enviaba a `window` se pasaron a `MessageChannel`. Al enviarlos a `window`, también se llamaba en cada frame a los demás manejadores de mensajes de la página ([PR #14234](https://github.com/facebook/react/pull/14234)).
+4. De julio a noviembre de 2019: se abandonó la forma de adivinar el final del frame y se pasó a trabajar 5ms dentro de un solo mensaje y luego ceder ([PR #16214](https://github.com/facebook/react/pull/16214), [PR #17252](https://github.com/facebook/react/pull/17252)). En ese momento también se eliminó por completo `requestAnimationFrame`.
 
-- **Enero de 2017**: React usaba el `requestIdleCallback` nativo y, en los navegadores que no lo tenían, un polyfill que lo imitaba con `requestAnimationFrame` y `postMessage` ([PR #8833](https://github.com/facebook/react/pull/8833)). Los navegadores sin esta API, como Safari, quedaron a cargo del polyfill desde el principio, y la versión estable de Safari [sigue sin tener esta API en octubre de 2026](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestIdleCallback#browser_compatibility).
-- **Marzo y abril de 2018**: se añadió un flag para usar el polyfill aunque existiera la API nativa. Andrew Clark escribió en la descripción del PR que el objetivo era probar si el polyfill reducía los problemas de starvation (trabajo que no consigue turno para ejecutarse y se pospone una y otra vez) que venían observando, y añadió que era difícil asegurarlo porque esos problemas costaban de reproducir ([PR #12385](https://github.com/facebook/react/pull/12385)); un mes después, tras concluir internamente que funcionaba mejor que la implementación nativa, se eliminó el flag y el polyfill quedó como definitivo ([PR #12648](https://github.com/facebook/react/pull/12648)).
-- **Noviembre de 2018**: el evento message que el polyfill enviaba a `window` pasó a enviarse por un `MessageChannel`. Si se envía a `window`, todos los demás manejadores de message de la página también se ejecutan en cada frame ([PR #14234](https://github.com/facebook/react/pull/14234)).
-- **Julio de 2019**: en lugar de adivinar el siguiente vsync y ceder al final del frame, un flag experimental introdujo un bucle que trabaja 5 ms dentro de un evento message y luego cede ([PR #16214](https://github.com/facebook/react/pull/16214)). Este bucle no usa `requestAnimationFrame` en absoluto.
-- **Agosto y noviembre de 2019**: en agosto llegó un informe según el cual las pruebas de rendimiento mostraban mejor uso de CPU con el bucle de mensajes ([PR #16271](https://github.com/facebook/react/pull/16271), no fusionado), y en noviembre se eliminó la implementación con rAF ([PR #17252](https://github.com/facebook/react/pull/17252)).
+Creo que la razón por la que el trabajo se aplazaba con `requestIdleCallback` es que el navegador decide cuándo se llama esta API. La [especificación del W3C](https://w3c.github.io/requestidlecallback/) pone como ejemplo el tiempo libre entre un frame y otro. Si el hilo principal está ocupado con otras cosas, el tiempo libre se reduce, y el trabajo de React se retrasa en la misma medida.
 
-Por qué se produce la starvation puede deducirse de la propia definición de `requestIdleCallback`. La [especificación del W3C](https://w3c.github.io/requestidlecallback/) deja que el navegador decida qué es un periodo de inactividad (idle period) y pone como uno de sus ejemplos el tiempo sobrante entre un frame y el siguiente. Durante una animación esos periodos llegan a menudo, pero en una pantalla de 60 Hz suelen durar menos de 16 ms. Si el hilo principal está ocupado con tareas largas, incluso esos se reducen, y a mi juicio el trabajo de React se pospone en la misma medida.
+Dan Abramov [escribió](https://github.com/facebook/react/issues/11171#issuecomment-417349573) que React dejó de usar esta API porque "it's not as aggressive as we need". Quiere decir que no se llamaba con la agresividad que React quería.
 
-Dan Abramov también escribió en un comentario de agosto de 2018 que React dejó de usar esta API porque «it's not as aggressive as we need» ([facebook/react#11171](https://github.com/facebook/react/issues/11171#issuecomment-417349573)).
+La razón para abandonar el enfoque de `requestAnimationFrame` está en el PR #16214. Este enfoque tenía que adivinar cuándo se iba a actualizar la pantalla la próxima vez y parar el trabajo antes. React empezaba suponiendo que un frame duraba 33ms y, si el intervalo real entre frames era más corto, lo reducía en esa medida. Como solo tenía una regla para reducir, notaba cuando la frecuencia de refresco de la pantalla subía después de abrir la página, pero no cuando bajaba.
 
-Los motivos para abandonar después el enfoque con `requestAnimationFrame` están en la descripción del PR #16214. Ese enfoque tenía que adivinar cuándo llegaría el siguiente vsync (la señal ligada al ciclo de refresco de la pantalla). Empezaba suponiendo 30 fps, con una duración de frame de 33,33 ms, y cuando dos intervalos consecutivos entre frames eran ambos más cortos, reducía la duración del frame al mayor de los dos. El plazo del frame actual era la hora de inicio del frame más esa duración ([SchedulerHostConfig.default.js justo antes del PR #17252](https://github.com/facebook/react/blob/6dc2734b41aef944e457eaa23ae218952fce0a54/packages/scheduler/src/forks/SchedulerHostConfig.default.js#L123-L336)). Como su única regla reducía la duración, detectaba si la tasa de refresco subía después de cargar la página, pero no si bajaba, tal como dice el PR.
-
-El bucle de mensajes cede cada 5 ms esté donde esté en el ciclo de vsync. La descripción del PR esperaba que así el hilo principal mantuviera su capacidad de respuesta incluso en pantallas con tasas de refresco muy altas («should keep the main thread responsive»). El mismo PR señalaba también el riesgo de que ceder más a menudo aumentara la competencia con otras tareas del navegador, y que no estaba claro cuánto se limitan los eventos message en una pestaña en segundo plano. El comentario actual del código del Scheduler dice que la mayoría de las tareas no necesitan alinearse con los límites de frame.
+El enfoque de ceder cada 5ms no adivina cuándo termina un frame. Por eso el PR esperaba que no bloqueara el hilo principal ni siquiera en pantallas con frecuencias de refresco muy altas.
 
 ## MessageChannel
 
-El mecanismo de programación que quedó tras retirar rAF es MessageChannel. Abajo están las [líneas 530 a 561 de Scheduler.js](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/forks/Scheduler.js#L530-L561) en React v19.3.0, con los comentarios recortados.
+El Scheduler actual programa el siguiente trabajo con el código de abajo. Es el [Scheduler.js](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/forks/Scheduler.js#L530-L561) de React v19.3.0, con los comentarios recortados.
 
 ```js
 let schedulePerformWorkUntilDeadline;
@@ -63,17 +61,19 @@ if (typeof localSetImmediate === 'function') {
 }
 ```
 
-Hay tres ramas. Los navegadores actuales no tienen `setImmediate`, así que se toma la segunda rama, `MessageChannel`. Según el comentario del código, la primera rama existe para Node.js y el antiguo IE, y `MessageChannel` impide que un proceso de Node.js termine, mientras que `setImmediate` no ([facebook/react#20756](https://github.com/facebook/react/issues/20756)). Por eso el entorno node de Jest toma la ruta de `setImmediate`. Desde Jest 27, al entorno jsdom se le quitó `setImmediate` de sus globales ([jestjs/jest#11222](https://github.com/jestjs/jest/pull/11222)) y tampoco tiene `MessageChannel`, así que toma la ruta de `setTimeout`.
+Hay tres ramas. El `setImmediate` de la primera rama solo existe en Node.js y en IE antiguos, así que en los navegadores actuales se usa la segunda rama, `MessageChannel`. El comentario dice la razón tal cual: por el límite de 4ms de `setTimeout`, se usa `MessageChannel`.
 
-El propósito de programar así el siguiente turno es devolver el hilo principal al navegador. Mientras JavaScript ocupa el hilo principal, el navegador no puede procesar entradas ni pintar la pantalla. Sin embargo, solo ceden a mitad de camino los renders divididos en el tiempo, como los de Transition y Retry. El Reconciler de React v19.3.0 renderiza hasta el final sin ceder si el render incluye una blocking lane como Sync, InputContinuous o Default, incluye una lane que esperó tanto que caducó, o se llamó con `forceSync` ([línea 1168 de ReactFiberWorkLoop.js](https://github.com/facebook/react/blob/v19.3.0/packages/react-reconciler/src/ReactFiberWorkLoop.js#L1168)).
+El objetivo de que el Scheduler divida el trabajo y lo programe por partes es devolver el hilo principal al navegador. Mientras JavaScript tiene el hilo principal, el navegador no puede ni procesar clics ni pintar la pantalla. Así que trabaja un momento, le pasa el turno al navegador y vuelve a trabajar.
 
-En esos renders, el Reconciler pregunta `shouldYield()` cada vez que procesa un Fiber ([líneas 3073 a 3078 de ReactFiberWorkLoop.js](https://github.com/facebook/react/blob/v19.3.0/packages/react-reconciler/src/ReactFiberWorkLoop.js#L3073-L3078)). Esa función la exporta el Scheduler, y la decisión real la toma `shouldYieldToHost()` dentro del Scheduler. El criterio es el tiempo transcurrido desde que empezó la tarea de mensaje actual. Cuando ese tiempo alcanza `frameInterval`, cede, y si se llamó a `requestPaint()` después de un commit, cede sin importar el tiempo. El valor inicial de `frameInterval` es la constante de `SchedulerFeatureFlags.js` llamada `frameYieldMs`, es decir, **5 ms** ([línea 11](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/SchedulerFeatureFlags.js#L11)). Los 5 ms no son el tamaño de un fragmento de trabajo sino el umbral de tiempo para comprobar si hay que ceder. Si renderizar un solo componente tarda 20 ms, esos 20 ms no se dividen. Todo esto describe la build stable. En las builds experimental, `enableAlwaysYieldScheduler` del mismo archivo está activado, así que el Scheduler cede al navegador en cuanto termina una tarea, salvo que la siguiente ya haya caducado, en lugar de agotar los 5 ms, y no atiende la señal de `requestPaint()`.
+Cuánto trabajar antes de pasar el turno se decide por tiempo. Cada vez que React procesa una Fiber, le pregunta al Scheduler "¿cedo ya?", y el Scheduler responde que ceda si han pasado 5ms desde que empezó esta tarea (`frameYieldMs` en [SchedulerFeatureFlags.js](https://github.com/facebook/react/blob/v19.3.0/packages/scheduler/src/SchedulerFeatureFlags.js#L11)). Eso no significa que el trabajo se corte en unidades de 5ms. Si renderizar un componente tarda 20ms, esos 20ms no se dividen.
 
-## El retraso de 4 ms de setTimeout
+No todos los renders ceden a mitad de camino así. La respuesta a un clic o un `setState` normal se renderizan hasta el final sin ceder, y solo los renders marcados como no urgentes, como una Transition, ceden cada 5ms ([ReactFiberWorkLoop.js](https://github.com/facebook/react/blob/v19.3.0/packages/react-reconciler/src/ReactFiberWorkLoop.js#L1168)).
 
-¿Por qué no `setTimeout`, sino `MessageChannel`, para programar el siguiente fragmento después de ceder? Los [pasos de inicialización de temporizadores](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timer-initialisation-steps) de la especificación HTML elevan a 4 ms el retraso de un `setTimeout` cuyo nivel de anidamiento supera 5 si es menor que eso. Al medir en Chrome headless una cadena en la que `setTimeout(fn, 0)` se vuelve a programar a sí mismo, los intervalos de las llamadas 1 a 6 fueron de 0 a 0,1 ms, y a partir de la 7.ª se añadieron de 4 a 5 ms (normalmente unos 5 ms). Los mensajes de un `MessageChannel` no tienen ese retraso mínimo. Un mensaje simplemente entra en la cola de tareas, así que el navegador puede intercalar el procesamiento de entradas o el renderizado entre medias, y ese hueco es justo lo que busca el Scheduler.
+## El retraso de 4ms de setTimeout
 
-4 ms parecen poco, pero en un bucle que cede cada 5 ms la historia cambia. Dividí 200 ms de trabajo en 40 fragmentos de 5 ms y programé el siguiente fragmento con `MessageChannel` y con `setTimeout(work, 0)`. Si lo pegas en la consola de DevTools, funciona tal cual.
+Esta es la razón por la que no conviene programar el siguiente trozo con `setTimeout(fn, 0)`. La [especificación HTML](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timer-initialisation-steps) dice que, cuando se anida un `setTimeout` dentro de otro `setTimeout` más de cinco veces, a partir de ahí el retraso sube a un mínimo de 4ms. Al medirlo de verdad en Chrome, las seis primeras llamadas se ejecutaron casi al instante y, a partir de la séptima, se añadieron 4~5ms cada vez. Los mensajes de `MessageChannel` no tienen ese retraso mínimo.
+
+4ms parece poco, pero en un bucle que trabaja 5ms y descansa, el tiempo de descanso llega a ser casi igual que el de trabajo. Dividí 200ms de trabajo en 40 trozos de 5ms y programé el siguiente trozo con `MessageChannel` y con `setTimeout(work, 0)`, respectivamente. Si lo pegas en la consola de las herramientas de desarrollo, funciona tal cual.
 
 ```js
 function busy(ms) { const s = performance.now(); while (performance.now() - s < ms) {} }
@@ -92,23 +92,25 @@ requestAnimationFrame(raf);
 schedule();
 ```
 
-Estos son los resultados de ejecutar tres variantes ocho veces cada una el 2026-10-08 en Chrome 154.0.8037.98 (headless) sobre macOS. No se midió en Safari ni en Firefox. La tercera fila de la tabla sustituye `busy(5); done += 5;` por `busy(200); done += 200;` para no dividir el trabajo.
+Para comparar, también medí el caso de hacer los 200ms de una vez sin dividir el trabajo. Estos son los resultados.
 
-| Cómo se programa el siguiente fragmento | Tiempo hasta terminar | Frames dibujados mientras tanto |
+| Programación del siguiente trozo | Hasta terminar | Frames pintados mientras tanto |
 |---|---|---|
-| `MessageChannel` | 201 ms | 12 a 13 |
-| `setTimeout(work, 0)` | unos 365 a 371 ms | 21 a 22 |
-| Sin dividir | 200 ms | 0 |
+| `MessageChannel` | Unos 200ms | 12~13 |
+| `setTimeout(work, 0)` | Unos 370ms | 21~22 |
+| Sin dividir | 200ms | 0 |
 
-Con `setTimeout`, después de las seis primeras llamadas cada fragmento ganó de 4 a 5 ms de tiempo muerto, y el mismo trabajo tardó unas 1,8 veces más. Las cifras varían según la máquina y la carga, pero la proporción de unas 1,8 veces se mantuvo en las repeticiones. El mayor número de frames se debe a que el trabajo terminó tarde y el intervalo medido se alargó. No significa mejor capacidad de respuesta. Sin dividir, el trabajo termina en 200 ms, pero durante ese tiempo no se dibuja ni un solo frame. `MessageChannel` terminó el trabajo en los mismos 200 ms y siguió produciendo frames, por lo general a unos 60 fps.
+Si no se divide el trabajo, termina en 200ms, pero durante ese tiempo la pantalla no se pinta ni una vez. Para el usuario, la pantalla se ha congelado.
 
+Si se divide con `setTimeout`, la pantalla se sigue pintando, pero descansa 4~5ms por trozo, así que el mismo trabajo tarda casi el doble. Se pintaron más frames porque el trabajo terminó tarde y el tiempo medido fue más largo.
 
-## Conclusión
+Si se divide con `MessageChannel`, el trabajo termina en los mismos 200ms que sin dividir y, mientras tanto, la pantalla se sigue pintando. Ese es justo el resultado que React quería.
 
-En resumen, lo que React necesitaba no era una API que esperara a que el navegador estuviera ocioso, sino una que le permitiera trabajar un rato breve y programar enseguida su siguiente turno. `requestIdleCallback` no se llamaba con la insistencia que React necesitaba; el enfoque con `requestAnimationFrame` tenía que adivinar cuándo llegaría el vsync; y `setTimeout`, una vez anidado, hacía descansar cada fragmento más de 4 ms. `MessageChannel` es lo que cumplió esas condiciones.
+## Para terminar
 
-Cómo son los nodos Fiber, las unidades de trabajo que este Scheduler reparte, y cómo los recorre el Work Loop lo trato en [React Fiber al completo](/250520). Ojalá que, la próxima vez que encuentres `MessageChannel` en el código fuente de React, recuerdes por un momento por qué está ahí.
+Lo que React necesitaba no era una API que espera hasta que el navegador esté libre, sino una que le permita trabajar un poco y programar enseguida su siguiente turno. `requestIdleCallback` no se llamaba con suficiente frecuencia, el enfoque de `requestAnimationFrame` tenía que adivinar cuándo se actualizaría la pantalla, y `setTimeout` lo obligaba a descansar más de 4ms por trozo. `MessageChannel` es lo que evitó todas esas condiciones.
 
+Cómo son las Fibers que el Scheduler ejecuta por partes y cómo las recorre React se trata en [React Fiber al completo](/250520). La próxima vez que te encuentres `MessageChannel` en el código fuente de React, ojalá recuerdes, aunque sea una vez, por qué está ahí.
 
 :::ref
 - [repo] [ReactDOMFrameScheduling.js de React 16.0.0](https://github.com/facebook/react/blob/v16.0.0/src/renderers/shared/ReactDOMFrameScheduling.js)

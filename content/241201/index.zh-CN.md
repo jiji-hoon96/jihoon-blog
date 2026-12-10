@@ -1,71 +1,62 @@
 ---
 emoji: 🔧
 title: 'Biome 能取代 ESLint 和 Prettier 吗？'
-seoTitle: 'Biome vs ESLint vs Prettier: Rust 一体化工具链的性能对比与迁移指南'
+seoTitle: 'Biome vs ESLint vs Prettier：Rust 工具链速度对比与迁移'
 date: '2024-12-01'
+updatedAt: '2026-12-10'
 categories: 前端 JavaScript
-description: "对比 Biome 与 ESLint、Prettier 组合的 lint 与格式化性能。基于把这款 Rust 一体化工具链引入实际项目的经验，整理配置迁移的具体步骤、容易卡住的地方，以及它目前能替代的范围和仍然遗留下来的问题，帮助你判断现在是否值得迁移。"
+description: '我们团队评估了用 Biome 替代 ESLint 和 Prettier。在同一个项目里，lint 耗时 0.79 秒对 16.32 秒，快了很多。本文整理安装方法、它快的原因，以及引入前要确认的插件和语言支持方面的限制，适合正在考虑从 ESLint 和 Prettier 迁移到 Biome 的开发者参考。'
 keywords: "Biome vs ESLint, Biome vs Prettier, Biome 迁移, JavaScript linter 对比, Rust linter, 前端开发工具"
 locale: zh-CN
 translationOf: '241201'
-sourceHash: cb1b191b74d978cea158ab26c55850ab915856d53f458fb4a09bb7effa403c05
+sourceHash: e2a6489a312b1a3e1f811d571c9fdc7bbcfffe12cb59b71f3fafd7565aa5384d
 ---
 
-这篇文章想聊聊一款名为 Biome 的工具。
+笔者的团队评估了用 Biome 代替 ESLint 和 Prettier，并决定引入。本文记录 Biome 是什么样的工具、在同一个项目里和 ESLint、Prettier 相比快多少，以及为什么快。亲自测下来，差距最大的是 lint：Biome 用了 0.79 秒，ESLint 用了 16.32 秒。
 
-我所在的团队成员使用 WebStorm、VSCode 等不同的 IDE，因此在维持统一的代码风格方面遇到了不少困难。不仅要为每种 IDE 分别管理配置文件，非常麻烦，代码评审中也经常因为格式差异而出现与逻辑无关的意见。
+起因是代码风格。团队成员用的 IDE 各不相同，比如 WebStorm 和 VSCode，代码风格很难统一，还得为每个 IDE 分别维护配置文件。因为格式差异，代码评审里也经常出现和逻辑无关的意见。
 
-在这种情况下，ESLint 与格式化相关的规则被标记为 Deprecated，我们不得不寻找新的替代方案。Prettier + ESLint 组合需要额外配置来避免工具间的冲突，而 @stylistic/eslint-plugin-ts 当时还处于社区发展的早期阶段，稳定性尚未得到充分验证。就在这时，我们开始关注 Biome。
+就在这时，ESLint 的格式化规则被标为 Deprecated，我们只好另找办法。Prettier 和 ESLint 一起用的话，得额外配置才能让两个工具不冲突，而 @stylistic/eslint-plugin-ts 还处在社区早期阶段，稳定性难以信任。于是我们开始关注 Biome。
 
-那么，Biome 究竟是一款什么样的工具？它真的能取代 ESLint 和 Prettier 吗？
+## Biome 是什么
 
-## Biome 是什么？
+Biome 是一款用一个工具完成格式化和 lint 的 Web 项目工具链。它支持 JavaScript、TypeScript、JSX、CSS、JSON、GraphQL。它想用一个二进制文件完成 ESLint 和 Prettier 原本分工去做的事。
 
-Biome 是面向 Web 项目的一体化（All-in-One）工具链。它通过一款工具统一提供 JavaScript、TypeScript、JSX、CSS、JSON、GraphQL 等代码的格式化与 lint 功能。其核心理念，就是用单个二进制程序承担 ESLint 和 Prettier 过去各自负责的工作。
+Biome 是从一个叫 Rome 的工具分出来的。2023 年，开发 Rome 的公司解雇了全部员工并归档了仓库，核心贡献者们于是 fork 了项目，在 2023 年 8 月以 Biome 的名字重新开始。
 
-Biome 的前身是 [Rome](https://github.com/rome/tools)。Rome Tools Inc. 在 2021 年获得 450 万美元风险投资后雄心勃勃地起步，但到了 2023 年年中，公司解雇了全部员工，代码仓库也被归档。随后，核心贡献者 fork 了该项目，并于 2023 年 8 月以 Biome 的名义重新出发。它摆脱了 Rome 时期“承诺过多、交付不足”的形象，通过实用且持续的 release 逐步建立起信任。
+它最大的特点是用 Rust 编写。这一点对速度有什么影响，后面再讲。
 
-它最大的特点是采用 Rust 编写。至于这会带来怎样的性能差异，后文会详细说明。
+## 选择 Biome 的理由
 
-## 为什么要使用 Biome？
+首先，它只有一个工具。ESLint 和 Prettier 一起用时，得加上 `eslint-config-prettier` 这类配置，避免两个工具的规则冲突。Biome 从一开始就是一个工具，不需要这种配置。
 
-选择 Biome 的理由主要可以归纳为三点。
+其次是速度。根据官方基准测试，它比 Prettier 快约 35 倍，比 ESLint 快约 15 倍。
 
-### 一款工具
+![Biome 官网上的格式化速度对比。Biome 0.41 秒，Prettier 14.35 秒](1.png)
 
-一款工具就能同时处理格式化与 lint。使用 ESLint + Prettier 组合时，为避免两款工具的规则冲突，需要添加 `eslint-config-prettier` 等额外配置。Biome 从根本上消除了这种复杂性。
+最后，迁移相对容易。Biome 表示它的格式化结果与 Prettier 有 97% 一致，并且内置了 ESLint 的主要规则，以及 `eslint-plugin-react-hooks`、`eslint-plugin-jsx-a11y` 等常用插件的规则。
 
-### 性能
+## 安装与配置
 
-性能非常出色。根据官方 benchmark，它的速度约为 Prettier 的 35 倍、ESLint 的 15 倍。后文会通过直接对比来看看这些数字在实际中意味着什么。
+配置很简单，[官方文档](https://biomejs.dev/guides/getting-started/)写得很清楚。
 
-![Biome 官网的格式化速度对比：2,104 个文件共 171,127 行，Biome 0.41 秒，Prettier 14.35 秒，约快 35 倍](1.png)
-
-### 与现有工具的兼容性
-
-与现有工具兼容。Biome 与 Prettier 的格式化兼容度约为 97%，并内置了 ESLint 的主要规则。`eslint-plugin-react-hooks`、`eslint-plugin-jsx-a11y` 等常用插件的规则也已集成，因此迁移负担相对较小。
-
-## 如何使用？
-
-Biome 的配置相当简单。[官方文档](https://biomejs.dev/guides/getting-started/)中有清晰的说明，可以参考。
-
-首先安装 Biome。
+先安装 Biome。
 
 ```bash
 npm install --save-dev --save-exact @biomejs/biome
 ```
 
-然后生成配置文件。
+接着创建配置文件。
 
 ```bash
 npx @biomejs/biome init
 ```
 
-这会生成 `biome.json` 文件。在其中定义团队的格式化与 lint 规则即可。
+这样会生成 `biome.json`。在这里写上团队的格式化和 lint 规则。
 
-还需要安装 IDE 扩展。使用 VSCode 时请安装 [VSCode Biome](https://marketplace.visualstudio.com/items?itemName=biomejs.biome)；使用 WebStorm 时请安装 [WebStorm Biome](https://plugins.jetbrains.com/plugin/22761-biome) 插件。
+IDE 扩展也要装上。用 VSCode 的话装 [VSCode Biome](https://marketplace.visualstudio.com/items?itemName=biomejs.biome)，用 WebStorm 的话装 [WebStorm Biome](https://plugins.jetbrains.com/plugin/22761-biome) 插件即可。
 
-最后，在 VSCode 的 `settings.json` 中添加以下配置，即可在保存时自动执行格式化和 lint。
+最后，在 VSCode 的 `settings.json` 里加入下面的配置，每次保存时就会执行格式化和 lint。
 
 ```json
 {
@@ -77,104 +68,98 @@ npx @biomejs/biome init
 }
 ```
 
-## 直接比较一下
+## 直接对比的结果
 
-仅仅说速度快很难有直观感受，因此我在同一个项目中直接比较了 Biome 和 ESLint + Prettier。左侧是 Biome，右侧是 ESLint + Prettier。
+光说快不够直观，所以笔者在同一个项目里直接对比了 Biome 和 ESLint、Prettier。开发服务器和构建的差距不大，lint 的差距则拉得很开。下面的图片都是左边为 Biome，右边为 ESLint 和 Prettier。
 
-### Vite 项目的本地运行时间
+### 启动 Vite 开发服务器
 
-![使用 Biome 的 Vite 开发服务器启动结果，506 毫秒就绪](biome1.png)  ![使用 ESLint 与 Prettier 的 Vite 开发服务器启动结果，630 毫秒就绪](lint1.png)
+![使用 Biome 的 Vite 开发服务器 506ms 就绪的画面](biome1.png)  ![使用 ESLint 和 Prettier 的 Vite 开发服务器 630ms 就绪的画面](lint1.png)
 
+Biome 是 506ms，ESLint 和 Prettier 是 630ms。Biome 快了约 20%。
 
-Biome 为 506ms，ESLint + Prettier 为 630ms，运行时间快了约 20%。
+### Vite 构建
 
-### Vite 项目的构建时间
+![使用 Biome 的 Vite 构建耗时 117.13 秒的画面](biome2.png) ![使用 ESLint 和 Prettier 的 Vite 构建耗时 131.48 秒的画面](lint2.png)
 
-![使用 Biome 的 Vite 构建结果：117.13 秒](biome2.png) ![使用 ESLint 与 Prettier 的 Vite 构建结果：131.48 秒](lint2.png)
+Biome 是 117.13 秒，ESLint 和 Prettier 是 131.48 秒。Biome 快了约 10%。
 
+### Lint
 
-Biome 为 117.13s，ESLint + Prettier 为 131.48s，构建时间快了约 10%。
+![Biome 的 lint 耗时 0.79 秒的画面](biome3.png) ![ESLint 的 lint 耗时 16.32 秒的画面](lint3.png)
 
-### Lint 任务
+差距最大的是 lint。Biome 用了 0.79 秒，ESLint 用了 16.32 秒，**Biome 快了约 20 倍**。
 
-![Biome 的 lint 执行结果：0.79 秒，CPU 0.470 秒](biome3.png) ![ESLint 的 lint 执行结果：16.32 秒，CPU 8.600 秒](lint3.png)
+开发时每次保存都能感受到的差距已经很大，而在 CI 里检查几百个文件时，这个差距会拉得更大。
 
-差距最大的是 lint 任务。Biome 为 0.79s（CPU 0.470s），ESLint 为 16.32s（CPU 8.600s），**Biome 的性能大约快了 20 倍**。CPU 使用效率也高得多。
+![托着下巴陷入沉思的派大星](3.jpeg)
 
-这种差异在开发环境中已经很明显，而在 CI/CD pipeline 中检查数百个文件时，差距会进一步扩大。Biome 无需通过 npm 安装即可直接运行二进制程序，因此还能节省 CI 的冷启动时间。
+嗯……
 
-![托着下巴陷入沉思的派大星角色](3.jpeg)
+## 快的原因
 
-嗯……（到这个程度，反而更难找到不用它的理由了。）
+"因为用 Rust 写的所以快"没错，但光这一点解释得还不够。笔者原来也只知道它基于 Rust 所以快，查了之后发现还有几个原因。
 
-## 为什么这么快？
+### Rust 这门语言
 
-“因为用 Rust 开发，所以速度快”这句话没错，但仅凭这一点还不足以完整解释。下面来看看造就 Biome 性能优势的具体技术因素。
-
-### Rust 的底层性能
-
-| ![10、100、300 并发连接下的平均 CPU 使用率对比：Node.js 稳定在 89~91%，Rust 为 145~206%，用上了多个核心](5.webp) | ![相同条件下的平均内存占用对比：Node.js 为 64~89MB，Rust 为 6~14MB](6.webp) |
+| ![按并发连接数比较平均 CPU 使用率。Node.js 停留在一个核心内，Rust 使用多个核心](5.webp) | ![相同条件下的平均内存使用量比较。Rust 少得多](6.webp) |
 | --- | --- |
 
-Biome 使用系统编程语言 Rust 编写。Rust 追求零成本抽象（Zero-cost Abstraction），即使使用高层抽象，也能达到与手动优化的底层代码相同的性能。此外，它不依赖垃圾回收器（GC），而是通过所有权（Ownership）系统管理内存，因此不会产生 GC 带来的 runtime overhead。
+上图是在相同条件下比较用 Node.js 和 Rust 编写的服务器。Rust 用了更多 CPU 核心，内存却少得多。
 
-相比之下，ESLint 和 Prettier 使用 JavaScript 编写，运行在 Node.js runtime 上。尽管 V8 引擎的 JIT（Just-In-Time）编译会优化 JavaScript，但仍无法完全避开解释型语言的根本限制和垃圾回收成本。
+Rust 不靠垃圾回收器管理内存。所以程序运行过程中不会因为清理不用的内存而停顿。
 
-### 单次解析架构
+ESLint 和 Prettier 用 JavaScript 编写，运行在 Node.js 上。V8 引擎会优化 JavaScript，但无法完全避开垃圾回收的开销。
 
-Biome 使用一个解析器（Parser）对代码进行一次解析，生成 AST（Abstract Syntax Tree，抽象语法树），并在格式化和 lint 时复用这棵 AST。
+### 只解析一次
 
-使用 ESLint + Prettier 组合时会发生什么？ESLint 先解析代码、生成 AST 并执行 lint；随后 Prettier 再次解析同一份代码，生成另一棵 AST 并执行格式化。也就是说，同一个文件会被解析两次。Biome 的单次解析架构从根本上消除了这种重复。
+Biome 只读一次代码来构建语法树，并把这棵树同时用于格式化和 lint。
 
-### 原生并行处理
+ESLint 和 Prettier 一起用时，ESLint 读代码建一棵树，Prettier 再读同样的代码又建一棵树。相当于同一个文件解析了两次。
 
-![同步与异步处理对比图：同步是请求与响应交替，异步则连续发出请求、稍后接收响应](7.png)
+### 多线程处理
 
-Biome 利用 Rust 的并发模型，在多个线程中并行处理文件。它将任务拆分为较小的单元，并通过 work-stealing scheduler 在各线程间高效分配负载。Rust 的所有权系统会在编译阶段从根本上阻止数据竞争（Data Race），因此 runtime 的同步成本也能降到最低。
+Biome 把文件分给多个线程同时处理。它把任务切成小块，让空闲的线程去领取，因此能均匀地使用 CPU 核心。
 
-Node.js 默认采用基于事件循环的单线程模型。虽然可以使用 Worker Threads 实现并行处理，但线程创建和消息传递会带来额外 overhead。Biome 直接使用操作系统级的原生线程，因此能在没有这类 overhead 的情况下充分利用 CPU 核心。
+Node.js 默认在单个线程上运行。虽然可以用 Worker Threads 使用多个线程，但创建线程和线程之间互发消息会带来额外开销。
 
-### 内存高效的 AST 处理
+![比较同步处理和异步处理的示意图。同步是请求和响应交替进行，异步是连续发出请求之后再接收响应](7.png)
 
-![语法树示例：左边是一元运算符 -1，右边是二元运算符 1 + 2，用运算符节点和整数节点表示](4.svg)
+### 占用内存少的语法树
 
-Biome 使用 CST（Concrete Syntax Tree，具体语法树）。根据 Biome 官方架构文档，这棵 CST 基于 rowan 库的内部 fork 实现了 Green/Red Tree 模式，能够保留原始代码中的全部信息，包括注释和空白。Rowan 的 Arena 风格内存分配将节点放在连续的内存区域中，从而提升 CPU 缓存局部性（Cache Locality），并尽量减少不必要的对象分配。
+![用运算符节点和整数节点表示一元运算符 -1 和二元运算符 1 + 2 的语法树示例](4.svg)
 
-JavaScript 基于对象的 AST 处理方式会让每个节点都成为独立的 heap 对象，导致内存分散，并增大 GC 压力。Biome 的方式可以使用更少的内存实现更快的树遍历。
+Biome 使用连注释和空白都原样保留的语法树，并把树的节点集中放在内存的同一处。因此占用的内存更少，遍历树也更快。
 
-## 那么，应该引入 Biome 吗？
+用 JavaScript 编写的工具，每个节点都是彼此分开的对象，内存分散，垃圾回收器要清理的东西也更多。
 
-Biome 的性能和便利性显然很有吸引力。不过，我并不认为所有项目都应该无条件引入它。下面来看看几个实际需要考虑的因素。
+## 引入前要看的事
 
-### 适合使用 Biome 的情况
+Biome 的速度和简单的配置确实很有吸引力。但笔者认为，并不是所有项目都无条件引入才是正确答案。
 
-- 维护大型代码库，构建和 lint 性能非常重要
-- 希望缩短 CI/CD pipeline 中的代码检查时间
-- 已经厌倦 ESLint + Prettier 配置的复杂性
-- 正在启动新项目，希望采用简洁的工具配置
+Biome 适合的情况如下：
 
-我的团队也在维护一个大型项目，CI pipeline 中的 lint 耗时很长，开发者也苦于缓慢的 lint 速度，因此最终决定引入 Biome。
+- 代码库很大，构建和 lint 速度很重要
+- 想缩短 CI 里的代码检查时间
+- 被 ESLint 和 Prettier 复杂的配置搞累了
+- 开始新项目，想让工具配置保持简单
 
-### 需要注意的事项
+笔者的团队也在维护一个大型项目，CI 里的 lint 很耗时，开发者们也对缓慢的 lint 感到不便，所以决定引入 Biome。
 
-**最大的限制是插件生态。** ESLint 拥有数千个社区插件，而 Biome 主要围绕内置规则运行。它已内置 `eslint-plugin-react`、`eslint-plugin-react-hooks`、`eslint-plugin-jsx-a11y`、`eslint-plugin-unicorn`、`typescript-eslint` 等主流插件的相当一部分规则，但并非每个插件的所有规则都已完成移植。Biome v2 已宣布将引入基于 GritQL 的插件系统，不过目前仍处于实验阶段。如果项目必须依赖 `@next/eslint-plugin-next`、`eslint-plugin-angular` 等框架专用规则，就需要谨慎考虑迁移。
+**最大的限制是插件**。ESLint 有数千个社区插件，而 Biome 只靠内置规则工作。虽然包含了主要插件的不少规则，但并不是所有规则都移植过来了，而且在笔者写这篇文章的 2024 年 12 月，插件系统也还处于实验阶段。如果项目确实需要 `@next/eslint-plugin-next` 这样的框架专用规则，就要慎重考虑。
 
-还需要确认语言支持范围。JavaScript、TypeScript、JSX、CSS、JSON、GraphQL 均已获得稳定支持，但 Vue 和 Svelte 的 SFC（Single File Component）文件目前只对 `<script>` 块提供部分支持。HTML、YAML 和 Markdown 尚未得到支持。
+语言支持也要确认。写这篇文章时，Biome 对 JavaScript、TypeScript、JSX、CSS、JSON、GraphQL 支持得很好，但对 Vue 和 Svelte 文件只部分支持 `<script>` 部分。HTML、YAML、Markdown 则不支持。
 
-也不能忘记 ESLint 本身还在不断发展。ESLint v9（2024 年 4 月）引入的 Flat Config（`eslint.config.js`）大幅简化了原有 `.eslintrc` 方式的复杂性。此外，它还分别在 2024 年 10 月和 2025 年 2 月发布 `@eslint/json` 与 `@eslint/css`，将 lint 范围扩展到 JavaScript 以外的语言。ESLint Stylistic（`@stylistic/eslint-plugin`）项目则提供了不使用 Prettier、仅靠 ESLint 完成格式化的方案。随着 ESLint 生态的演进，Biome 的“一体化”优势正在一定程度上被削弱。
+Rome 被归档这件事也值得记住。笔者听说当时的老用户吃了不少苦头，选工具时也要看这个项目能否持续维护下去。
 
-此外，也需要记住 Rome 转变为 Biome 的历史。Rome 被归档时给现有用户造成的不便，说明选择工具时项目的可持续性有多么重要。幸运的是，Biome 通过 OpenCollective 和 GitHub Sponsors 获得资金支持，并保持着稳定的 release 周期。
+![npm trends 一年的每周下载量图表。和 eslint、prettier 相比，biome 紧贴在坐标轴底部](8.png)
 
-![npm trends 一年的每周下载量：eslint 与 prettier 在三千万到五千万之间，biome 几乎贴着坐标轴底部](8.png)
+从 npm trends 来看，它和 ESLint、Prettier 相比还有很长的路要走。尽管如此，笔者认为今后会有更多人使用 Biome。
 
-从 npm trends 来看，Biome 每周约 690 万次的下载量与 ESLint 约 1.2 亿次、Prettier 约 8200 万次相比，仍有很大差距。不过，Biome 的增长速度值得关注。仅仅一年多的时间里，其周下载量便增长到原来的三至四倍以上，尤其是在新项目中的采用率显著上升。
+## 结语
 
-## 写在最后
+对于 Biome 能否完全取代 ESLint 和 Prettier 这个问题，笔者的回答是"还不能，但已经是很有力的替代方案"。
 
-对于 Biome 能否完全取代 ESLint 和 Prettier 这个问题，我的回答是：**“目前还不能，但它已经是非常有力的替代方案。”**
+在同一个项目里 lint 快了约 20 倍，配置一个文件就能搞定。不过插件不足、还有不支持的语言，视项目情况可能会成为障碍。建议先确认目前在用的插件和语言，再决定是否引入。
 
-它的性能非常出色，配置简洁，开发速度也很快。不过，插件生态尚不成熟，而且对部分语言的支持有限，这些问题可能会因项目而异，成为实际障碍。最好仔细评估项目的技术栈与团队需求，再决定是否引入。
-
-有一点可以确定：前端工具生态正在朝着“更快、更简洁、更集成”的方向发展。不可否认，Biome 正站在这股潮流的前沿。它无疑是一款值得期待未来发展的工具。
-
-我把在实际产品中使用 Biome 将近两年的记录，以及截至 2026 年的变化，整理在了[Biome 两年使用记录](/261115)里。
+在产品中用了将近两年之后的记录，以及到 2026 年为止发生的变化，笔者整理在了[使用 Biome 两年后的体验](/261115)里。

@@ -1,67 +1,68 @@
 ---
 emoji: 🧱
 title: 'Layers in a React App'
-seoTitle: 'React Layered Architecture with Hooks and Domain Objects'
+seoTitle: 'Layering a React App: Hooks, Domain Objects, and Strategy'
 date: '2026-10-01'
+updatedAt: '2026-12-10'
 categories: frontend React Architecture
-description: 'Split a React payment screen into view, model, and data, following Juntao Qiu. Running the example repo shows a useMemo bypass and a fetch loop.'
-keywords: 'React layered architecture, React application architecture, extract custom hook, domain object React, Strategy pattern React, Presentation Domain Data layering, refactoring React components, modularizing React apps'
+description: 'Following Juntao Qiu, I split one React payment screen into a hook, a domain object, a Strategy, and a fetch function, and ran his example repo.'
+keywords: 'React layered architecture, React application architecture, extract custom hook, domain object React, Strategy pattern React, Presentation Domain Data layering, refactoring React components'
 locale: en
 translationOf: '261001'
-sourceHash: 109bae561b313a6d682d4909bb698fd99c64a54198cabca604368443c87e6614
+sourceHash: f77f140726bfd34fc7eeb3724295879a4dba0c83973d1189014cde6d1ee48357
 ---
 
-In this post, I want to talk about how to split the code of a React app into the screen, the business rules, and data access. It is written for developers whose component holds fetch, calculation, and render all together, so that every fix means reading the whole thing. By the end you will know which signals tell you to pull out a hook, a pure component, a domain object, a Strategy, and a network client, in what order, and where that structure breaks when you carry it over as is.
+This post is a record of splitting a payment screen, where one component does the fetch, the calculation, and the drawing, into several pieces. The order is a hook, a component that only draws, a domain object, a Strategy, and a fetch function. At each step, the pain that shows up at that step becomes the reason to move to the next one.
 
-The backbone is [Modularizing React Applications with Established UI Patterns](https://martinfowler.com/articles/modularizing-react-apps.html), which Juntao Qiu of Thoughtworks published as a series on martinfowler.com in February 2023. I did not transcribe the original; I retold it in my own words, and every figure in this post comes from that article. On top of it I added the results of cloning the author's [example repository](https://github.com/abruzzi/payment-round-up-refactoring) and running the type check and tests, along with other material that deals with the same problem.
+To give the conclusion first: this order is worth following, but you don't have to go all the way. Look at which step your current pain belongs to and stop there. Also, if you copy the example code as is, problems appear where the Strategy object is created and in the fetch inside the effect.
 
-## React is a view library
+The backbone is [Modularizing React Applications with Established UI Patterns](https://martinfowler.com/articles/modularizing-react-apps.html), written by Juntao Qiu of Thoughtworks on martinfowler.com. I retold the original in my own words, and every figure in this post comes from it. On top of that I added what I found by actually running the author's [example repo](https://github.com/abruzzi/payment-round-up-refactoring).
 
-When you first learn React, the most appealing idea is that UI is a pure function that turns data into DOM. To a degree, that is true. But the moment you send a request to a server or navigate to another page, the component is no longer pure. Add tangled global and local state, and the code gets complicated fast.
+## React Is a View Library
 
-The author's answer is to change the point of view. There is no special breed of software called a "React application." React is a library for drawing UI, and where to put calculations or business rules was never its concern to begin with. What sits on top of it is an ordinary JavaScript app.
+The author's starting point is that a React app is just an ordinary JavaScript app. React is only a library for drawing the screen, and where to put calculations or business rules was never its concern in the first place.
 
-If so, we can reuse the designs we have used since the days of desktop GUIs, in particular the approach of splitting code into three layers: presentation, domain, and data.
+If so, we can use the approach that has been around since the old days of desktop programs. Split the code into three layers: the screen (presentation), the business rules (domain), and data access (data).
 
-A real frontend app has more than views. It has a router, local storage, caches at several levels, network requests, integrations with external services and login, security, logging, and performance tuning. Push all of that into components and hooks, and within one file a line that requests the order status is followed by a line that trims leading whitespace from a string, and then by a line that navigates to another screen. The reader has to keep switching levels of abstraction and jumping back and forth.
+Without the split, a single file has a line that requests the order status, followed by a line that trims whitespace from a string, followed by a line that navigates to another screen. The reader has to jump between tasks at completely different levels.
 
-The reasons for splitting come down to two. The screen changes more often than the business rules. And once the two are separated, you only have to think about one thing at a time. The second reason is what Martin Fowler names as the biggest benefit of this separation in [PresentationDomainDataLayering](https://martinfowler.com/bliki/PresentationDomainDataLayering.html). You can think about the three topics relatively independently, which narrows what you have to pay attention to.
+There are two reasons to split. The screen changes more often than the business rules. And once the two are apart, you only have to think about one thing at a time. Martin Fowler, in [PresentationDomainDataLayering](https://martinfowler.com/bliki/PresentationDomainDataLayering.html), also names this second reason as the biggest benefit.
 
-## Five stages of a growing app
+## Five Stages of a Growing App
 
-Before getting into the refactoring, the author shows in five figures how the structure changes as an app grows. The trigger for moving to the next stage is not a fixed point in time but the pain that appears at that stage.
+Before getting into the refactoring, the author shows in five figures how the structure changes as an app grows. What triggers the move to the next stage is the pain that comes up at the current one.
 
-The colors mean the same thing in all five figures. Light green is a container component that holds state, dark green is a presentational component that only draws, purple is a hook, blue is a domain object, and orange is infrastructure such as the network.
+The colors are the same in all five figures. Light green is a component with state, dark green is a component that only draws, purple is a hook, blue is a domain object, and orange is an outside connection such as the network.
 
-At first, a single component owns the network request, state, calculation, and render. For a small app or a one-off project this is enough, and because the code looks like HTML it is actually easy to read. Once code that loops over a list to build items gets mixed with code that configures an external component, and it starts taking time to read what is going on, you move to the next stage.
+At first, one component does the network request, the state, the calculation, and the drawing. For a small app this is enough. When the code grows long enough that it starts taking time to read what is going on, you move to the next stage.
 
-![A single component owns network requests, state management, domain logic, and rendering, and calls the API directly](1.png?w=720)
+![A structure where one component does the network request, state, calculation, and drawing](1.png?w=720)
 
-As the screen grows, you split components along the shape of the resulting HTML. Components that only draw break off, but the top component still holds the network request, the code that reshapes the response for the screen, and the code that gathers the data to send to the server. None of the three is UI, yet they live inside a component.
+When the screen grows, you split components along the shape of the screen. Components that only draw come apart, but the network request and data conversion stay in the top component.
 
-![Components that only draw have been split off, but network requests and domain logic remain in the component above them](2.png?w=720)
+![Components that only draw are split off, but the network request and calculation remain in the top component](2.png?w=720)
 
-Next, you move state and its changes into a custom hook. Then what is left inside the hook is pure calculation that is neither a side effect nor state.
+Next, you pull the state out into a custom hook. Then calculations that have nothing to do with state are left inside the hook.
 
-![Network requests and domain logic have moved into a hook, but the two are mixed together inside the hook](3.png?w=720)
+![The network request and calculation have moved into a hook, but are mixed together inside it](3.png?w=720)
 
-Move that calculation into an object unrelated to React, and a domain object appears. Data format conversion, null checks, and fallback values go there. As objects multiply, inheritance or polymorphism starts to become necessary.
+Pull those calculations out into an object that has nothing to do with React, and you get a domain object. Data format conversion, null checks, and default values go here.
 
-![The hook keeps only state, while domain logic goes to a Domain object and network requests go to a Fetcher](4.png?w=720)
+![Only state remains in the hook, the calculation goes to a Domain object, and the network request goes to a Fetcher](4.png?w=720)
 
-Finally, when you see objects that belong to no UI and do not care whether data comes from the server or from local storage or a cache, you group them into a separate model layer.
+Finally, if you group the objects that care neither about the screen nor about where the data comes from, you get a model layer.
 
-![The middle band is the model layer, with components and hooks above it and infrastructure such as Fetcher and Adaptor below it](5.png?w=720)
+![The middle band is the model layer, with components and hooks above it and outside connections such as the Fetcher below it](5.png?w=720)
 
-The figures alone are abstract. Let's walk through these five stages once with real code. The example the author chose is the payment screen of an online order.
+Let's walk through these five stages in real code. The example the author picked is the payment screen of an online order.
 
-## Starting from a single payment screen
+## Starting from One Payment Screen
 
-Payment methods come from server configuration and differ by country. If the server returns even one, cash payment is appended at the end and selected by default; if it returns none, nothing is shown.
+Payment methods come from the server and differ by country. If the server returns at least one, cash payment is appended to the end and selected by default; if it returns none, nothing is shown.
 
-![A screen with apple, google, and cash payment radio buttons in the payment section below the order details, with cash payment selected](6.png?w=600)
+![A screen with apple, google, and cash payment radios under the order details, with cash payment selected](6.png?w=600)
 
-The initial code has the shape you often see in tutorials. Inside `useEffect` it fetches, reshapes the response for the screen, appends cash payment, and draws a list of radio buttons. Below is my shortened version.
+The initial code has the shape you often see in tutorials. It fetches inside `useEffect`, converts the response for the screen, appends cash payment, and draws a list of radios. Below is my shortened version.
 
 ```tsx
 export const Payment = ({ amount }: { amount: number }) => {
@@ -92,13 +93,13 @@ export const Payment = ({ amount }: { amount: number }) => {
 };
 ```
 
-At this size it is not a problem. But to change this component you have to understand four things together: how the network request starts, how server data is turned into a shape the screen knows, how one payment method is drawn, and how the whole payment section is drawn. As the code grows, the reader has to keep moving between these four.
+At this size there is no problem. But to change this component you have to understand four things together: how the request is sent, how server data is converted for the screen, how one payment method is drawn, and how the whole payment area is drawn. As the code grows, the reader has to keep jumping between these four.
 
-## Hooks and pure components
+## Hooks and Pure Components
 
-The first thing to pull out is state and fetch. The signal is simple. **When code unrelated to render takes up more than half of the component body**, move it into a hook. `usePaymentMethods` takes care of fetching and conversion, and the component just receives the array from the hook and draws it.
+The first thing to pull out is the state and the fetch. When code unrelated to drawing the screen takes up more than half of the component, move it into a hook. `usePaymentMethods` handles the fetch and conversion, and the component just takes the array the hook gives it and draws.
 
-The second is the JSX that draws the list. **When you see a block that can be drawn from props alone**, split it into a component. `PaymentMethods` is a pure component that receives only an array of payment methods, so it is easy to test and reuse. Even if an `onSelect` callback that reports the selection is added later, it does not touch outside state, so it stays pure.
+The second is the JSX that draws the list. When you see a chunk that can be drawn from props alone, split it into a component. `PaymentMethods` is a pure component that only takes an array of payment methods and draws it, so it is easy to test and easy to reuse.
 
 ```tsx
 const usePaymentMethods = () => {
@@ -118,13 +119,13 @@ export const Payment = ({ amount }: { amount: number }) => {
 };
 ```
 
-The author calls both of these moves [Extract Function](https://refactoring.com/catalog/extractFunction.html) from the refactoring catalog, because in React a component is also a function. The important point is that no new concept was brought in; one function was simply split into two.
+The author calls both of these [Extract Function](https://refactoring.com/catalog/extractFunction.html), the refactoring that splits one function into two. That's because in React a component is also a function. No new concept was brought in.
 
-This may look finished, but two spots remain. Inside the view there is the rule "select cash by default," and inside the hook there is an anonymous function that reshapes the response for the screen. The author calls this kind of business rule seeping into the view and the hook a logic leak.
+But two spots are still left. Inside the screen there is the decision "select it by default if it's cash," and inside the hook there is code that converts the response for the screen. Business rules have leaked out into the screen and the hook.
 
-## Rules gathered in a domain object
+## Rules Gathered in a Domain Object
 
-The third signal is **when decisions about the same data are scattered across the view and the hook**. Gather the leaked decisions and conversions into a single `PaymentMethod` class. As I covered in [domain models](/260418) on this blog, it puts the rules next to the data.
+Third, when decisions about the same data are scattered across the screen and the hook, gather them into one `PaymentMethod` class. As covered in this blog's post on [domain models](/260418), the rules live next to the data.
 
 ```ts
 class PaymentMethod {
@@ -140,11 +141,11 @@ const convertPaymentMethods = (methods: RemotePaymentMethod[]) =>
     : [...methods.map((m) => new PaymentMethod(m)), new PaymentMethod({ name: "cash" })];
 ```
 
-The radio button in the view now asks the object, with `defaultChecked={method.isDefaultMethod}`. The cash payment default is also represented as an instance of the same class. Because what the server provided and what the app appended now have the same shape, the view no longer needs to tell them apart.
+Now the radio on the screen just asks the object, with `defaultChecked={method.isDefaultMethod}`. Cash payment is an instance of the same class too, so the screen doesn't need to tell apart what the server sent from what the app appended.
 
-![Payment calls usePaymentMethods, the hook creates PaymentMethod objects, and PaymentMethods only draws](7.png?w=720)
+![Payment calls usePaymentMethods, the hook creates PaymentMethod instances, and PaymentMethods only draws](7.png?w=720)
 
-The author cites easier testing as a benefit of this structure. The original stops at that statement, but seeing how much easier it gets is faster in code. Below is a test I wrote. No React, no renderer, no fetch mock.
+The author says this makes testing easier. Seeing how much easier is faster in code. Below is a test I wrote, and it needs no React, no screen rendering, and no fetch mocking.
 
 ```ts
 test("서버가 준 결제 수단 끝에 현금 결제를 기본값으로 붙인다", () => {
@@ -159,9 +160,9 @@ test("서버가 아무것도 주지 않으면 현금 결제도 보여 주지 않
 });
 ```
 
-To check the same rules in the initial code, you had to render the component, intercept fetch, and wait until the radio buttons were drawn. The moment the rules came out as an object, the test became a single function call.
+To check the same rule with the initial code, you had to render the component, intercept fetch, and wait for the radios to appear. Once the rule moved into an object, one function call is enough to check it.
 
-Another benefit is that when a new requirement arrives, it already has a place to go. At this point the file structure looks like this.
+The file structure at this point looks like this. When a new requirement comes in, it's already decided where the code goes.
 
 ```text
 src
@@ -174,15 +175,13 @@ src
     └── PaymentMethod.ts
 ```
 
-Whether the structure really holds up is only known when a new requirement arrives. Here the author adds one more feature.
+## The Donation Feature and useRoundUp
 
-## A donation feature and the hook as a state machine
+To see whether this structure really holds up, the author adds one more feature: rounding up the order amount and letting the user donate the difference. For a $19.80 order it asks about a $0.20 donation, and if the user agrees, the button shows $20.
 
-The new requirement is to round up the order amount and let the user donate the difference to charity. For a $19.80 order, it asks about a $0.20 donation, and if the user agrees, the button shows $20.
+![A payment screen with a $0.2 donation checkbox added under the payment methods](8.png?w=600)
 
-![The payment screen with a checkbox for a $0.2 donation added below the payment methods](8.png?w=600)
-
-The author deliberately puts the agreement state and the calculation inside the payment component at first. With the checkbox markup, the message branching, and the total calculation all arriving at once, the component gets heavy again. The cleanup follows the same order as before. State and calculation go to a `useRoundUp` hook, message assembly goes to a helper function, and the checkbox markup goes to a `DonationCheckbox` component.
+The author deliberately puts the agreement state and the calculation inside the payment component at first. The component gets heavy again. The cleanup order is the same as before: the state and calculation go into the `useRoundUp` hook, building the label text goes into a helper function, and the checkbox goes into the `DonationCheckbox` component.
 
 ```ts
 export const useRoundUp = (amount: number) => {
@@ -198,19 +197,17 @@ export const useRoundUp = (amount: number) => {
 };
 ```
 
-`toPrecision(10)` is something the original does not explain. When I ran it on Node 24, `20 - 19.8` came out as `0.1999999999999993`. It is a device for scrubbing off floating point error.
+`toPrecision(10)` is there to strip out floating-point error. If you just compute `20 - 19.8`, you get `0.1999999999999993` instead of 0.2.
 
-The author sees this kind of hook as "a state machine behind the view." When an event comes from the UI, it produces new state, and the new state triggers another render. Hooks were originally created so that several components could share logic, but the author's position is that even with a single user, a hook is worth extracting because it lets the component focus on render.
+The author sees a hook like this as a state machine behind the screen. When a click comes in from the screen, it produces a new state, and the new state draws the screen again. The author's position is that even if it is used in only one place, it's worth extracting because it lets the component focus on drawing.
 
-I would add one thing. As React's official docs point out in [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks), what a custom hook shares is the logic that handles state, not the state itself. This state machine is created separately for each component that calls the hook.
+After the cleanup, the payment component calls two hooks and lays out two child components and a button. One feature was added, but what the payment component does stays the same.
 
-After the cleanup, the payment component calls two hooks and lays out two child components and a button. A feature was added, yet the payment component's role stayed the same.
+![Under Payment sit two hooks, useRoundUp and usePaymentMethods, and two components, PaymentMethods and DonationCheckbox](9.png?w=720)
 
-![Under Payment sit two hooks, useRoundUp and usePaymentMethods, and two child components, PaymentMethods and DonationCheckbox](9.png?w=720)
+## Per-Country Rules and Shotgun Surgery
 
-## Per-country rules and shotgun surgery
-
-The next requirement is to use a different rounding unit per country. Japan rounds to 100 yen, Denmark to 10 kroner. Saying "it seems like an easy fix," the author deliberately shows first the path of taking the country code as a prop and adding branches.
+The next requirement is a different round-up unit per country. Japan rounds to 100 yen, Denmark to 10 kroner. The author deliberately shows the path that looks easy first: take the country code as a prop and put branches all over the place.
 
 ```tsx
 // useRoundUp 안
@@ -225,15 +222,15 @@ const currencySign = countryCode === "JP" ? "¥" : "$";
 <button>{countryCode === "JP" ? "¥" : "$"}{total}</button>
 ```
 
-The same `countryCode === "JP"` check has landed in three places, one each in the hook, the helper, and the button. Adding Denmark means editing all three places again, and once ternaries become unmanageable, a table that looks up currency signs by country code appears. That table, too, ends up referenced separately from many places. This smell, where one change forces you to edit several modules at once, is called shotgun surgery.
+The same `countryCode === "JP"` decision went into three places: the hook, the helper, and the button. Add Denmark and all three have to be changed again. This state, where one change forces you to edit several files at once, is called shotgun surgery.
 
-![Colored bars representing per-country rules scattered across several components, hooks, and domain objects](10.png?w=720)
+![Color bars representing per-country rules scattered across several components, hooks, and domain objects](10.png?w=720)
 
-Unlike the previous three stages, this one gets its signal not from the code but from a change request. Looking only at the current code, three branches are not hard to read. The problem only shows when you count how many places you have to edit to add one more country. So where should the scattered branches be gathered?
+Unlike the earlier stages, the problem at this stage doesn't show by looking at the code alone. Three branches aren't hard to read. The problem shows only when you count how many places you have to change to add one more country.
 
-## Per-country differences gathered in a Strategy
+## Per-Country Differences Gathered in a Strategy
 
-The author's answer is to turn the per-country difference itself into an object. First, using [Extract Class](https://refactoring.com/catalog/extractClass.html) and [Replace Conditional with Polymorphism](https://refactoring.com/catalog/replaceConditionalWithPolymorphism.html), he creates one interface and a per-country implementation.
+The author turns the per-country difference itself into an object. First, one interface and a class per country replace the branches with classes. These are [Extract Class](https://refactoring.com/catalog/extractClass.html) and [Replace Conditional with Polymorphism](https://refactoring.com/catalog/replaceConditionalWithPolymorphism.html) from the refactoring catalog.
 
 ```ts
 interface PaymentStrategy {
@@ -245,7 +242,7 @@ class PaymentStrategyAU implements PaymentStrategy { /* 1달러 단위 */ }
 class PaymentStrategyJP implements PaymentStrategy { /* 100엔 단위 */ }
 ```
 
-Once they are built, it turns out the only things that differ between implementations are the currency sign and the rounding function, and the rest, like `getTip`, is identical. So the author uses [Inline Class](https://refactoring.com/catalog/inlineClass.html) to merge the implementations into a single class that takes only the differing parts through its constructor. The reason you can take the rounding algorithm as a function instead of creating a subclass per country is that functions are values in JavaScript. Below is my shortened version of the result.
+Once built, it turned out the only things that differ by country are the currency sign and the round-up calculation. So the author merges the classes into one with [Inline Class](https://refactoring.com/catalog/inlineClass.html) and takes only the differing parts through the constructor. In JavaScript you can pass functions around like values, so the round-up calculation can simply be taken as a function. Below is my shortened version of the result.
 
 ```ts
 class CountryPayment {
@@ -259,15 +256,15 @@ japan.getRoundUpAmount(3312); // 3400
 japan.getTip(3312);           // 88
 ```
 
-The hook and the component no longer know about countries. They receive this one object and simply use `strategy.getRoundUpAmount(amount)` and `strategy.currencySign`. Adding a country means creating one more object, and there are no files to edit.
+Now the hook and the components don't know about countries. They take this one object and just use `strategy.getRoundUpAmount(amount)` and `strategy.currencySign`. To add a country, you create one more object, and no file needs changing.
 
-![The component looks only at PaymentStrategy, with three per-country implementations gathered behind it](11.png?w=720)
+![The component looks only at PaymentStrategy, with the three per-country implementations gathered behind it](11.png?w=720)
 
-Going through an interface and then merging back may look like wasted motion. I think this is the most instructive part of the original. Polymorphism was not the goal but a tool for exposing what is common and what differs, and once it became clear that the difference had shrunk to a single function, the class hierarchy was removed. Knowing when to remove a pattern again is a harder judgment than bringing it in.
+Building an interface and then merging it back may look like wasted motion. I think this is the most instructive part of the original. Making a class per country revealed what was common and what differed, and once it was clear the difference had shrunk to a single function, the classes were taken out. Deciding when to take a pattern back out is harder than bringing it in.
 
-## Moving fetch out of the hook
+## Moving fetch out of the Hook
 
-The last thing to pull out is the fetch and conversion inside `usePaymentMethods`. A hook is a React concept, so it stays on the view side. Add error handling and retries and the hook quickly bloats, and if you move to another view library, the hook cannot be used. A plain function, on the other hand, can be used anywhere.
+Last, the fetch and conversion inside `usePaymentMethods` are pulled out into a plain function. A hook can only be used in React, and it grows quickly once you add error handling or retries. A plain function can be used anywhere.
 
 ```ts
 const fetchPaymentMethods = async () => {
@@ -284,25 +281,21 @@ export const usePaymentMethods = () => {
 };
 ```
 
-The author writes that this function acts like an Anti-Corruption Layer or a Gateway. That means even if the structure of the server response changes, the place to fix stays within this one function.
+With it set up this way, if the server response shape changes, only this one function needs fixing. The author writes that this function acts like an Anti-Corruption Layer or a Gateway, but I think [Gateway](https://martinfowler.com/articles/gateway-pattern.html), which wraps access to an external system in one place, is the better name for this example. The server response is just `{ name }`, so there is almost nothing to translate from another model's meaning.
 
-The two names are not the same thing, though. Fowler's [Gateway](https://martinfowler.com/articles/gateway-pattern.html) is an object that wraps access to an external system in one place, while Anti-Corruption Layer is a term from Eric Evans's DDD for a boundary that translates an external model with a different semantic system so it does not corrupt your own model. The server response in this example is just `{ name }`, so there is almost no difference in meaning to translate, and I think Gateway is the more accurate name. The same spot becomes an Anti-Corruption Layer when the server is a legacy system owned by another team and the very meaning of a payment method differs.
+The final structure is this: drawing in components, state in hooks, rules in domain objects, and network requests in functions.
 
-The final structure looks like this. Render is in components, state in hooks, rules in domain objects, and network requests in functions.
+![Payment and its child components, the two hooks, PaymentStrategy and PaymentMethod, and the Fetcher, each in its own box in the final structure](12.png?w=720)
 
-![The final structure, with Payment and its child components, the useRoundUp and usePaymentMethods hooks, the PaymentStrategy and PaymentMethod domain objects, and a Fetcher each in its own box](12.png?w=720)
+The author lists five benefits of splitting this way: it's easy to find where a problem is, code is easy to reuse and combine, it's easy to read, adding features doesn't shake the whole, and you can swap out just the view layer. On the last one, the author himself adds that it is very rare in most projects.
 
-The author lists five benefits of splitting things this way. It becomes easier to find where a defect is. Code becomes easier to reuse and compose. It becomes easier to read. Adding features does not shake the whole. And because domain logic does not know about the view, you can swap out just the view layer. For the last one, the author himself adds the caveat that it is very rare in most projects. It is also worth remembering that none of the five comes with measurements.
+## What Running the Example Shows
 
-That is the storyline of the original. But when you actually run this code, things show up that were not visible in the article.
+If you clone the author's example repo and run type checking and tests, everything passes. But looking into the structure, there are three things you should know before copying it as is. Two are already in the repo's code, and one appears when you extend the structure.
 
-## What running the example reveals
+### A Strategy Created on Every Render
 
-I cloned the author's example repository (16 commits, last commit `de186c5`) and ran `tsc --noEmit` and the 7 tests. Both passed, and the helpers whose definitions are missing from the article were in the repository's `src/utils.ts`. But looking into the structure, I found three things you should know before carrying it over.
-
-### A Strategy created anew on every render
-
-The payment component receives a Strategy as a prop and, if none is passed, creates a default with `new`. And `useRoundUp` puts that Strategy in the dependencies of `useMemo`.
+The payment component takes the Strategy as a prop, and if none is passed, it creates a default with `new`. And `useRoundUp` puts the calculation in `useMemo` so it reruns only when that Strategy changes.
 
 ```tsx
 export const Payment = ({
@@ -314,11 +307,9 @@ export const Payment = ({
 };
 ```
 
-JavaScript default parameters are [evaluated at every call](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters). And `useMemo` compares dependencies with `Object.is`. Put the two together, and every render creates a new instance and the memo recomputes every time.
+The problem is that JavaScript default values [are created anew every time the function is called](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters). A new Strategy is created every time the screen redraws, so `useMemo` sees a change every time and recalculates. Pass the same instance and it calculates only once. The repo's `App.tsx` doesn't pass a Strategy, so the app actually takes this path.
 
-When I rendered the same structure four times in React 18, the calculation ran 4 times with the default and once when the same instance was passed. The repository's `App.tsx` passes no Strategy with `<Payment amount={19.9} />`, so the app's execution path is exactly the default case.
-
-The calculation in this example is a few additions, so there is no cost. The problem is the structure. Neither the article nor the repository settles who creates the Strategy and where it is passed from; only the tests create Japan and Denmark instances. If it were me, I would keep the instances as module-level constants and look them up by country code to pass them in.
+The calculation in this example is a few additions, so it doesn't slow anything down. The problem is that neither the article nor the repo decides who creates the Strategy and where it's passed in. If it were me, I'd create the instances as constants at the top of the file and look them up by country code to pass in.
 
 ```ts
 const strategies = {
@@ -329,15 +320,19 @@ const strategies = {
 <Payment amount={amount} strategy={strategies[countryCode]} />
 ```
 
-### fetch without a dependency array
+### A fetch Without a Dependency Array
 
-The `useEffect` in the article's code has `[]`, but `usePaymentMethods` in the repository has no dependency array from the first commit to the last. An effect without an array runs again on every render. When the response arrives, it replaces state with a new array, that triggers a render, and the effect fetches again. Because `convertPaymentMethods` returns a new array every time, it never stops.
+The `useEffect` in the original article has `[]`, but `usePaymentMethods` in the repo has no dependency array. An effect without an array runs again on every render.
 
-When I replaced fetch with a mock that responds immediately and counted calls over 300ms in Jest, four measurements gave 152, 225, 231, and 233 calls. With `[]` it is 1. The repository's tests only check whether text appears on screen, so they do not catch this repetition and all pass. Readers who typed along with the article do not have this problem; it only hits when you take the repository as is.
+So the fetch never stops. When the response arrives it updates state, the state change redraws the screen, and the redraw makes the effect fetch again. `convertPaymentMethods` returns a new array every time, so React sees the state as changed.
 
-### The race that appears the moment the country code becomes a prop
+If you replace fetch with a fake that responds immediately and count the calls, it gets called more than a hundred times in a short while. With `[]` it's once. The repo's tests only check whether the text appears on screen, so they don't catch this loop. People who typed along from the original article are fine; it only bites when you take the repo code as is.
 
-The fetch effect in the article's code has no cleanup either. React's official docs, in [Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects), say that when you fetch inside an effect, an earlier response that arrives late can overwrite the latest one, so you should discard earlier responses with an `ignore` flag. The article fetches only once on mount, so there is no problem for now. But the moment you take the `countryCode=AU` in the URL as a prop, a dependency appears and the race opens up. When carrying this structure over, I would write it like this from the start.
+### The Race When the Country Code Is a Prop
+
+The original's fetch effect has no cleanup code either. Right now it fetches only once at the start, so that's fine. But the moment you take `countryCode=AU` in the URL as a prop, a problem appears.
+
+Every time the country changes a new request goes out, and a late response for the previous country can overwrite the response for the new one. The React docs' [Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects) says to discard the old response with an `ignore` flag in this case. When I carry this structure over, I'd write it this way from the start.
 
 ```ts
 useEffect(() => {
@@ -349,27 +344,23 @@ useEffect(() => {
 }, [countryCode]);
 ```
 
-One more thing. The rounding in the article is `Math.floor(amount + 1)`, so when the amount is already an integer it rounds up by another 1. A $20 order becomes $21. The article only gives $19.80 and 3312 yen as examples, so there is no telling whether this is intended. If you carry it over into a real service, you first need to decide how it should differ from `Math.ceil`.
+The original's round-up calculation, `Math.floor(amount + 1)`, adds one more when the amount is already a whole number, so $20 becomes $21; if you carry it into a real service, you first need to decide whether that is intended.
 
-## When to use this structure
+## When to Use This Structure
 
-The author himself says that splitting is not a fixed rule. A small, cohesive component is easier to understand when kept in one file, and what to watch out for is a file growing too large to understand. He notes that a Todo app or a single-form app is fine with everything in the component, and that the example was made complex on purpose to show many patterns. Other sources add caveats in the same direction.
+The author himself says splitting this way isn't a fixed rule. Small, cohesive components are easier to understand in a single file. For a Todo app or an app with one form, it's fine to put everything in components, and he notes that the example was made deliberately complex to show many patterns.
 
-In the same layering article, Fowler says to apply this separation only to relatively small units. Having view, model, and data as top-level folders is fine in a small system, but if any one of them gets too large, split the top level by domain and then split each of those into layers. Carry the `components/`, `hooks/`, and `models/` folders we saw earlier over as the top-level structure of a large app, and you end up with exactly the shape Fowler says to avoid.
+Fowler, in the same piece, also says to use this split only at small scales. As an app grows, divide the top-level folders by business area, and split into layers inside each. If you carry the `components/`, `hooks/`, and `models/` folders we saw earlier over as the top-level structure of a large app, you end up with the shape Fowler said to avoid.
 
-Dan Abramov has a similar history. In 2015 he proposed splitting into [presentational and container components](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0), and in 2019 he added an update at the top saying he no longer recommends splitting that way. The reason was that Hooks do the same job without an arbitrary division, and he added that he had seen it enforced far too often, dogmatically and without need.
+Dan Abramov went down a similar path. In 2015 he [wrote that we should split](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0) components with state from components that only draw, and in 2019 he added a sentence at the top of the post saying he no longer recommends it. Hooks do the same job without a forced split.
 
-The hook extraction in the original is close to what this update describes. There is no separate component named container; `Payment`, which calls the hooks, plays that role as well.
+The original's hook extraction is close to this approach too. There's no separate component with state; `Payment`, which calls the hooks, also takes on that role.
 
-On fetch, React's official docs go one step further. [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) says that extracting fetch logic into a custom hook makes it easier to move to a better strategy later, yet as the first choice it recommends a framework's built-in fetching or a client cache like TanStack Query. If you extract fetch into a plain function as in the original's last stage, you can pass that function straight to TanStack Query's `queryFn`, and the library takes over the race and repeated calls from the previous section.
+On fetch, the React docs go a step further. [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) says that pulling fetch into a custom hook makes it easier to migrate later, yet it recommends first of all the framework's data fetching features or tools like TanStack Query. If you pull fetch into a plain function as the original does, you can hand that function straight to TanStack Query, and the race and repeated calls we saw earlier are taken care of by the library. How to tie keys and functions together is covered separately in [queryKey](/260104).
 
-I see this as the most practical gain, one the original mentions in just a single sentence. How keys and functions are bound together I covered separately in [queryKey](/260104).
+To sum up, the original's order of hook, pure component, domain object, Strategy, and fetch function is worth following as is, because at each step the pain of that step becomes the reason for the next. But you don't have to go all the way. If there's a lot of code unrelated to the screen, go as far as hooks; if the same decision is scattered around, go as far as domain objects; if one change has you editing several files, go as far as Strategy.
 
-To sum up, here is my judgment. The original's order (hook, pure component, domain object, Strategy, network client) is worth following as is, because at each stage the pain of that stage becomes the reason for the next. But you do not have to go all the way. Look at which stage the pain you feel right now belongs to, and stop there. If there is a lot of code unrelated to render, go as far as hooks; if the same decision is scattered around, as far as domain objects; if one change has you editing several files, as far as Strategy.
-
-And if you use Strategy, decide first where the instances are created, and if you keep fetch in an effect, write the cleanup and dependencies first. These two things the original left out were the first places to break when I actually carried it over.
-
-There is no single right answer, but I hope you, the reader, will take a moment to check which stage's pain your own code is going through right now.
+And if you use a Strategy, decide first where its instances are created, and if you put fetch in an effect, write the cleanup code and the dependency array first. These two things the original leaves out are the first to break when you actually carry it over. I hope you take a moment to check which stage's pain your code is in right now.
 
 :::ref
 - [docs] [Microsoft Azure Architecture Center, Anti-corruption Layer pattern](https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer)

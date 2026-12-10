@@ -3,125 +3,96 @@ emoji: 🔎
 title: '用 Network 面板追踪 42 MB'
 seoTitle: 'DevTools Network 实战：用 Initiator 追踪 Toss Bank 的 42 MB'
 date: '2026-11-20'
+updatedAt: '2026-12-10'
 categories: 前端 性能 DevTools
-description: 'Toss Bank 首页传输了 42 MB。我沿着 Network 面板底部摘要、Size 和 Initiator，发现 27 MB 是为读取卡片背景色中的一个像素而下载的原始 PNG。我还测量了 lazy 无法阻止的请求，以及 Disable cache 让传输量增加的 10 MB。'
-keywords: 'Chrome DevTools Network 面板用法，开发者工具 Network 请求分析，Initiator 调用栈，Disable cache 首次访问，loading lazy 图片，Resource Timing transferSize，canvas getImageData CORS，图片传输量优化'
+description: '打开 Toss Bank 首页会下载 42MB。顺着 Chrome DevTools Network 面板底部的汇总行、Size 和 Initiator 往下追，发现其中 27MB 是为了读取卡片背景色的一个像素而下载的原图。文中也讲了 lazy 为什么没能拦住这些请求。'
+keywords: 'Chrome DevTools Network 面板用法，开发者工具 Network 请求分析，Initiator 调用栈，Disable cache 首次访问，loading lazy 图片，canvas getImageData，图片传输量优化'
 locale: zh-CN
 translationOf: '261120'
-sourceHash: 8f08b24ecf0b534ca84a999273c72a6259371ad6dab883e0f3f3ed8bc21c53fe
+sourceHash: e8cbafab8273946892d797f358448be2d3145df3ad8eb3fca8d3cd80eb5106f0
 ---
-这篇文章将使用 Chrome DevTools 的 Network 面板，追踪一个页面的传输量到底来自哪里。
+第一次打开 Toss Bank 首页时，浏览器会下载 42MB。对一个网页来说，这个量相当大。这篇文章记录的是只用 Chrome 开发者工具的 Network 面板，追查这 42MB 从哪里来的过程。
 
-这篇文章写给这样的前端开发者：你打开过 Network 标签查找失败的 API，却不知道该从哪里入手弄清页面为什么这么重。我会依次查看底部摘要行、Size 列和 Initiator，追踪到代码中的一行，找出 Toss Bank 首页 42 MB 传输量的来源。在这个过程中，我还会确认 `loading="lazy"` 无法阻止的请求，以及开启 Disable cache 后测得的数字与首次访问不同的情况。
+先说结果：42MB 中有 27MB 是为了确定卡片背景色而下载的图片。为了读取卡片图片边缘一个像素的颜色，页面把原图整张下载了下来。只看图片大小是看不出这一点的，打开 Network 面板里一个叫 Initiator 的项目之后才知道。
 
-我在公司负责页面性能时每天都会打开 Network 面板，但打开后总是只看那些熟悉的项目。因此，我决定把 DevTools 的面板逐个应用到真实服务上，仔细追踪到底，并选择了第一个目标：无需登录、任何人都能访问的 Toss Bank 首页（`www.tossbank.com`）。我不知道 Toss Bank 为什么这样实现，所以不做判断，只讨论面板显示的数字，以及这些数字产生的原理。
+我在公司每天都用 Network 面板，但除了找失败的 API 之外，很少仔细看。所以我决定用不登录谁都能打开的 Toss Bank 首页（`www.tossbank.com`），从头到尾追一遍。Toss Bank 为什么这样做我无从得知，所以只讲面板上看得到的东西。
 
-## 底部摘要行
+## 底部汇总行
 
-我在 2026 年 11 月 20 日 18 时左右，使用 headless 模式启动 Chrome 157.0.8103.80 进行了测量。每次都使用新配置文件，将窗口大小设为 1600x1000，统计不限制网络速度时 15 秒内收到的数据。重复打开三次后，MB 小数点后两位的数值都相同。
+打开 Network 面板并刷新页面，面板最下方会显示这个页面下载的文件数量和大小。Toss Bank 首页是 156 个文件，42MB。
 
-Toss Bank 首页会随部署和信息流变化，同日上午有一张卡片不同，因此传输量多了 2 MB。于是我在 [jiji-hoon96/blog-labs](https://github.com/jiji-hoon96/blog-labs/tree/main/image-color-sampling) 中制作了一个复现相同结构的演示，文章后面也会一并测量。
+如果只想看图片，就点上方筛选栏里的 Img。这时最下面一行会变成只统计图片的值。图片是 57 张，40MB。
 
-打开 Network 面板并刷新页面后，首先要看的是最底部的一行。Toss Bank 首页显示了 156 个请求、`42,202 kB transferred` 和 `55,603 kB resources`。[Network 面板参考文档](https://developer.chrome.com/docs/devtools/network/reference)说明，这一行汇总了传输大小和解压后的大小。
+42MB 中 40MB 是图片，剩下的 2MB 是 HTML、JavaScript、字体等其他文件。所以先从大的图片看起。
 
-transferred 是响应头和压缩后的正文实际经过网络传输的数据量。resources 是解压后的大小，从缓存中读取、网络传输量为 0 字节的响应也会按其完整大小计入。因此 resources 更大。
+最下面一行有两个大小。transferred 是实际通过网络下载的大小，resources 是解压后的大小。这篇文章关心的是实际下载了多少，所以只看 transferred。
 
-应用筛选器后，这一行会变成“筛选结果 / 总计”两个值。在类型筛选器中点击 Img 后，数值变成 `57 / 156 requests` 和 `40,450 kB / 42,202 kB transferred`。按请求数量计算只占 37% 的图片，占了传输量的 96%。所以我先看图片。
+Toss Bank 首页经常变化，现在打开的话数字可能会略有不同。本文的数字是 2026 年 11 月 20 日测的。
 
-在同一筛选条件下，resources 为 50,862 kB，比 transferred 大约多出 10 MB。PNG 不会以压缩形式传输，因此这部分差额几乎全是从缓存读取的图片。Disable cache 部分会再次提到这个数字。
+## Size 列
 
-![在 Toss Bank 首页的 Network 界面中启用 Img 筛选器，并按 Size 降序排列后，最上方的横幅由 Parser 请求，其下的卡片缩略图由 Script 请求。1 是 Img 筛选器，2 是按降序排列的 Size 列标题，3 是第一行 tossbank-banner-web-Financial-sector.png 的 Size 两个数值，分别为 5,590 kB 和 5,587 kB。4 是同一行的 Initiator，显示为 (index):5 和 Parser，5 是第二行 bankfeed-gold-decline-cover.png 的 Initiator，显示为 index-8989962b29fa3f03.js:1 和 Script。6 是 logo-bank-mono-white.svg 的 Size 两个数值，分别为 1,616 kB 和 2,140 kB。7 是底部摘要行的 40,450 kB / 42,202 kB transferred，8 是 50,862 kB / 55,603 kB resources](1.png?w=720)
+在开着 Img 筛选的状态下点击 Size 列的表头，文件会从大到小排列。最上面是顶部横幅，下面聚集着信息流卡片的缩略图。
 
-## Size 列的两个数值
+![在 Toss Bank 首页的 Network 面板中打开 Img 筛选并按 Size 排序的画面。最上面横幅的 Initiator 是 Parser，下面卡片缩略图的 Initiator 是 Script](1.png?w=720)
 
-保持筛选条件不变，点击 Size 列标题，按从大到小排序。Size 列默认只显示一行。点击筛选器行上方、Network 面板工具栏最右侧的齿轮图标，启用 Big request rows 后，就会显示两行。参考文档说明，上方是服务器发送的响应头和正文的总大小，下方是解压后的大小。
+两者都是比屏幕上绘制尺寸大得多的原图。顶部横幅的原图是 5120x2800，屏幕上却按 1600x1000 绘制。卡片缩略图的原图是 3200x2160，屏幕上却按 302x170 绘制。即使以 Retina 这类按两倍像素绘制的屏幕为准，卡片宽 604px 就够了，实际却下载了 3200px 的图。
 
-最上方的横幅 `tossbank-banner-web-Financial-sector.png` 上方显示 5,590 kB，下方显示 5,587 kB，两者几乎相同。PNG 是已经压缩过的格式，服务器没有再次压缩响应，而且响应头中没有 `content-encoding`。
+一个 2MB 的 logo SVG 也很显眼。原因是文件里用 base64 塞了两张 PNG。
 
-剩下的 3.7 kB 无法仅用响应头来解释。这个响应通过 HTTP/2 传输，HTTP/2 会把正文拆分成帧（默认最大 16 KB），并为每个帧附加 9 字节的头部。Chromium 也会把这些帧头计入接收字节（[`spdy_session.cc`](https://github.com/chromium/chromium/blob/main/net/spdy/spdy_session.cc)）。将 5.6 MB 拆成 16 KB 的帧，大约有 340 个，因此仅帧头就约有 3 kB，再加上响应头，数值就对得上了。
+到这里还是常见的图片优化话题。可是看 Initiator 列会发现，卡片缩略图不是屏幕上的 `<img>` 请求的，而是 JavaScript 请求的。
 
-相反，logo `logo-bank-mono-white.svg` 上方显示 1,616 kB，下方显示 2,140 kB，差距明显。SVG 是文本，因此传输时经过了 gzip 压缩。文件中有两张以 base64 编码的 PNG，因此这个 logo 达到了 2 MB。
+## Initiator 列
 
-排序列表顶部是横幅和信息流卡片缩略图。三张大横幅的原始尺寸是 5120x2800，显示时绘制为 1600x1000。以 `bankfeed-` 开头的卡片缩略图原始尺寸是 3200x2160，显示时绘制为 302x170。即使按 Retina 屏幕这类将一个 CSS 像素绘制为两个物理像素的环境（设备像素比为 2）计算，横幅需要 3,200 px 宽，却收到了 5,120 px；卡片需要 604 px，却收到了 3,200 px。我通过页面中的 `naturalWidth` 确认了原始尺寸。
+Initiator 列显示是谁发起了这个请求。横幅是 Parser。意思是浏览器在读取 HTML 时遇到了 `<img>` 标签，于是发起了请求。
 
-Size 的上方数值用其他工具测量也一样。本文的传输量是将 Chrome DevTools Protocol（CDP）为每个请求提供的 `encodedDataLength` 相加所得，与底部摘要行的数值精确到字节一致。
+卡片缩略图是 Script。意思是 JavaScript 在运行过程中发出了请求。
 
-也可以通过页面中的 JavaScript 读取。查看最大的卡片缩略图时，`performance.getEntriesByType('resource')` 显示其 `transferSize` 比 `encodedBodySize` 大 300。[Resource Timing 规范](https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-transfersize)规定，为避免暴露实际响应头大小，要在正文大小上加一个固定的 300。之所以能在来自其他 origin 的图片上看到这个值，是因为请求通过 CORS 发出，而且服务器将 `access-control-allow-origin` 和 `timing-allow-origin` 都设为 `*` 开放访问。
+屏幕上的卡片明明是 `<img>`，为什么是 Script？点击请求、打开 Initiator 标签页，就能看到这个请求经过了哪些代码，也就是调用顺序。
 
-只看大小，这就是常见的图片优化问题。不过同时查看 Initiator 列会发现，卡片缩略图不是由页面上的 `<img>` 请求的，而是由脚本请求的。
+![同一个请求的 Initiator 标签页。发起请求的调用顺序分成 Image、setTimeout、await in fetch 三组显示](2.png?w=720)
 
-## Initiator 与异步调用栈
+从下往上读，就是事情发生的顺序。等待数据的函数继续执行（`await in fetch`），修改状态后设置一个定时器（`setTimeout`）。定时器触发后，函数 `T` 把地址填进图片（`Image`）。点击最上面一行的 `index-8989962b29fa3f03.js:1`，Sources 面板就会打开那段代码。
 
-Initiator 列显示是谁发起了请求。参考文档列出的值有 Parser、Redirect、Script、Early Hints 和 Other。图 1 中，横幅的 Initiator 显示为 `(index):5` 和 Parser。解析器读取 HTML 时遇到 `<img>`，于是发出了请求。卡片缩略图 `bankfeed-gold-decline-cover.png` 的 Initiator 显示为 `index-8989962b29fa3f03.js:1` 和 Script。请求是在脚本执行期间发出的。
+## 为读一个像素下载的原图
 
-页面上显示的卡片是 `<img>`，为什么 Initiator 却是 Script？点击该请求行并打开详情界面的 Initiator 标签后，可以看到发起请求的调用栈。
+函数 `T` 做的事情是这样的。
 
-![同一请求的 Initiator 标签中，调用栈分为 Image、setTimeout、await in fetch 三个异步边界。1 是 Initiator 标签，2 是第一组 Image，其中 T.o、T 和两个 (anonymous) 都位于 index-8989962b29fa3f03.js 中。3 是 setTimeout 组，其中有 main 和 _app bundle 中的 batch、setData、fetch。4 是 await in fetch 组，其中有 H、onSubscribe、subscribe](2.png?w=720)
+1. 用 `new Image()` 下载卡片缩略图的原图
+2. 把下载的图片画到同样大小的 canvas 上
+3. 读取右上角附近的一个像素
+4. 把这个颜色用作卡片背景色
 
-粗体的 `Image`、`setTimeout` 和 `await in fetch` 是异步边界。每个边界下面的栈帧，是预定该异步任务时的调用栈。因此，从下往上读就是时间顺序。
+这是想用缩略图边缘的颜色来填充卡片背景的代码。可是为了读一个像素，它把 3200x2160 的原图整张下载下来。首屏这样下载的缩略图有 24 张，27MB。是 40MB 图片的三分之二。
 
-1. 名为 `fetch` 的函数通过 `await` 等待数据后恢复执行（4）。这里的名字不是浏览器的 `window.fetch`，而是 bundle 中某个函数的名字。下面的 `onSubscribe` 和 `subscribe` 是调用该函数的代码
-2. 这个函数通过 `setData` 更改状态，再经过 `batch`，安排一个 `setTimeout`（3）
-3. 定时器运行后，经过看起来属于 React 内部的 `framework-*.js` 栈帧，函数 `T` 为图片设置 `src`（2）
+![同一张原图经由两条路径被请求的示意图。卡片的 img 在接近屏幕时才请求，脚本的 new Image() 则一次性请求 24 张，画到 canvas 上后读取一个像素](3.png?w=720)
 
-最上方的 `Image` 边界表示脚本为图片元素设置 `src` 的时刻。实际请求由浏览器紧接着单独发出，因此 Initiator 显示的是那个时刻的调用栈。仅凭这个名称无法判断它是 DOM 中的 `<img>` 还是 `new Image()`，必须查看代码才能知道。
+问题也不只是下载量。把 3200x2160 的图片画到同样大小的 canvas 上，按计算会在内存里生成一张约 27MB 的图。每张缩略图都要重复一次。
 
-点击栈中的 `index-8989962b29fa3f03.js:1`，Sources 面板就会打开对应位置。Sources 默认会展开格式化（pretty print）压缩文件，因此即使 bundle 只有一行也可以阅读。bundle 的哈希会随每次部署变化，但沿着 Initiator 的链接就能打开当时的文件。我下载并阅读了同一个文件，发现一个看起来像卡片组件 effect 的回调将缩略图地址传给了 `T`。`T` 会做四件事。
+## lazy 没能拦住的请求
 
-1. 创建 `new Image()`，将 `crossOrigin` 设为 `"anonymous"`，然后填入卡片缩略图的原始地址
-2. 加载完成后，创建一个与图片尺寸相同的 canvas
-3. 将图片绘制到 canvas 上
-4. 使用 `getImageData` 读取距右边缘 20 px、距上边缘 20 px 处的一个像素，并将该颜色用作卡片背景色
+卡片的 `<img>` 上带着 `loading="lazy"`。意思是在接近屏幕之前不要下载图片。即便如此，首屏还是把 24 张全下载了。
 
-`T` 使用缩略图边缘的颜色填充卡片背景。为了读取这一个像素，它会下载整个原始 PNG。首页有 24 张卡片缩略图通过这条路径下载，共 27.14 MB，占图片传输量 40.45 MB 的三分之二。
+因为 lazy 只推迟那个 `<img>` 标签自己的请求。如果 JavaScript 另外请求同一个地址，就会不管 lazy 立刻下载。
 
-把这个过程整理成一张图如下。同一个原始图片通过两条路径请求。
+按 `<img>` 的标准，有 12 张卡片还没到该下载的时候。[Chrome 会在 lazy 图片进入屏幕下方 1,250px 范围内时提前下载](https://web.dev/articles/browser-level-image-lazy-loading)，这些卡片在比这更靠下的位置。脚本把这 12 张、17MB 提前下载了。在移动端屏幕上，卡片一行只放一张，更多卡片被挤到屏幕外，所以这样提前下载的量增加到了 24MB。
 
-![通过两条路径请求同一个原始 PNG。卡片的 img loading lazy 会在接近屏幕时由 Initiator Parser 发起请求。脚本中的 new Image() 会在信息流数据到达后一次请求全部 24 张，Initiator 为 Script；然后将收到的原始图片绘制到同尺寸的 canvas 上，并通过 getImageData 读取一个像素。对于 3200x2160 的原始图片，canvas 约占 27.6 MB。启用缓存时，第二个请求为 0 B；启用 Disable cache 时则会再次下载](3.png?w=720)
+顶部横幅也在下载屏幕上看不到的图片。在移动端屏幕上，它下载了四张桌面端横幅，10MB；在桌面端，下载了四张移动端横幅，1.4MB。因为用 `display: none` 藏起来的 `<img>`，浏览器也会下载。
 
-能看出这两条路径区别的地方是 DevTools 的 Initiator。页面内的 Resource Timing 无法区分。通过 `new Image()` 下载的缩略图，其 `initiatorType` 也显示为 `"img"`。规范将处理 img 元素 `src` 时产生的请求归类为 `img`，而 `new Image()` 本身也是 img 元素。
+## 用 Disable cache 测的数字
 
-## 原始尺寸的 canvas 与 CORS
+打开 Network 面板的 Disable cache，页面会在不使用缓存的情况下下载。[Chrome 文档](https://developer.chrome.com/docs/devtools/network/reference)把这个功能介绍为“模拟首次访问的用户”，所以测首次访问性能时常会打开它。在 Toss Bank 首页打开它重新测，42MB 增加到了 52MB。
 
-`T` 将 canvas 的 `width` 和 `height` 设为图片的原始尺寸。[HTML 规范](https://html.spec.whatwg.org/multipage/canvas.html#the-canvas-element)规定，canvas 位图的尺寸由这两个属性决定，因此对于 3200x2160 的图片，会创建一个包含 691 万个像素的位图。按每个像素 RGBA 4 字节计算，约为 27.6 MB。执行 `drawImage` 也需要解码原始 PNG，因此还会额外生成一个相同大小的解码位图，并对每张缩略图重复这个过程。canvas 是函数内的局部变量，会暂时存在，直到 GC 将其清理。
+![打开 Disable cache 后，同一张缩略图以 Parser 和 Script 被下载两次，最下面一行的传输量增加到 52MB](4.png?w=720)
 
-我通过计算得出了这些数值。我尝试通过进程内存测量，但由于数值分散在渲染器和 GPU 进程中，并且每次运行都不同，无法辨别各个变体之间的差异。
+多出的 10MB 是同一批缩略图被下载了两次。开着缓存时，后来的 `<img>` 会直接复用脚本先下载好的缩略图。打开 Disable cache 后，这种复用也被挡住，同一个文件就会再下载一次。画面上同一个文件名以 Parser 和 Script 出现两次的行，就是这种情况。
 
-`crossOrigin="anonymous"` 是因为要使用 `getImageData`。图片来自与页面不同的 origin：`static.toss.im`。[HTML 规范](https://html.spec.whatwg.org/multipage/canvas.html#security-with-canvas-elements)禁止读取未经许可绘制了其他 origin 图片的 canvas，并规定此时调用 `getImageData` 会抛出 `SecurityError`。设置 `crossOrigin` 后，请求会通过 CORS 发出；如果服务器允许，就可以读取 canvas。可以在 Headers 标签的响应头 `access-control-allow-origin: *` 中确认服务器已允许访问。
+可是，即使是第一次来的访客，在同一个页面里也会用缓存。缓存只是空的，并不是没有缓存。所以对于会把同一个文件请求两次的页面，打开 Disable cache 测出的值会比真实的首次访问大。
 
-## lazy 之外的脚本请求
+要在这种页面上测首次访问，可以在请求列表上右键，用 Clear browser cache 清空缓存，然后在关闭 Disable cache 的状态下刷新。这样测，得到的是和第一次打开时一样的 42MB。
 
-卡片的 `<img>` 带有 `loading="lazy"`。尽管如此，首页仍会下载全部 24 张图片。lazy 只会延迟该 `<img>` 自身的请求。[HTML 规范](https://html.spec.whatwg.org/multipage/urls-and-fetching.html#lazy-loading-attributes)将 lazy 定义为一种状态，会在条件满足前推迟下载。如果脚本另行请求同一个地址，该请求就与 lazy 无关。
+## 同样结构的演示
 
-统计请求提前了多少，结果如下。带有 lazy 的 24 个卡片 `<img>` 位于文档位置 760 px 到 3,411 px 之间。15 秒后，加载的是位置在 1,896 px 以内的 12 张；从 2,275 px 开始往下的 12 张尚未加载。
-
-根据 [web.dev 的延迟加载文档](https://web.dev/articles/browser-level-image-lazy-loading)，当 Chrome 将连接状态估为 4G 时，会提前下载位于视口 1,250 px 范围内的 lazy 图片。窗口高度 1,000 px 加上 1,250 px，边界就是 2,250 px，因此观测到的界限符合这个标准。那 12 张图片还没到应该由 `<img>` 下载的时候，脚本却先下载了 17.20 MB。其中最大的缩略图为 5,376 kB，位于文档位置 2,654 px，也属于这部分。
-
-在移动屏幕上，这一比例更高。在同一页面上使用 iPhone 用户代理和 390x844 屏幕打开，传输量为 42.17 MB，几乎相同。由于卡片变为每行一张，被推到窗口高度 844 px 加 1,250 px 边界之外的卡片增加到 19 张，共 23.88 MB。
-
-顶部横幅会因为不同于 lazy 的原因，下载屏幕上看不到的图片。在移动屏幕上，下载了四张桌面版横幅，共 10.27 MB；在桌面上，下载了四张移动版横幅，共 1.42 MB。两组图片都是位于 `display: none` 区域内的 `<img>`，并且没有 `loading` 属性。HTML 规范规定图片默认立即下载，因此隐藏的 `<img>` 也会被下载。
-
-## Disable cache 与重复请求
-
-到这里为止，测量时都关闭了 Disable cache。Network 面板参考文档中介绍这个复选框的章节标题是“模拟首次访问者（Emulate a first-time visitor）”。Chrome 157 的 Performance 面板也写道，这项设置会模拟类似首次访问的网络体验。因此，测量首次访问时，很多人会先勾选这个复选框。我在 Toss Bank 首页勾选后重新测量。
-
-![启用 Disable cache 后，同一个缩略图会由 Parser 和 Script 分别下载一次，传输量增加到 52 MB。1 是已勾选的 Disable cache，2 是 bankfeed-ipo-reorganization-cover.png 出现了两行，上面一行的 Initiator 是 (index):5 Parser，下面一行是 index-8989962b29fa3f03.js:1 Script，两行均为 1,625 kB。3 是底部摘要行的 50,391 kB / 52,148 kB transferred](4.png?w=720)
-
-传输量从 42.20 MB 增加到 52.15 MB，增加了 9.95 MB。其中 9.94 MB 来自距离屏幕较近、已加载的 12 张卡片 `<img>`。其余七个请求是体积很小、不是图片的 preflight 请求。
-
-首次访问且启用缓存时，这 12 张图片的传输量为 0 字节。脚本已经先下载了相同的文件，随后发出的 `<img>` 请求复用了这些文件。启用 Disable cache 后，相同文件会再下载一次。图 4 中，同一个文件名的行分别以 Parser 和 Script 为 Initiator 出现两次，就是这种情况。底部摘要行中的 resources 比 transferred 大约多出 10 MB，也是由这 12 张图片造成的。
-
-通过这次测量无法确认究竟是哪一种缓存复用了这些文件。12 个请求中有一个在响应信息中被标记为磁盘缓存，其余 11 个没有缓存标记，传输量为 0 字节。响应中有 `cache-control: max-age=86400`，且没有 `Vary` 头。
-
-CORS 请求（`crossOrigin`）和普通 `<img>` 请求的 credentials 模式不同。处理 Blink 内存缓存的 [`resource.cc`](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/loader/fetch/resource.cc)指出，如果 credentials 模式与前一个请求不同，就会重新下载；举例来说，服务器提供 `Access-Control-Allow-Origin: *`，但请求中混用了 CORS 请求和非 CORS 请求。另一方面，按 credentials 区分 HTTP 缓存的功能（`kSplitCacheByIncludeCredentials`）在 [`net/base/features.cc`](https://github.com/chromium/chromium/blob/main/net/base/features.cc)中默认关闭。因此，我认为文件是由 HTTP 缓存复用的，但测量本身无法确认这一点。
-
-首次访问者是缓存为空的人，不是没有缓存的人。首次下载的文件会在同一页面中立即再次使用。Disable cache 连这种复用也会阻止，因此如果一个页面会对同一文件发出两次请求，勾选这个复选框测得的数值会高于首次访问的实际数值。
-
-要在这种页面上测量首次访问，应清空缓存，取消勾选复选框后刷新。在 Network 面板的请求列表中右键点击，可以找到 Clear browser cache。我通过执行实现同样操作的 CDP 命令确认，打开一次后清空缓存再重新打开，传输量为 42.20 MB，与首次打开时相同。如果不清空就重新打开，则为 0.16 MB。
-
-## 用演示复现相同结构并测量
-
-这篇文章发布后，Toss Bank 首页还会继续变化。因此，我用公开资料重新制作了相同结构。从其他 origin 下载 24 张 3200x2160 PNG 卡片，每张卡片都放置一个 `<img loading="lazy">`。只改变了三种设置卡片背景色的方法。读取颜色的代码如下。
+Toss Bank 首页一直在变，所以我把同样的结构做成了[演示](https://github.com/jiji-hoon96/blog-labs/tree/main/image-color-sampling)，重新测了一遍。放了 24 张大卡片图片，只把确定卡片背景色的方法换成三种。读取颜色的代码和 Toss Bank 的 `T` 是同样的方式。
 
 ```js
 async function sampleColor(src, x, y) {
@@ -143,25 +114,21 @@ async function sampleColor(src, x, y) {
 }
 ```
 
-- **从原图读取**：与 Toss Bank 相同的结构。把原图传给 `sampleColor`
-- **从缩略图读取**：将同一个函数用于 64x43 缩略图
-- **预先计算颜色**：从 JSON 获取颜色后使用
+- **从原图读取**: 像 Toss Bank 一样用原图读取颜色
+- **从缩略图读取**: 用 64x43 的小缩略图读取颜色
+- **预先算好的颜色**: 预先计算颜色，用 JSON 接收
 
-在相同条件下（窗口 1600x1000、新配置文件、测量 3 次），三个变体的传输量分别为 16.80 MB、8.03 MB 和 7.94 MB。从原图读取时，距离屏幕较远的 12 张卡片也会被下载，传输量因此翻倍。从缩略图读取时，只会增加 24 张 64x43 缩略图的传输量，即 98 kB。
+下载量分别是：从原图读取 16.8MB，从缩略图读取 8.0MB，预先算好的颜色 7.9MB。从原图读取会把离屏幕很远的卡片也下载下来，所以翻了一倍。从小缩略图读取只多出 0.1MB。打开 Disable cache 后，只有从原图读取增加到了 24.7MB。
 
-启用 Disable cache 后，只有从原图读取的变体增加到 24.73 MB。预先计算颜色的变体不会对同一个文件请求两次，因此仍为 7.94 MB。Network 面板中的 Initiator 也与 Toss Bank 相同，24 个读取颜色的请求显示为 Script，卡片 `<img>` 请求显示为 Parser。
+## 总结
 
-## 从底部摘要行追到一行代码
+Toss Bank 首页下载的 42MB 中有 40MB 是图片，其中 27MB 是脚本为了读取卡片背景色的一个像素而下载的原图。这些请求是 JavaScript 发出的，所以 `loading="lazy"` 拦不住，离屏幕很远的卡片也在首屏就被下载了。
 
-Toss Bank 首页的 42.20 MB 中，40.45 MB 是图片，其中 27.14 MB 是脚本为了读取卡片背景色中的一个像素而下载的 24 张原始 PNG。`loading="lazy"` 只延迟了卡片 `<img>` 的请求，因此距离屏幕较远的 12 张卡片共 17.20 MB 也在首页加载时下载了。启用 Disable cache 后，同一文件会被下载两次，传输量变为 52.15 MB。
+找到这个问题用到的功能没几个。用底部汇总行看总量，用 Img 筛选只留下图片，按 Size 排序从大的看起。到这一步，只能知道图片很大。为什么要下载，是打开 Initiator 之后才知道的。
 
-得出这个结论用到的功能并不多。先用底部摘要行确认总传输量，再用类型筛选器区分哪类资源较大，按 Size 排序后查看体积最大的资源，接着用 Initiator 列区分请求的发起者，最后通过 Initiator 标签中的异步调用栈追到代码。Size 列只告诉我图片很大，直到打开 Initiator，我才知道卡片缩略图是由脚本下载的。
-
-也建议你在自己的服务中启用 Img 筛选器并按 Size 排序，或者在筛选框中输入 `larger-than:500k` 只保留较大的响应，然后看看顶部的请求行是由 Parser 还是 Script 发起的。如果是 Script，该请求就不会受 `loading="lazy"` 或 `srcset` 影响。如果需要从图片中读取颜色，就像演示中测量的那样，预先计算颜色并作为数据下发，或者从小缩略图读取，都能让下载量减半。测量首次访问时，也先确认页面是否会对同一文件发出两次请求。如果会，就用清空缓存后的浏览器打开，而不要启用 Disable cache。
-
-这是一个系列的第一篇，我会逐个把 DevTools 面板应用到真实服务上进行检查。下一篇将通过同一个 Network 面板的 Waterfall 和 Timing 标签，查看一个请求的时间都花在哪里。
+希望你也在自己的服务里打开 Img 筛选、按 Size 排序，然后看一看靠上的图片的 Initiator 是 Parser 还是 Script。如果是 Script，那个请求对 `loading="lazy"` 和 `srcset` 都不起作用。
 
 :::ref
-- [docs] [MDN，允许跨源使用图片和 canvas](https://developer.mozilla.org/en-US/docs/Web/HTML/How_to/CORS_enabled_image)
-- [docs] [Chrome DevTools，检查网络活动](https://developer.chrome.com/docs/devtools/network)
+- [docs] [MDN, Allowing cross-origin use of images and canvas](https://developer.mozilla.org/en-US/docs/Web/HTML/How_to/CORS_enabled_image)
+- [docs] [Chrome DevTools, Inspect network activity](https://developer.chrome.com/docs/devtools/network)
 :::

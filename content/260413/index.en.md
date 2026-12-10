@@ -3,109 +3,69 @@ emoji: 📖
 title: "Domain Terms"
 seoTitle: "Domain vs. Domain Model vs. Domain Object: A Frontend Guide"
 date: "2026-04-13"
+updatedAt: "2026-12-10"
 categories: frontend Architecture DDD
-description: "How domains, domain models, domain objects, and domain object models differ, using Eric Evans' and Martin Fowler's definitions and an income tax example."
-keywords: "domain model, domain object, domain object model, domain model vs data model, Entity Value Object, DDD terminology, frontend DDD, Eric Evans"
+description: "Four DDD terms from broad to narrow, with an income tax example: why an API response type isn't a domain model, and how to tell Entity from Value Object."
+keywords: "domain model, domain object, domain object model, domain model vs data model, Entity vs Value Object, DDD terminology, frontend DDD, Eric Evans"
 locale: en
 translationOf: '260413'
-sourceHash: c21d546db4172a598ee21fd22598d7270d789882f25761b9daed904fecbb1edf
+sourceHash: 3caeaa4cbd5d2787be61ed22d3854c016fede45bbe4e5030c72beab1d44c3820
 ---
 
-In this post, I want to talk about how domains, domain models, domain objects, and domain object models differ from one another.
+If you read about DDD, the words domain, domain model, domain object, and domain object model keep coming up. This post sorts out what each of the four terms refers to.
 
-This is for frontend developers who have read about DDD and wondered whether these words all point to the same thing. By the end, you will be able to place the four terms on a single line from abstract to concrete, and explain why an API response type is not a domain model.
+The short answer is that the four terms go from broad to narrow. The domain is the broadest, and a domain object is the most concrete. Once you know this order, you can also explain why an API response type is not a domain model.
 
-I have encountered these words quite often as a developer, yet when someone asks, "What exactly is a domain?" it is not easy to give a clear answer. (Honestly, when I first started programming, I thought domain meant the "www" kind.) All the examples in this post use the comprehensive income tax calculation.
+I heard these words a lot too, but I couldn't give a clear answer to "So what exactly is a domain?" (When I first started programming, I thought a domain meant www.) All the examples in this post use income tax calculation.
 
 ## Domain
 
-Let us begin with the most fundamental question. What is a domain?
+A domain is the problem area itself that a program tries to solve. If you're building a tax filing service, "tax filing" is the domain. If you're building an insurance claims platform, "insurance claims" is the domain. Eric Evans, in Domain-Driven Design (2003), also defines a domain as a sphere of knowledge or activity.
 
-In his book Domain-Driven Design: Tackling Complexity in the Heart of Software (2003), Eric Evans defines a domain as follows.
+So a domain is not code. It's a problem that existed in the real world before any software.
 
-::::quote
-:::translation
-A sphere of knowledge, influence, or activity.
-:::
+The screens a frontend developer builds are a window that shows this domain to users and lets them work with it. If you build a tax refund service like Toss Income or Samjjeomsam, you end up putting concepts like income types, expense rates, income deductions, tax credits, and refund amounts on screen. So frontend developers also need to know what problem the service solves.
 
-:::original
-"A sphere of knowledge, influence, or activity."
-:::
-::::
+Even a single domain like "tax" has several smaller domains inside it when you look closely. Here is the order of the income tax calculation, drawn only as far as I understand it.
 
-Put simply, the problem space that we intend to solve through programming is itself the **domain**. If we are building a tax filing service, "tax filing" is the domain; if we are building an insurance claims platform, "insurance claims" is the domain. A domain is not code. It is a real-world problem space that exists before the software does.
+![The income tax calculation order, from gross income through to payment or refund, divided into four areas: income, deduction, tax, and result](1.png)
 
-What does this mean for frontend developers? Ultimately, the UI we build is a window that lets users see and manipulate the domain. When developing tax-refund services such as Toss Income or 3o3, whose primary domain is tax, we end up expressing domain concepts such as income types, expense rates, income deductions, tax credits, and refund amounts through the UI. Frontend developers therefore need a deep understanding of the domain they work with. Just as much as rendering UI components well, they need to know "what problem this service solves."
-
-But even a single domain called "tax" contains countless subdomains when examined closely. This is true even of the comprehensive income tax calculation pipeline I only understand at a high level.
-
-![The income tax calculation pipeline, from gross income through to payment or refund, with each step colour-coded into the income, deduction, tax, and filing subdomains](1.png)
-
-Each stage of this pipeline is a subdomain with its own rules and data. Within the broad domain of "tax," the detailed domains of Income, Deduction, Tax, and Filing are intertwined. How these should be divided in code is the central question of domain modeling.
-
+Each step is a subdomain with its own rules and data. Inside the big domain of tax, the subdomains of income, deduction, tax, and result are chained together. How to split these up in code is the question domain modeling deals with.
 
 ## Domain Model
 
-Then what is a domain model? How is a domain different from a "domain model"?
+A domain model is what you get when you pick out only the parts of the domain needed for the problem you're solving right now and organize them. It doesn't hold the whole real-world tax system, only the concepts and rules needed to show an estimated refund. It's similar to a film director picking only the scenes the story needs.
 
-[Martin Fowler](https://martinfowler.com/eaaCatalog/domainModel.html) defines a domain model as an object model of the domain that incorporates both behavior and data. Eric Evans goes one step further.
+A domain model doesn't have to be code. It can be a drawing on a whiteboard, or an understanding the team shares in their heads. On the code side, [Martin Fowler](https://martinfowler.com/eaaCatalog/domainModel.html) defines a domain model as an object model that holds both data and the rules for that data.
 
-::::quote
-:::translation
-A system of abstractions that describes selected aspects of a domain and can be used to solve problems related to that domain. — Eric Evans
-:::
+This is where frontend developers often get confused. It's easy to look at an API response structure and think "so this is the domain model." But an API response structure is a **data model**. It only decides what shape the data takes as it moves around.
 
-:::original
-A system of abstractions that describes selected aspects of a domain and can be used to solve problems related to that domain.
-:::
-::::
+| Aspect            | Domain model                                              | Data model                                 |
+| ----------------- | --------------------------------------------------------- | ------------------------------------------ |
+| Purpose           | Express business concepts and rules                       | Define storage/transfer structure          |
+| Language          | Business terms (taxable base, tax credit, refund amount)  | Technical terms (string, number, array)    |
+| Contains          | Data + behavior (rules)                                   | Data structure only                        |
+| Example           | "A 6% rate applies to a taxable base up to 14M won"       | `{ taxableBase: number, taxRate: number }` |
 
-A domain model is a selective abstraction. A domain model does not contain everything in the real world. Just as a film director does not capture every scene in reality but selects only the scenes needed for the story, a domain model selects and structures only the aspects needed to solve the problem.
+A data model only tells you that a number called `taxRate` arrives. A domain model also holds the rule that this number is decided by the taxable base bracket.
 
-There is one important point here. A domain model does not necessarily have to be code. It might be a diagram on a whiteboard, or a shared mental model in the minds of team members. Ultimately, the term domain model itself can refer to a concept independent of software.
-
-This is where frontend developers are particularly prone to confusion. They see the structure of an API response and think, "So this is the domain model." But that is a **data model**, not a domain model.
-
-The distinction between a data model and a domain model is as follows.
-
-| Category  | Domain Model                                      | Data Model                                 |
-| --------- | ------------------------------------------------- | ------------------------------------------ |
-| Purpose   | Express business concepts and rules               | Define storage/transfer structures         |
-| Language  | Business terms (tax base, tax credit, refund)     | Technical terms (string, number, array)    |
-| Contains  | Data + behavior (rules)                           | Data structure only                        |
-| Example   | "The rate is 6% for a tax base up to KRW 14M"    | `{ taxableBase: number, taxRate: number }` |
-
-A data model defines "the shape in which data is exchanged," while **a domain model defines "what that data means to the business and what rules it follows."** If we fail to distinguish the two, components become directly dependent on the API response structure, and the entire frontend is thrown into disarray whenever the backend schema changes.
-
+**If you don't separate the two, your components end up leaning directly on the API response structure.** Then every time the backend renames a single field, you have to fix things all over the frontend.
 
 ## Domain Object
 
-If a domain model is a system of concepts, a **domain object** is a concrete implementation of one of those concepts in code.
+A domain object is a concept from the domain model made into an object or type in code. [Jason Swett](https://www.codewithjason.com/difference-domains-domain-models-object-models-domain-objects/) calls an object in code a domain object when it also exists as a concept in the domain model.
 
-In [an article by Jason Swett](https://www.codewithjason.com/difference-domains-domain-models-object-models-domain-objects/), who runs Code with Jason, he defines a domain object as follows.
+For example, if the domain model has a concept called "global income" and the code has a type called `Income`, then `Income` is a domain object.
 
-::::quote
-:::translation
-Any object in my object model that also exists as a concept in my domain model, I would call a domain object.
-:::
-
-:::original
-Any object in my object model that also exist as a concept in my domain model I would call a domain object.
-:::
-::::
-
-In other words, if the domain model contains a concept called "comprehensive income" and the code contains a type called `Income`, that `Income` is a domain object. But not every object in code is a domain object. Things such as `HttpClient`, `LocalStorageAdapter`, and `useDebounce` are technical tools, not domain concepts.
-
+Not every object in code is a domain object. `HttpClient`, `LocalStorageAdapter`, and `useDebounce` are technical tools that have nothing to do with tax, so they are not domain objects.
 
 ## Entity and Value Object
 
-Evans classifies domain objects into three categories: Entity, Value Object, and Service. (Martin Fowler calls this the "Evans Classification.") A Service is a separate concept that represents "a domain operation that does not naturally belong to a particular object." Because this section deals with how data is identified, we will concentrate on Entities and Value Objects.
+Evans splits domain objects into a few kinds, and the split you see most in frontend work is Entity and Value Object. What separates them is "how do you decide whether two values are the same?"
 
-An **Entity** is an object with a unique identity that persists across time and different representations. A tax filing (TaxFiling), taxpayer (Taxpayer), or income record (IncomeRecord) is identified by a unique ID; even if its properties change, it remains the same Entity as long as its ID is the same. Even when the deductions on a filing are edited, it is still the same filing unless the filing ID changes.
+An **Entity** is an object you identify by a unique ID. A tax return, a taxpayer, and an income record are examples. If you edit the deductions on a tax return but its ID stays the same, it's the same tax return.
 
-A **Value Object** is an object whose meaning comes solely from the combination of its properties, and two Value Objects are considered equal when all their property values are equal. Money, a tax rate (TaxRate), and a tax bracket (TaxBracket) are objects whose values themselves carry the meaning. A "6% tax rate" is simply a "6% tax rate" wherever it is used.
-
-Why does this distinction matter on the frontend? Let us look at the code below.
+A **Value Object** is an object whose value is its meaning. An amount of money, a tax rate, and a tax bracket are examples. "A 6% tax rate" is "a 6% tax rate" wherever it's used, and if all its attributes are equal, you treat it as the same thing.
 
 ```typescript
 interface TaxFiling {
@@ -126,33 +86,27 @@ const isSameMoney = (a: Money, b: Money) =>
   a.amount === b.amount && a.currency === b.currency;
 ```
 
-TaxFiling is an Entity because it uses its id as the basis of identity. (Having an id field does not make something an Entity. What makes it one is that "the id determines whether two objects are the same or different.") Money has no id and is identified only by the combination of amount and currency; it is considered the same value when all properties are equal.
+`TaxFiling` decides sameness by `id`, so it's an Entity. Having an `id` field doesn't make something an Entity; it becomes an Entity when you use that `id` to decide sameness. `Money` is a Value Object because two values are the same when `amount` and `currency` are both equal.
 
-Entities use ID-based comparison; Value Objects use property-based comparison. Making this distinction explicit naturally clarifies the state-management logic for determining whether data is the same or different. When updating an item in a list, for example, an Entity can be found and replaced by ID, while a Value Object can be replaced immutably.
-
+This distinction shows up right away in state management. When you change one item in a list, you find it by ID and replace it if it's an Entity, and you swap the whole value for a new one if it's a Value Object.
 
 ## Domain Object Model
 
-We now understand the "domain model" and the "domain object," but what is a domain object model?
+Of the four terms, domain object model is the one people disagree on most. A lot of the literature uses domain model, domain object model, and conceptual model as practically the same thing.
 
-Surprisingly, I could not find a commonly agreed-upon definition. A substantial body of literature treats "domain model," "domain object model," "conceptual model," and "analysis object model" as effectively synonymous—different names for the conceptual model created during object-oriented analysis.
+Others see it as a code-side concept. If you call all the code objects in a system and their relationships the object model, it also includes technical tools like `HttpClient` and `useDebounce`. Take out only the objects that represent domain concepts and their relationships, and that's the domain object model.
 
-Another perspective, however, sees it as a more distinct layer. A representative explanation is that the object model is the point where a domain model is translated into actual code.
+I think the second view is more useful for frontend developers. The code we actually write always mixes domain objects and technical objects, and we need a name to tell them apart.
 
-Under this second view, an **object model** is the structure of every object in the system's code. This includes technical tools such as `HttpClient` and `useDebounce`. Within it, the subset of objects that represent domain concepts, together with the relationships among them, is the **domain object model**. This also aligns with the object-oriented modeling tradition, which has defined an "object model" as the static structure of a system—its classes, properties, operations, and relationships.
+With this view, the four terms narrow in this order: domain, domain model, domain object model, domain object. What you actually think about when writing frontend code is the domain object model: how to split up the types that represent domain concepts and how to connect them.
 
-I find this perspective more practical for frontend developers because the code we actually write always mixes domain objects with technical objects.
+## Wrapping Up
 
-Ultimately, domain → domain model → domain object model → domain object is a progression from the abstract to the concrete. The domain is the broadest, and the domain object is the most concrete. Thus, the area we actually wrestle with when writing frontend code is how to structure the domain object model—the types that express domain concepts and the relationships among them.
+A domain is the problem area you're trying to solve, and a domain model is the concept you get by picking out and organizing only the parts you need. A domain object model, in the view I chose, is the set of types that move those concepts into code plus their relationships, and a domain object is each individual type inside it.
 
+What difference this makes in code, and where to put rules like tax calculation outside your components, is covered in [Domain Model](/260418).
 
-## Conclusion
-
-To summarize, a domain is the problem space we are trying to solve; a domain model is a conceptual system that selectively abstracts that problem; a domain object model is, in the view I adopted here, the implementation of that conceptual system in code; and a domain object is an individual object within that implementation.
-
-How this distinction plays out in code, that is, where domain logic such as tax calculation should live outside components and how far to separate it, is the subject of [Domain Models](/260418).
-
-Next time you look at an API response type, I hope you will ask yourself at least once: "Is this a data model or a domain model?"
+Next time you look at an API response type, I hope you'll ask yourself once: "Is this a data model or a domain model?"
 
 :::ref
 - [article] [Eric Evans, Domain-Driven Design (Book)](https://www.amazon.com/Domain-Driven-Design-Tackling-Complexity-Software/dp/0321125215)
