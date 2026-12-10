@@ -9,7 +9,7 @@ description: "Can you trust Jev's probabilities enough to set a threshold in cod
 keywords: 'Jev, TypeSafe AI, System One model, RLCD, model calibration, ECE, confidence threshold, decision model, Kev open source, Jev use cases'
 locale: en
 translationOf: '260922'
-sourceHash: de23c1aa06459fca39bf2529faff83e3f58ec1478edcd3ae0f1828e13d2150df
+sourceHash: 5c4afcfc9203846b336fdd39cd677c02789034e3ae3efec4ebe0d1cabb13a139
 ---
 
 Jev, released by TypeSafe AI on September 15, 2026, is a model that returns a probability for each option instead of a sentence. This post is my record of checking whether you can trust those probabilities enough to draw a line in your code like "if it's above this value, handle it without a human check."
@@ -154,7 +154,7 @@ I think this also explains why my transliteration decision failed. That decision
 
 Armin Ronacher said in a [TechCrunch article](https://techcrunch.com/2026/09/18/a-new-kind-of-ai-model-from-a-chatgpt-inventor-is-thrilling-developers/) that this model hands the hallucination problem over to the user a bit. The TypeSafe docs also say calibration only holds when you gather many answers, and doesn't guarantee each individual answer is right.
 
-[jevable.com](https://jevable.com/), which collects projects built with Jev, listed 194 as of September 23, 2026. Many are classification and routing, action choice like browser control or games, and UIs that show probabilities to people. But while 30 mention cost and 53 mention speed in their descriptions, only 7 mention accuracy or a comparison baseline. You can tell it's fast and cheap on day one, but whether it's right you have to measure.
+[jevable.com](https://jevable.com/), which collects projects built with Jev, listed 194 as of September 23, 2026. Many are classification and routing, action choice like browser control or games, and UIs that show probabilities to people. But while 30 mention cost and 53 mention speed in their descriptions, only 7 mention accuracy or a comparison baseline. The descriptions only hold the start of each original post, so the real counts may be higher, but the gap is still large. You can tell it's fast and cheap on day one, but whether it's right you have to measure.
 
 One of those 7, `jevcal`, is a tool that takes your data and a target accuracy and returns a threshold and an automatic handling rate. It turns the procedure in the next section into a tool.
 

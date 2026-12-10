@@ -9,7 +9,7 @@ description: 'Medí una página coreana con cuatro fuentes en TTF, woff2, subset
 keywords: 'optimización de fuentes web, fuentes web coreanas, unicode-range, woff2, subset de fuentes, fuentes variables, next/font, font-display, autoalojar Google Fonts, particionado de caché, Noto Sans KR'
 locale: es
 translationOf: '261019'
-sourceHash: f7cad15ce93ab9a64c5d0604635c6d6b034747cc43663944ce5e4007d31e1c81
+sourceHash: 0c9ecb2ca55e9932452457bacc244196133643ca762ed4a33958b8423034dc1a
 ---
 
 Hay muchas formas de enviar fuentes web coreanas más ligeras. Las que más se mencionan son pasar a woff2, dividir en subsets, cargar directamente desde los servidores de Google, usar `next/font` y elegir un valor de `font-display`. Tomé una página en coreano que usa cuatro fuentes, la desplegué por separado con cada uno de estos métodos y medí cuántos datos de fuentes descarga y cuánto tarda en recibirlos todos.
@@ -175,7 +175,7 @@ Ya no. [Desde la versión 86, Chrome divide la caché por sitio](https://develop
 
 ## next/font
 
-`next/font` toma estas decisiones por ti al compilar. Descarga el CSS y las fuentes de Google y los sirve desde tu propio sitio, hace que las fuentes se descarguen por adelantado (preload) y ajusta el tamaño de la tipografía de reserva que se usa antes de que llegue la fuente para que coincida con la fuente web. El CSS y los fragmentos que trae de Google son los mismos que en D.
+`next/font` toma estas decisiones por ti al compilar. Descarga el CSS y las fuentes de Google y los sirve desde tu propio sitio, hace que las fuentes se descarguen por adelantado (preload) y ajusta el tamaño de la tipografía de reserva que se usa antes de que llegue la fuente para que coincida con la fuente web. El CSS y los fragmentos que trae de Google son casi los mismos que en D. Pero la cursiva de Inter llegó como archivo variable en lugar del archivo estático de D y pesó 26kB más, y el fragmento latino de Noto Sans KR que se descarga por adelantado sumó otros 26kB, así que se descargaron 631kB, 52kB más que en D.
 
 Hice una página de Next.js con el mismo texto y, al medirla, la última fuente llegó a los 1,81 segundos. Son 0,07 segundos de diferencia con D en la tabla anterior, menos que la variación entre cargas repetidas. Es porque, en una página coreana, el preload y el ajuste de la tipografía de reserva no se aplican al coreano.
 

@@ -6,7 +6,7 @@ date: '2026-05-29'
 updatedAt: '2026-12-10'
 locale: en
 translationOf: '260529'
-sourceHash: 30b355e17c2a60b07d882d7d2145d8ca9c32e3453397067351777fb2ce3bcdaf
+sourceHash: 5c06489820d85e4131fc7f8080e598a07ebd53f91dead15d506eb9e83bbe794c
 categories: AI Developer-Tools Claude MCP CodeGraph
 description: "When and how agents read CLAUDE.md, AGENTS.md, SKILL.md, and Cursor rules. They may be ignored and length adds cost: write only what models can't infer."
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, Cursor rules, copilot-instructions.md, context files, AI coding agents, Claude Code, ETH Zurich AGENTS.md study"
@@ -38,7 +38,7 @@ Claude Code reads every `CLAUDE.md` it meets going up from the current working f
 
 `AGENTS.md` is a common format made to solve the problem of each tool having its own file. In December 2025, OpenAI donated this format to the [Agentic AI Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation) under the Linux Foundation. The official site says more than 60,000 open-source repositories use this file.
 
-Many tools read `AGENTS.md`, including Codex, GitHub Copilot, Cursor, Aider, and Gemini CLI. Claude Code doesn't read it directly yet; it reads `CLAUDE.md`. The Next.js repository also keeps an `AGENTS.md` at its root and actually uses it.
+Many tools read `AGENTS.md`, including Codex, GitHub Copilot, Cursor, Aider, and Gemini CLI. Claude Code also reads `AGENTS.md` directly since v2.1.277. By default, though, if there is a `CLAUDE.md` in the same folder or above, it reads only `CLAUDE.md`. The Next.js repository also keeps an `AGENTS.md` at its root and actually uses it.
 
 So a common approach is to gather the content in `AGENTS.md`, and in `CLAUDE.md` write only an `@AGENTS.md` line plus Claude Code–specific instructions. In `CLAUDE.md`, if you write `@파일경로` (an @ followed by a file path), that file's content is expanded in place and read along with it. That way the content lives in one place, and Claude Code ends up reading `AGENTS.md` too.
 

@@ -6,7 +6,7 @@ date: '2026-05-29'
 updatedAt: '2026-12-10'
 locale: zh-CN
 translationOf: '260529'
-sourceHash: 30b355e17c2a60b07d882d7d2145d8ca9c32e3453397067351777fb2ce3bcdaf
+sourceHash: 5c06489820d85e4131fc7f8080e598a07ebd53f91dead15d506eb9e83bbe794c
 categories: AI 开发工具 Claude MCP CodeGraph
 description: "梳理 CLAUDE.md、AGENTS.md、SKILL.md 和 Cursor rules 分别在什么时候、以什么方式被智能体读取。这些文件并不保证会被遵守，写得越长只会越费钱，所以最好只在里面写模型自己无从得知的内容。"
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, Cursor rules, copilot-instructions.md, 上下文文件, AI 编程智能体, Claude Code, ETH Zurich AGENTS.md 研究"
@@ -38,7 +38,7 @@ Claude Code 会从当前工作的文件夹一路向上到仓库根目录，读�
 
 `AGENTS.md` 是为了解决每个工具各用一套文件的问题而制定的通用格式。OpenAI 在 2025 年 12 月把这个格式捐赠给了 Linux Foundation 旗下的 [Agentic AI Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation)。官方网站写着有超过 6 万个开源仓库在使用这个文件。
 
-Codex、GitHub Copilot、Cursor、Aider、Gemini CLI 等许多工具都会读取 `AGENTS.md`。Claude Code 目前还不直接读取它，而是读取 `CLAUDE.md`。Next.js 仓库也在根目录放了 `AGENTS.md` 并实际在用。
+Codex、GitHub Copilot、Cursor、Aider、Gemini CLI 等许多工具都会读取 `AGENTS.md`。Claude Code 从 v2.1.277 起也会直接读取 `AGENTS.md`。不过在默认设置下，如果同一文件夹或上层有 `CLAUDE.md`，它就只读取 `CLAUDE.md`。Next.js 仓库也在根目录放了 `AGENTS.md` 并实际在用。
 
 所以常见的做法是把内容集中写在 `AGENTS.md` 里，`CLAUDE.md` 里只写一行 `@AGENTS.md` 和只有 Claude Code 才需要的指示。在 `CLAUDE.md` 里写 `@파일경로`（@ 加文件路径），那个文件的内容就会在原处展开并一起被读取。这样内容只存在于一处，Claude Code 也能读到 `AGENTS.md`。
 

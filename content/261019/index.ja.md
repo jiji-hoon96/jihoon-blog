@@ -9,7 +9,7 @@ description: 'フォントを四つ使う韓国語ページを TTF、woff2、サ
 keywords: '韓国語 Webフォント 最適化, unicode-range, woff2, フォント サブセット, 可変フォント, next/font, font-display, Google Fonts セルフホスト, キャッシュ分割, Noto Sans KR, Pretendard'
 locale: ja
 translationOf: '261019'
-sourceHash: f7cad15ce93ab9a64c5d0604635c6d6b034747cc43663944ce5e4007d31e1c81
+sourceHash: 0c9ecb2ca55e9932452457bacc244196133643ca762ed4a33958b8423034dc1a
 ---
 
 韓国語の Web フォントを軽く届ける方法はいくつもある。woff2 への変換、サブセットへの分割、Google のサーバーから直接読み込む、`next/font` を使う、`font-display` を選ぶ、がよく挙がる。筆者はフォントを四つ使う韓国語ページ一つを、この方法ごとに別々にデプロイして、フォントをどれだけ受け取り、受け取り終わるまでにどれだけかかるかを測ってみた。
@@ -175,7 +175,7 @@ Google の CSS の URL をそのまま指定すると、ブラウザは Google �
 
 ## next/font
 
-`next/font` は、これらの選択をビルド時に代わりにやってくれる。Google の CSS とフォントを受け取って自分のサイトから配信し、フォントを前もって受け取らせ(preload)、フォントが届く前に使う代替書体のサイズを Web フォントに合わせておく。Google から受け取る CSS とかけらは D と同じだ。
+`next/font` は、これらの選択をビルド時に代わりにやってくれる。Google の CSS とフォントを受け取って自分のサイトから配信し、フォントを前もって受け取らせ(preload)、フォントが届く前に使う代替書体のサイズを Web フォントに合わせておく。Google から受け取る CSS とかけらは D とほぼ同じだ。ただし Inter のイタリックが D の静的ファイルではなく可変ファイルで届いて 26kB 大きく、前もって受け取る Noto Sans KR のラテンのかけら 26kB も加わって、受け取る量は 631kB と D より 52kB 多かった。
 
 同じ本文で Next.js のページを作って測ったら、最後のフォントが1.81秒で届いた。前の表の D との差は0.07秒で、何度か開いたときの揺れより小さい。韓国語ページでは、preload と代替書体の補正が韓国語にかからないからだ。
 

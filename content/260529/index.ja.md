@@ -6,7 +6,7 @@ date: '2026-05-29'
 updatedAt: '2026-12-10'
 locale: ja
 translationOf: '260529'
-sourceHash: 30b355e17c2a60b07d882d7d2145d8ca9c32e3453397067351777fb2ce3bcdaf
+sourceHash: 5c06489820d85e4131fc7f8080e598a07ebd53f91dead15d506eb9e83bbe794c
 categories: AI 開発ツール Claude MCP CodeGraph
 description: "CLAUDE.md、AGENTS.md、SKILL.md、Cursor rulesが、それぞれいつどのようにエージェントに読まれるのかを整理した。これらのファイルは守られる保証がなく、長いほどコストが増えるだけなので、モデルが自分では知り得ないことだけを書くほうがいい。"
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, Cursor rules, copilot-instructions.md, コンテキストファイル, AIコーディングエージェント, Claude Code, ETH Zurich AGENTS.md 研究"
@@ -38,7 +38,7 @@ Claude Codeは、今作業しているフォルダからリポジトリのルー
 
 `AGENTS.md`は、ツールごとにファイルが違うという問題を解くために作られた共通フォーマットだ。OpenAIが2025年12月に、このフォーマットをLinux Foundation傘下の[Agentic AI Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation)に寄贈した。公式サイトは、6万を超えるオープンソースリポジトリがこのファイルを使っていると書いている。
 
-Codex、GitHub Copilot、Cursor、Aider、Gemini CLIをはじめ、多くのツールが`AGENTS.md`を読む。Claude Codeはまだ直接は読まず、`CLAUDE.md`を読む。Next.jsのリポジトリもルートに`AGENTS.md`を置いて実際に使っている。
+Codex、GitHub Copilot、Cursor、Aider、Gemini CLIをはじめ、多くのツールが`AGENTS.md`を読む。Claude Codeもv2.1.277から`AGENTS.md`を直接読む。ただし初期設定では、同じフォルダかその上に`CLAUDE.md`があれば`CLAUDE.md`だけを読む。Next.jsのリポジトリもルートに`AGENTS.md`を置いて実際に使っている。
 
 そこでよく使われる方法は、`AGENTS.md`に内容をまとめておき、`CLAUDE.md`には`@AGENTS.md`の1行と、Claude Codeにだけ必要な指示だけを書くことだ。`CLAUDE.md`に`@파일경로`（@の後にファイルパス）を書くと、その場所にそのファイルの内容が展開されて一緒に読まれる。こうすれば内容は一か所にだけあり、Claude Codeも`AGENTS.md`を読むことになる。
 

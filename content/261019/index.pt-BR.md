@@ -9,7 +9,7 @@ description: 'Medi uma página coreana com quatro fontes em TTF, woff2, subsets,
 keywords: 'otimização de fontes web, fontes web coreanas, unicode-range, woff2, subset de fontes, fontes variáveis, next/font, font-display, auto-hospedar Google Fonts, particionamento de cache, Noto Sans KR'
 locale: pt-BR
 translationOf: '261019'
-sourceHash: f7cad15ce93ab9a64c5d0604635c6d6b034747cc43663944ce5e4007d31e1c81
+sourceHash: 0c9ecb2ca55e9932452457bacc244196133643ca762ed4a33958b8423034dc1a
 ---
 
 Há várias formas de entregar fontes web coreanas mais leves. As mais citadas são converter para woff2, dividir em subsets, carregar direto dos servidores do Google, usar `next/font` e escolher um valor de `font-display`. Peguei uma página em coreano que usa quatro fontes, publiquei uma versão separada para cada um desses métodos e medi quantos dados de fonte ela baixa e quanto tempo leva para receber tudo.
@@ -175,7 +175,7 @@ Hoje não mais. [Desde a versão 86, o Chrome divide o cache por site](https://d
 
 ## next/font
 
-O `next/font` faz essas escolhas por você no build. Ele baixa o CSS e as fontes do Google e os serve a partir do seu próprio site, faz as fontes serem baixadas antecipadamente (preload) e ajusta o tamanho da tipografia de fallback, usada antes de a fonte chegar, para combinar com a fonte web. O CSS e as fatias que ele traz do Google são os mesmos de D.
+O `next/font` faz essas escolhas por você no build. Ele baixa o CSS e as fontes do Google e os serve a partir do seu próprio site, faz as fontes serem baixadas antecipadamente (preload) e ajusta o tamanho da tipografia de fallback, usada antes de a fonte chegar, para combinar com a fonte web. O CSS e as fatias que ele traz do Google são quase os mesmos de D. Mas o itálico do Inter veio como arquivo variável em vez do arquivo estático de D e ficou 26kB maior, e a fatia latina do Noto Sans KR baixada antecipadamente somou mais 26kB, então foram baixados 631kB, 52kB a mais que em D.
 
 Fiz uma página Next.js com o mesmo texto e, ao medir, a última fonte chegou em 1,81 segundo. São 0,07 segundo de diferença em relação a D na tabela anterior, menos do que a oscilação entre carregamentos repetidos. Isso porque, numa página coreana, o preload e o ajuste da tipografia de fallback não se aplicam ao coreano.
 

@@ -9,7 +9,7 @@ description: 'Dá para confiar nas probabilidades do Jev para pôr um limite no 
 keywords: 'Jev, TypeSafe AI, modelo System One, RLCD, calibração de modelos, ECE, limite de confidence, modelo de decisão, Kev código aberto, casos de uso do Jev'
 locale: pt-BR
 translationOf: '260922'
-sourceHash: de23c1aa06459fca39bf2529faff83e3f58ec1478edcd3ae0f1828e13d2150df
+sourceHash: 5c4afcfc9203846b336fdd39cd677c02789034e3ae3efec4ebe0d1cabb13a139
 ---
 
 O Jev, lançado pela TypeSafe AI em 15 de setembro de 2026, é um modelo que devolve uma probabilidade para cada opção em vez de uma frase. Este post é o meu registro de verificar se dá para confiar nessas probabilidades a ponto de traçar no código uma linha do tipo "se passar deste valor, processa sem conferência humana".
@@ -154,7 +154,7 @@ Acho que isso também explica por que a minha decisão de transliteração falho
 
 Armin Ronacher disse numa [matéria do TechCrunch](https://techcrunch.com/2026/09/18/a-new-kind-of-ai-model-from-a-chatgpt-inventor-is-thrilling-developers/) que esse modelo passa um pouco do problema da alucinação para o usuário. A documentação da TypeSafe também diz que a calibração só vale quando se juntam muitas respostas, e não garante que cada resposta individual esteja certa.
 
-O [jevable.com](https://jevable.com/), que reúne projetos feitos com o Jev, tinha 194 em 23 de setembro de 2026. Há muita classificação e roteamento, escolha de ações como controle de navegador ou jogos, e interfaces que mostram probabilidades às pessoas. Mas, enquanto 30 citam custo na descrição e 53 citam velocidade, só 7 citam acurácia ou uma referência de comparação. Que é rápido e barato se sabe no primeiro dia, mas se está certo é preciso medir.
+O [jevable.com](https://jevable.com/), que reúne projetos feitos com o Jev, tinha 194 em 23 de setembro de 2026. Há muita classificação e roteamento, escolha de ações como controle de navegador ou jogos, e interfaces que mostram probabilidades às pessoas. Mas, enquanto 30 citam custo na descrição e 53 citam velocidade, só 7 citam acurácia ou uma referência de comparação. As descrições trazem só o começo de cada publicação original, então os números reais podem ser maiores, mas a diferença continua grande. Que é rápido e barato se sabe no primeiro dia, mas se está certo é preciso medir.
 
 Um desses 7, o `jevcal`, é uma ferramenta que recebe os seus dados e uma acurácia-alvo e devolve um limite e uma taxa de processamento automático. Ele transforma em ferramenta o procedimento da próxima seção.
 

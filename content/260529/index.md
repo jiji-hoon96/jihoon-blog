@@ -35,7 +35,7 @@ Claude Code 는 지금 작업하는 폴더에서 리포 루트까지 올라가�
 
 `AGENTS.md` 는 도구마다 파일이 다른 문제를 풀려고 만든 공통 규격이다. OpenAI 가 2025년 12월에 이 규격을 Linux Foundation 산하 [Agentic AI Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation)에 기증했다. 공식 사이트는 6만 개 넘는 오픈소스 저장소가 이 파일을 쓴다고 적는다.
 
-Codex, GitHub Copilot, Cursor, Aider, Gemini CLI 를 비롯해 많은 도구가 `AGENTS.md` 를 읽는다. Claude Code 는 아직 직접 읽지 않고 `CLAUDE.md` 를 읽는다. Next.js 저장소도 루트에 `AGENTS.md` 를 두고 실제로 쓴다.
+Codex, GitHub Copilot, Cursor, Aider, Gemini CLI 를 비롯해 많은 도구가 `AGENTS.md` 를 읽는다. Claude Code 도 v2.1.277 부터 `AGENTS.md` 를 직접 읽는다. 다만 기본 설정에서는 같은 폴더나 그 위에 `CLAUDE.md` 가 있으면 `CLAUDE.md` 만 읽는다. Next.js 저장소도 루트에 `AGENTS.md` 를 두고 실제로 쓴다.
 
 그래서 흔히 쓰는 방법은 `AGENTS.md` 에 내용을 모아 두고, `CLAUDE.md` 에는 `@AGENTS.md` 한 줄과 Claude Code 에만 필요한 지시만 적는 것이다. `CLAUDE.md` 에 `@파일경로` 를 적으면 그 자리에 그 파일 내용이 펼쳐져 같이 읽힌다. 이렇게 하면 내용은 한 곳에만 있고, Claude Code 도 `AGENTS.md` 를 읽게 된다.
 

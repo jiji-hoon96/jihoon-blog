@@ -6,7 +6,7 @@ date: '2026-05-29'
 updatedAt: '2026-12-10'
 locale: es
 translationOf: '260529'
-sourceHash: 30b355e17c2a60b07d882d7d2145d8ca9c32e3453397067351777fb2ce3bcdaf
+sourceHash: 5c06489820d85e4131fc7f8080e598a07ebd53f91dead15d506eb9e83bbe794c
 categories: IA Herramientas-de-desarrollo Claude MCP CodeGraph
 description: "Cuándo y cómo leen los agentes CLAUDE.md, AGENTS.md, SKILL.md y las Cursor rules. Nada garantiza que se cumplan: escribe solo lo que el modelo no sabe."
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, Cursor rules, copilot-instructions.md, archivos de contexto, agente de codificación con IA, Claude Code, estudio ETH Zurich AGENTS.md"
@@ -38,7 +38,7 @@ Claude Code lee todos los `CLAUDE.md` que encuentra subiendo desde la carpeta de
 
 `AGENTS.md` es un formato común creado para resolver el problema de que cada herramienta tenga su propio archivo. En diciembre de 2025, OpenAI donó este formato a la [Agentic AI Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation), bajo la Linux Foundation. El sitio oficial dice que más de 60.000 repositorios de código abierto usan este archivo.
 
-Muchas herramientas leen `AGENTS.md`, entre ellas Codex, GitHub Copilot, Cursor, Aider y Gemini CLI. Claude Code todavía no lo lee directamente; lee `CLAUDE.md`. El repositorio de Next.js también tiene un `AGENTS.md` en la raíz y lo usa de verdad.
+Muchas herramientas leen `AGENTS.md`, entre ellas Codex, GitHub Copilot, Cursor, Aider y Gemini CLI. Claude Code también lee `AGENTS.md` directamente desde la v2.1.277. Pero, por defecto, si hay un `CLAUDE.md` en la misma carpeta o más arriba, solo lee `CLAUDE.md`. El repositorio de Next.js también tiene un `AGENTS.md` en la raíz y lo usa de verdad.
 
 Por eso, una forma habitual es reunir el contenido en `AGENTS.md` y, en `CLAUDE.md`, escribir solo una línea `@AGENTS.md` y las instrucciones que necesita únicamente Claude Code. Si en `CLAUDE.md` escribes `@파일경로` (una @ seguida de la ruta de un archivo), el contenido de ese archivo se expande en ese lugar y se lee junto con él. Así el contenido vive en un solo sitio, y Claude Code también acaba leyendo `AGENTS.md`.
 

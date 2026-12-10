@@ -9,7 +9,7 @@ description: '¿Puedes fiarte de las probabilidades de Jev para poner un umbral 
 keywords: 'Jev, TypeSafe AI, modelo System One, RLCD, calibración de modelos, ECE, umbral de confidence, modelo de decisión, Kev código abierto, casos de uso de Jev'
 locale: es
 translationOf: '260922'
-sourceHash: de23c1aa06459fca39bf2529faff83e3f58ec1478edcd3ae0f1828e13d2150df
+sourceHash: 5c4afcfc9203846b336fdd39cd677c02789034e3ae3efec4ebe0d1cabb13a139
 ---
 
 Jev, que TypeSafe AI publicó el 15 de septiembre de 2026, es un modelo que devuelve una probabilidad para cada opción en lugar de una frase. Este artículo es mi registro de comprobar si puedes fiarte de esas probabilidades lo bastante como para poner en tu código una línea del tipo "si supera este valor, se procesa sin revisión humana".
@@ -154,7 +154,7 @@ Creo que esto también explica por qué falló mi decisión de transliteración.
 
 Armin Ronacher dijo en un [artículo de TechCrunch](https://techcrunch.com/2026/09/18/a-new-kind-of-ai-model-from-a-chatgpt-inventor-is-thrilling-developers/) que este modelo le pasa un poco el problema de las alucinaciones al usuario. La documentación de TypeSafe también dice que la calibración solo se cumple cuando se juntan muchas respuestas, y que no garantiza que cada respuesta individual sea correcta.
 
-[jevable.com](https://jevable.com/), que recopila proyectos hechos con Jev, tenía 194 a 23 de septiembre de 2026. Abundan la clasificación y el enrutamiento, la elección de acciones como el control de navegadores o los juegos, y las interfaces que muestran probabilidades a las personas. Pero mientras 30 mencionan el coste en su descripción y 53 la velocidad, solo 7 mencionan la exactitud o una referencia de comparación. Que es rápido y barato se sabe el primer día, pero si acierta hay que medirlo.
+[jevable.com](https://jevable.com/), que recopila proyectos hechos con Jev, tenía 194 a 23 de septiembre de 2026. Abundan la clasificación y el enrutamiento, la elección de acciones como el control de navegadores o los juegos, y las interfaces que muestran probabilidades a las personas. Pero mientras 30 mencionan el coste en su descripción y 53 la velocidad, solo 7 mencionan la exactitud o una referencia de comparación. Las descripciones solo recogen el comienzo de cada publicación original, así que las cifras reales pueden ser mayores, pero la diferencia sigue siendo grande. Que es rápido y barato se sabe el primer día, pero si acierta hay que medirlo.
 
 Uno de esos 7, `jevcal`, es una herramienta que recibe tus datos y una exactitud objetivo y devuelve un umbral y una tasa de procesamiento automático. Convierte en herramienta el procedimiento de la sección siguiente.
 

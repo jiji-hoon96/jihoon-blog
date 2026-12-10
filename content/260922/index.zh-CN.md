@@ -9,7 +9,7 @@ description: '能不能相信返回概率的决策模型 Jev 的值，在代码�
 keywords: 'Jev, TypeSafe AI, System One 模型, RLCD, 模型校准, ECE, confidence 阈值, 决策模型, Kev 开源, Jev 应用案例'
 locale: zh-CN
 translationOf: '260922'
-sourceHash: de23c1aa06459fca39bf2529faff83e3f58ec1478edcd3ae0f1828e13d2150df
+sourceHash: 5c4afcfc9203846b336fdd39cd677c02789034e3ae3efec4ebe0d1cabb13a139
 ---
 
 TypeSafe AI 在 2026 年 9 月 15 日发布的 Jev，是一个不返回句子、而是为每个选项返回概率的模型。本文记录的是：能不能相信这个概率，在代码里划一条"超过这个值就不经人工确认直接处理"这样的基准线。
@@ -154,7 +154,7 @@ TypeSafe 文档建议不要重新训练模型，而是把参考资料一起放�
 
 Armin Ronacher 在 [TechCrunch 的文章](https://techcrunch.com/2026/09/18/a-new-kind-of-ai-model-from-a-chatgpt-inventor-is-thrilling-developers/)中说，这个模型把幻觉问题稍微转给了用户。TypeSafe 文档也写道，校准只在收集了很多答案时才成立，并不保证每一个答案都对。
 
-收集用 Jev 做的项目的 [jevable.com](https://jevable.com/)，截至 2026 年 9 月 23 日收录了 194 个。分类与路由、浏览器操作或游戏这类行动选择、把概率展示给人看的 UI 比较多。可是在说明里写了成本的有 30 个、写了速度的有 53 个，写了准确率或对照标准的只有 7 个。快和便宜第一天就能知道，对不对却要测了才知道。
+收集用 Jev 做的项目的 [jevable.com](https://jevable.com/)，截至 2026 年 9 月 23 日收录了 194 个。分类与路由、浏览器操作或游戏这类行动选择、把概率展示给人看的 UI 比较多。可是在说明里写了成本的有 30 个、写了速度的有 53 个，写了准确率或对照标准的只有 7 个。说明只收录了原帖的开头部分，实际数量可能更多，但差距依然很大。快和便宜第一天就能知道，对不对却要测了才知道。
 
 这 7 个里的 `jevcal`，是一个输入自己的数据和目标准确率、就返回基准值和自动处理比例的工具。它把下一节的步骤做成了工具。
 

@@ -6,7 +6,7 @@ date: '2026-05-29'
 updatedAt: '2026-12-10'
 locale: pt-BR
 translationOf: '260529'
-sourceHash: 30b355e17c2a60b07d882d7d2145d8ca9c32e3453397067351777fb2ce3bcdaf
+sourceHash: 5c06489820d85e4131fc7f8080e598a07ebd53f91dead15d506eb9e83bbe794c
 categories: IA Ferramentas-de-desenvolvimento Claude MCP CodeGraph
 description: "Quando e como agentes leem CLAUDE.md, AGENTS.md, SKILL.md e as regras do Cursor. Nada garante que sejam seguidos: escreva só o que o modelo não sabe."
 keywords: "CLAUDE.md, AGENTS.md, SKILL.md, MEMORY.md, regras do Cursor, copilot-instructions.md, arquivos de contexto, agente de programação com IA, Claude Code, estudo ETH Zurich AGENTS.md"
@@ -38,7 +38,7 @@ O Claude Code lê todos os `CLAUDE.md` que encontra subindo da pasta de trabalho
 
 `AGENTS.md` é um formato comum criado para resolver o problema de cada ferramenta ter seu próprio arquivo. Em dezembro de 2025, a OpenAI doou esse formato à [Agentic AI Foundation](https://www.linuxfoundation.org/press/linux-foundation-announces-the-formation-of-the-agentic-ai-foundation), ligada à Linux Foundation. O site oficial diz que mais de 60 mil repositórios open source usam esse arquivo.
 
-Muitas ferramentas leem `AGENTS.md`, entre elas Codex, GitHub Copilot, Cursor, Aider e Gemini CLI. O Claude Code ainda não lê esse arquivo diretamente; ele lê `CLAUDE.md`. O repositório do Next.js também mantém um `AGENTS.md` na raiz e o usa de fato.
+Muitas ferramentas leem `AGENTS.md`, entre elas Codex, GitHub Copilot, Cursor, Aider e Gemini CLI. O Claude Code também lê `AGENTS.md` diretamente desde a v2.1.277. Mas, por padrão, se houver um `CLAUDE.md` na mesma pasta ou acima, ele lê só o `CLAUDE.md`. O repositório do Next.js também mantém um `AGENTS.md` na raiz e o usa de fato.
 
 Por isso, um jeito comum é reunir o conteúdo em `AGENTS.md` e, em `CLAUDE.md`, escrever só uma linha `@AGENTS.md` e as instruções que só o Claude Code precisa. Se em `CLAUDE.md` você escreve `@파일경로`, ou seja, um @ seguido do caminho de um arquivo, o conteúdo desse arquivo é expandido ali e lido junto. Assim o conteúdo fica num lugar só, e o Claude Code também acaba lendo `AGENTS.md`.
 

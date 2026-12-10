@@ -9,7 +9,7 @@ description: '把一个使用四种字体的韩文页面分别用 TTF、woff2、
 keywords: '韩文网页字体优化, unicode-range, woff2, 字体子集, 可变字体, next/font, font-display, Google Fonts 自托管, 缓存分区, Noto Sans KR, Pretendard'
 locale: zh-CN
 translationOf: '261019'
-sourceHash: f7cad15ce93ab9a64c5d0604635c6d6b034747cc43663944ce5e4007d31e1c81
+sourceHash: 0c9ecb2ca55e9932452457bacc244196133643ca762ed4a33958b8423034dc1a
 ---
 
 让韩文网页字体变轻的方法有很多。常被提到的有转成 woff2、拆成子集、直接从 Google 服务器加载、使用 `next/font`、选择 `font-display` 的值。我拿一个使用四种字体的韩文页面，按这些方法分别部署，测量它要下载多少字体、全部下载完要多久。
@@ -175,7 +175,7 @@ C、D、D-range 之间排不出先后。同一个页面多打开几次，每次�
 
 ## next/font
 
-`next/font` 会在构建时替你做这些选择。它取得 Google 的 CSS 和字体，从你自己的站点提供；让字体提前下载(preload)；并把字体到达前使用的备用字体的大小调整得和网页字体一致。它从 Google 取来的 CSS 和切片与 D 相同。
+`next/font` 会在构建时替你做这些选择。它取得 Google 的 CSS 和字体，从你自己的站点提供；让字体提前下载(preload)；并把字体到达前使用的备用字体的大小调整得和网页字体一致。它从 Google 取来的 CSS 和切片与 D 几乎相同。不过 Inter 斜体来的是可变文件而不是 D 的静态文件，大了 26kB；再加上提前下载的 Noto Sans KR 拉丁切片 26kB，下载量为 631kB，比 D 多 52kB。
 
 我用同样的正文做了一个 Next.js 页面来测，最后一个字体在 1.81 秒到达。和前面表里的 D 相差 0.07 秒，比多次打开时的波动还小。因为在韩文页面上，preload 和备用字体校准都不作用于韩文。
 

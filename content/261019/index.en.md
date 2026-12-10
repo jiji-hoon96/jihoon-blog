@@ -9,7 +9,7 @@ description: 'I measured a Korean page with four fonts as TTF, woff2, subsets, G
 keywords: 'Korean web font optimization, unicode-range, woff2, font subsetting, variable fonts, next/font, font-display, self-hosting Google Fonts, cache partitioning, Noto Sans KR, Pretendard'
 locale: en
 translationOf: '261019'
-sourceHash: f7cad15ce93ab9a64c5d0604635c6d6b034747cc43663944ce5e4007d31e1c81
+sourceHash: 0c9ecb2ca55e9932452457bacc244196133643ca762ed4a33958b8423034dc1a
 ---
 
 There are many ways to make Korean web fonts lighter. The usual ones are converting to woff2, splitting into subsets, loading straight from Google's servers, using `next/font`, and picking a `font-display` value. I took one Korean page that uses four fonts, deployed it separately for each of these methods, and measured how much font data it downloads and how long it takes to get all of it.
@@ -175,7 +175,7 @@ Not anymore. [Since version 86, Chrome partitions the cache per site](https://de
 
 ## next/font
 
-`next/font` makes these choices for you at build time. It fetches Google's CSS and fonts and serves them from your own site, preloads the fonts, and adjusts the size of the fallback typeface used before the font arrives to match the web font. The CSS and slices it fetches from Google are the same as D.
+`next/font` makes these choices for you at build time. It fetches Google's CSS and fonts and serves them from your own site, preloads the fonts, and adjusts the size of the fallback typeface used before the font arrives to match the web font. The CSS and slices it fetches from Google are almost the same as D. But Inter italic came as a variable file instead of D's static file and was 26kB larger, and the preloaded Latin slice of Noto Sans KR added another 26kB, so it downloaded 631kB, 52kB more than D.
 
 When I built a Next.js page with the same body text and measured it, the last font arrived at 1.81 seconds. That's 0.07 seconds off from D in the previous table, smaller than the swing between repeated loads. On a Korean page, preload and fallback adjustment don't apply to Korean.
 
