@@ -3,50 +3,41 @@ emoji: 🤯
 title: 'Zustand, 너 뭔데 ProviderLess 인 거야?'
 seoTitle: 'Zustand는 왜 Provider가 없을까: useSyncExternalStore 기반 동작 원리 분석'
 date: '2024-08-18'
+updatedAt: '2026-12-10'
 categories: 프론트엔드 React
-description: 'Zustand가 Provider 없이 상태를 공유하는 원리를 소스코드로 따라간다. React Context API와의 차이, 스토어를 모듈 스코프에 두는 설계, 다른 상태관리 라이브러리와의 비교, Provider 가 없어서 생기는 한계까지 정리한다.'
+description: 'Zustand 가 Provider 없이 상태를 공유하는 이유를 소스 코드로 따라간다. 스토어가 React 트리 밖 모듈에 있기 때문이다. 그래서 생기는 한계와, 그때 Context 로 스토어를 내려 주는 방법까지 정리한다.'
 keywords: "Zustand 원리, Zustand Provider 없는 이유, React 상태관리 라이브러리, Zustand 소스코드 분석, useSyncExternalStore, React Context API"
 ---
 
-이번 포스팅에서는 Zustand가 어떻게 Provider 없이 상태관리를 해내는지에 대한 이야기를 해보려고 한다.
+Zustand 는 Provider 로 앱을 감싸지 않아도 어느 컴포넌트에서나 같은 상태를 쓸 수 있다. 이 글은 Zustand 의 소스 코드를 따라가며 그게 어떻게 가능한지 정리한 기록이다. 답부터 말하면, Zustand 의 스토어가 React 컴포넌트 트리 밖, JavaScript 모듈 안에 있기 때문이다.
 
-필자는 Zustand를 사용하면서 늘 당연하게 Provider 없이 상태를 관리해왔다. 그러다 문득 이런 생각이 들었다.
+필자는 Zustand 를 쓰면서 늘 당연하게 Provider 없이 상태를 관리해 왔다. 그러다 문득 "왜?? 어떻게 동작하기에 Provider 가 필요하지 않을까?" 하는 생각이 들었다.
 
-React 생태계의 대부분의 라이브러리는 Provider로 앱을 감싸는 것이 거의 의식처럼 굳어져 있다. TanStack React Query는 `QueryClientProvider`로 감싸야 `useQuery`를 쓸 수 있고, toss의 overlay-kit도 `OverlayProvider` 없이는 `overlay.open()`을 호출할 수 없다. React의 Context API 역시 반드시 Provider로 컴포넌트 트리를 감싸야 한다. 그런데 Zustand는 대체 어떤 마법을 부리기에 그런 과정이 필요 없는 걸까?
+React Query 는 `QueryClientProvider` 로, overlay-kit 은 `OverlayProvider` 로 감싸야 쓸 수 있고, React 의 Context API 도 Provider 가 있어야 동작한다. 그런데 Zustand 에는 그런 과정이 없다.
 
-궁금해서 Zustand의 소스 코드를 직접 뜯어보았고, 생각보다 흥미로운 구조가 숨어있었다. 그 과정에서 알게 된 내용을 정리해보려 한다.
+## React 의 상태 전달
 
-## React에서 상태는 어떻게 흘러가는가
+일반적인 React 애플리케이션에서 상태는 아래 그림처럼 흐른다.
 
-일반적인 React 애플리케이션에서 상태는 아래 그림처럼 동작한다.
+![데이터는 props 로 아래로 흐르고 이벤트는 위로 올라가는 React 데이터 흐름 그림](3.png)
 
-![React 데이터 흐름 다이어그램. 데이터는 props 로 아래로 흐르고 이벤트는 위로 올라간다](3.png)
+컴포넌트 안의 상태는 `useState` 나 `useReducer` 로 관리하고, 아래 컴포넌트에는 props 로 넘긴다.
 
-컴포넌트 내부 상태는 React가 제공하는 상태 관리 훅(`useState`, `useReducer`)을 사용하여 관리한다. 그리고 하위 컴포넌트로의 상태 전달은 props를 통해 이루어진다. 여기까지는 단순한 이야기이다.
+멀리 떨어진 컴포넌트끼리 상태를 나눠 써야 할 때 React 가 주는 방법이 Context API 다. 그리고 Context 는 Provider 로 하위 트리를 감싸야 동작한다.
 
-문제는 멀리 떨어진 컴포넌트 간에 상태를 공유해야 할 때 발생한다. 이때 React가 제공하는 공식적인 해법이 바로 Context API인데, 이 녀석은 반드시 Provider 컴포넌트로 하위 트리를 감싸야 한다.
+## Context 에 Provider 가 필요한 이유
 
-## Context API에 Provider가 필요한 이유
+Context 의 값은 컴포넌트 트리를 따라 전달된다. 그래서 트리 안에 값을 내려 줄 자리, 곧 Provider 가 있어야 한다.
 
-이 질문에 답하려면 React의 내부 동작을 조금 들여다봐야 한다.
+`useContext` 를 부른 컴포넌트는 자기 위쪽으로 트리를 거슬러 올라가며 가장 가까운 Provider 를 찾는다. Provider 가 없으면 `createContext` 에 넣은 기본값을 쓴다.
 
-React는 컴포넌트 트리를 Fiber라는 내부 자료구조로 관리한다. 각 Fiber 노드는 부모-자식 관계로 연결되어 있고, Context의 값이 변경되면 React는 이 Fiber 트리를 위에서 아래로 순회하면서 해당 Context를 구독하는 컴포넌트를 찾아 리렌더링을 트리거한다.
+값이 바뀔 때도 트리를 쓴다. React 는 컴포넌트 트리를 Fiber 라는 내부 구조로 관리하는데, Context 값이 바뀌면 이 트리를 내려가며 그 Context 를 쓰는 컴포넌트를 찾아 다시 그린다.
 
-**Context의 값 전파는 Fiber 트리의 구조에 의존한다.** Provider가 트리의 어느 지점에 위치하느냐에 따라 값이 전달되는 범위가 결정되고, `useContext`를 호출한 컴포넌트는 자신의 상위 Fiber 트리를 거슬러 올라가며 가장 가까운 Provider를 찾는다. Provider가 없으면? `createContext`에 전달한 기본값이 사용될 뿐이다.
+즉 Context 는 상태를 저장하고, 전달하고, 바뀐 것을 알리는 일을 모두 React 컴포넌트 트리 안에서 한다.
 
-즉, Context API는 React의 렌더링 시스템과 긴밀하게 결합되어 있다. 상태의 저장, 전파, 구독 모두가 React의 컴포넌트 트리 내부에서 일어나는 것이다.
+## 모듈에 있는 스토어
 
-그렇다면 Zustand는 이 구조를 어떻게 우회하는 걸까?
-
-## 컴포넌트 트리 밖의 스토어
-
-![Flux 패턴 다이어그램. Action, Dispatcher, Store, View 가 단방향으로 연결된다](4.png)
-
-Zustand는 Flux 패턴을 기반으로 동작한다. 클로저 내부의 `state`가 Store 역할을, 사용자 정의 함수들이 Action 역할을, `set` 함수가 Dispatcher 역할을, React 컴포넌트가 View 역할을 수행한다.
-
-**Zustand의 스토어는 React 컴포넌트 트리 외부, JavaScript 모듈의 스코프 내에 존재한다.** Zustand에서 자주 언급되는 "컴포넌트 트리 외부"라는 표현은 상태가 React의 Fiber 트리와 무관하게 독립적으로 존재한다는 뜻이다. 어떤 컴포넌트든 `import`만 하면 스토어에 접근할 수 있고, Provider로 앱을 감쌀 필요가 없다. (마치 전역 변수처럼 어디서든 접근 가능하되, 클로저로 잘 보호되어 있는 셈이다.)
-
-어떻게 이렇게 가능할까? 아래 코드를 살펴보자.
+Zustand 는 스토어를 컴포넌트 트리 밖에 둔다. 스토어는 아래처럼 만든다.
 
 ```typescript
 import { create } from 'zustand';
@@ -57,21 +48,21 @@ const useStore = create((set) => ({
 }));
 ```
 
-이 코드에서 `create`가 호출되는 시점은 모듈이 로드될 때이다. 즉, React가 렌더링을 시작하기도 전에 스토어는 이미 메모리에 존재하게 된다. 이것이 **모듈 레벨 싱글톤(Module-level Singleton) 패턴**이다.
+`create` 는 이 파일이 처음 import 될 때 실행된다. React 가 렌더링을 시작하기도 전에 스토어가 이미 메모리에 만들어진다.
 
-## 모듈 레벨 싱글톤
+JavaScript 모듈은 처음 한 번만 실행되고, 그 뒤로 같은 모듈을 import 하면 처음 만든 결과를 그대로 돌려준다. 그래서 컴포넌트 A 와 B 가 각각 `useStore` 를 import 해도 둘은 같은 스토어를 본다. 싱글톤 클래스를 만들거나 `window` 에 스토어를 매달 필요가 없다.
 
-JavaScript의 ES 모듈 시스템은 모듈을 최초 한 번만 평가(evaluate)하고, 그 결과를 캐싱한다. 이후 어디서든 같은 모듈을 `import`하면 모듈을 다시 실행하지 않고 캐싱된 동일한 객체를 반환한다. 즉, `import { useStore } from './store'`를 컴포넌트 A에서 하든 컴포넌트 B에서 하든, 둘 다 정확히 같은 스토어 인스턴스를 참조하게 된다.
+Provider 가 하던 "모두가 같은 것을 보게 하는 일" 을 모듈 시스템이 대신하는 셈이다. Zustand 에서 자주 말하는 "컴포넌트 트리 외부" 가 이 뜻이다.
 
-별도의 싱글톤 클래스를 구현하거나, 전역 변수(`window.store`)에 매달 필요가 없다. 모듈 시스템 자체가 "한 번만 생성되고 어디서든 같은 인스턴스에 접근한다"는 싱글톤의 조건을 자연스럽게 충족해 준다. Zustand는 이 언어 레벨의 보장을 그대로 활용하여, 별도의 Provider 없이도 모든 컴포넌트가 하나의 스토어를 공유할 수 있게 설계했다.
+![Action, Dispatcher, Store, View 가 한 방향으로 이어지는 Flux 패턴 그림](4.png)
 
-그렇다면 Zustand의 내부는 구체적으로 어떻게 생겼을까?
+Zustand 는 Flux 패턴으로 동작한다. 클로저 안의 `state` 가 Store, 사용자가 정의한 함수가 Action, `set` 함수가 Dispatcher, React 컴포넌트가 View 역할을 한다.
 
-[Zustand의 GitHub 저장소](https://github.com/pmndrs/zustand/tree/main/src)를 들여다보면, 핵심 로직은 놀라울 정도로 간결하다. 크게 두 개의 파일이 핵심인데, `vanilla.ts`가 스토어의 본체를, `react.ts`가 React와의 연결 고리를 담당한다.
+이 스토어의 실제 코드는 [Zustand 저장소](https://github.com/pmndrs/zustand/tree/main/src)의 두 파일에 있다. `vanilla.ts` 가 스토어 본체이고, `react.ts` 가 그 스토어를 React 에 연결한다.
 
-## vanilla.ts
+## vanilla.ts 의 스토어
 
-[vanilla.ts](https://github.com/pmndrs/zustand/blob/main/src/vanilla.ts)는 Zustand의 심장부이다. 스토어가 어떻게 생성되고, 상태가 어떻게 관리되는지 이 파일 하나에 모두 담겨있다. 더 쉽게 말해, 클로저에 갇힌 상태와 그 상태를 조작하는 함수들이 이 파일에 정의되어 있다.
+[vanilla.ts](https://github.com/pmndrs/zustand/blob/main/src/vanilla.ts) 를 열어 보면 스토어는 클로저에 갇힌 변수 하나와, 그 변수를 읽고 쓰고 구독하는 함수 몇 개가 전부다.
 
 ```typescript
 const createStoreImpl: CreateStoreImpl = (createState) => {
@@ -111,25 +102,19 @@ const createStoreImpl: CreateStoreImpl = (createState) => {
 }
 ```
 
-이 코드를 한 줄 한 줄 뜯어보면 Zustand의 핵심 메커니즘이 드러난다.
+`state` 는 `createStoreImpl` 의 지역 변수다. 함수가 끝난 뒤에도 `setState` 와 `getState` 가 이 변수를 참조하고 있어서 사라지지 않는다. 바깥에서는 `state` 를 직접 건드릴 수 없고, `getState()` 로 읽고 `setState()` 로 바꿀 수만 있다.
 
-### 클로저를 통한 상태 캡슐화
+구독자는 `listeners` 라는 Set 하나에 모인다. `subscribe` 를 부르면 Set 에 들어가고, 돌려받은 함수를 부르면 빠진다. `setState` 가 상태를 바꾸면 Set 에 있는 구독자 모두에게 알린다.
 
-`let state: TState`라는 변수가 `createStoreImpl` 함수의 지역 변수로 선언되어 있다. 이 변수는 함수 실행이 끝난 후에도 `setState`, `getState` 등의 내부 함수가 참조하고 있기 때문에 가비지 컬렉션되지 않는다. 이것이 클로저의 본질이다.
+이 부분에서 Context 와 갈린다. Context 는 값이 바뀌면 React 가 트리를 돌며 구독자를 찾는다. Zustand 는 스토어가 구독자 목록을 직접 들고 있으므로 트리를 볼 필요가 없다.
 
-외부에서는 `state` 변수에 직접 접근할 방법이 없다. 오로지 `getState()`로 읽고, `setState()`로 쓸 수 있을 뿐이다. (객체지향에서 말하는 private 필드를 클로저로 구현한 셈이다.)
+마지막 줄은 초기 상태를 만들어 `state` 와 `initialState` 두 변수에 함께 넣는다. `state` 는 `setState` 가 불릴 때마다 바뀌고, `initialState` 는 스토어를 만든 순간의 상태로 계속 남는다. 이 `initialState` 는 뒤의 `react.ts` 에서 서버 렌더링에 쓰인다.
 
-### `Object.is`를 활용한 변경 감지
+## 새 객체를 돌려주는 selector
 
-`setState`는 새로운 상태를 계산한 뒤, `Object.is(nextState, state)`로 기존 상태와 비교한다. 참조가 동일하면 아무 일도 일어나지 않는다. 이것이 불필요한 리렌더링을 방지하는 첫 번째 방어선이다.
+`setState` 는 새 상태가 이전 상태와 같은 객체면(`Object.is`) 아무것도 하지 않는다. 컴포넌트가 다시 그려질지도 같은 방식으로 판단하는데, 이것 때문에 쓰는 쪽에서 조심할 곳이 하나 있다.
 
-그런데 이 `Object.is` 비교는 **엄격한 참조 동등성(strict reference equality)** 검사이기 때문에, 사용하는 쪽에서 주의해야 할 지점이 있다. 원시값(숫자, 문자열 등)을 하나만 꺼내 쓸 때는 문제가 없다.
-
-```typescript
-const count = useStore((state) => state.count);
-```
-
-하지만 selector가 새로운 객체를 반환하면 이야기가 달라진다.
+selector 가 값 하나를 꺼내면 문제가 없다. 그런데 아래처럼 객체를 만들어 돌려주면 값이 같아도 매번 새 객체가 생기므로, Zustand 는 상태가 바뀌었다고 보고 매번 다시 그린다.
 
 ```typescript
 const { count, name } = useStore((state) => ({
@@ -138,9 +123,7 @@ const { count, name } = useStore((state) => ({
 }));
 ```
 
-`{ count, name }` 객체는 값이 동일하더라도 호출할 때마다 새로운 참조가 만들어진다. `Object.is`는 내부 프로퍼티를 비교하지 않고 참조만 비교하므로, Zustand 입장에서는 "상태가 바뀌었다"고 판단하여 매번 리렌더링을 트리거하게 된다.
-
-이 문제를 해결하기 위해 Zustand는 `useShallow` 훅을 제공한다.
+이럴 때는 `useShallow` 로 감싼다. 돌려준 객체의 바로 아래 값들을 하나씩 비교해서, 실제로 값이 바뀐 경우에만 다시 그린다. 중첩된 객체 안쪽까지는 비교하지 않는다.
 
 ```typescript
 import { useShallow } from 'zustand/react/shallow';
@@ -150,46 +133,9 @@ const { count, name } = useStore(
 );
 ```
 
-`useShallow`는 반환된 객체의 최상위 프로퍼티들을 하나씩 비교하여, 실제로 값이 변한 경우에만 리렌더링을 발생시킨다. Redux의 `useSelector`가 기본적으로 참조 비교를 사용하되 `shallowEqual`을 두 번째 인자로 넘길 수 있는 것과 비슷한 맥락이다. (다만 `useShallow`는 이름 그대로 "얕은" 비교이므로, 중첩된 객체의 내부까지는 추적하지 않는다는 점을 기억해두자.)
+## react.ts 의 연결
 
-### Pub/Sub 패턴의 리스너 시스템
-
-`const listeners: Set<Listener> = new Set()`라는 한 줄이 Zustand의 구독 시스템 전체이다. 상태가 변경되면 `listeners.forEach`로 모든 구독자에게 알림을 보낸다.
-
-`subscribe`를 호출하면 리스너가 `Set`에 추가되고, 반환된 함수를 호출하면 `Set`에서 제거된다.
-
-이 패턴이 중요한 이유는, React의 Fiber 트리와 완전히 독립적인 알림 시스템이기 때문이다. React가 Fiber 트리를 순회하며 Context 구독자를 찾는 대신, 스토어가 구독자 목록을 직접 갖고 있다.
-
-### 초기 상태 생성
-
-초기 상태를 핸들링하는 마지막 줄 코드를 살펴보자.
-
-```typescript
-const initialState = (state = createState(setState, getState, api))
-```
-
-한 줄에 많은 것이 압축되어 있다. JavaScript에서 할당 연산자(`=`)는 할당된 값 자체를 반환하는 표현식(expression)이다. 즉, 괄호 안의 `state = createState(...)` 가 먼저 실행되어 `state`에 초기 상태가 할당되고, 그 반환값이 다시 `const initialState`에 할당된다. 결과적으로 `state`와 `initialState`가 동일한 객체를 참조하게 된다.
-
-그런데 왜 같은 값을 굳이 두 변수에 나눠 담는 걸까? 두 변수는 역할이 다르다.
-
-- **`state`**: `let`으로 선언된 변수라 `setState`가 호출될 때마다 새로운 값으로 교체된다. 즉 현재 시점의 살아있는 상태를 나타낸다.
-- **`initialState`**: `const`로 선언된 변수라 스토어가 생성된 시점의 상태가 영구히 보존된다. 이후 어떤 `setState`가 호출되더라도 변하지 않는 스토어의 최초 스냅샷이다.
-
-이 `initialState`는 `getInitialState()` 메서드를 통해 외부에 노출되고, `react.ts`에서 `useSyncExternalStore`의 세 번째 인자(서버 스냅샷)로 전달된다.
-
-```typescript
-const slice = React.useSyncExternalStore(
-  api.subscribe,
-  () => selector(api.getState()),       
-  () => selector(api.getInitialState()), 
-)
-```
-
-서버 사이드 렌더링(SSR) 환경에서는 브라우저 API가 없고, 사용자 인터랙션도 없으므로 `setState`가 호출될 일이 없다. 따라서 서버에서는 항상 `initialState`(= 최초 상태)가 스냅샷으로 사용된다. 클라이언트에서 hydration이 시작될 때, React는 서버에서 렌더링한 HTML과 클라이언트의 초기 렌더링 결과를 비교하는데, 양쪽 모두 동일한 `initialState`를 기준으로 렌더링했기 때문에 hydration 불일치를 방지할 수 있는 것이다.
-
-## react.ts
-
-[react.ts](https://github.com/pmndrs/zustand/blob/main/src/react.ts)는 위에서 만든 순수 JavaScript 스토어를 React의 렌더링 시스템에 연결하는 역할을 한다.
+[react.ts](https://github.com/pmndrs/zustand/blob/main/src/react.ts) 는 위의 스토어를 React 의 `useSyncExternalStore` 하나로 연결한다.
 
 ```typescript
 export function useStore<TState, StateSlice>(
@@ -206,23 +152,17 @@ export function useStore<TState, StateSlice>(
 }
 ```
 
-`useStore` 훅은 `useSyncExternalStore`를 사용해 외부 스토어(Zustand 스토어)와 동기화한다. 이 훅은 React 18에서 도입된 것으로, React 외부에 존재하는 상태 저장소를 React의 렌더링 사이클에 안전하게 통합하기 위해 설계되었다.
+`useSyncExternalStore` 는 React 18 에서 생긴 훅으로, React 밖에 있는 저장소를 React 렌더링에 연결할 때 쓴다. 세 인자는 이런 뜻이다.
 
-`useSyncExternalStore`가 받는 세 가지 인자를 살펴보면 구조가 명확해진다. (앞서 vanilla.ts 에서 다룬 내용과 거의 비슷하다)
+- **`api.subscribe`**: 상태가 바뀌면 알려 달라고 스토어에 등록한다
+- **`selector(api.getState())`**: 지금 상태에서 컴포넌트가 쓸 값을 꺼낸다
+- **`selector(api.getInitialState())`**: 서버에서 렌더링할 때 쓸 값이다. 서버와 브라우저가 같은 초기 상태로 그리므로 hydration 때 결과가 어긋나지 않는다
 
-- **`api.subscribe`**: 스토어의 변경을 구독하는 함수이다. React는 이 함수를 통해 "상태가 바뀌면 알려달라"고 요청한다.
-- **`() => selector(api.getState())`**: 현재 상태의 스냅샷을 반환한다. React는 렌더링할 때마다 이 함수를 호출하여 최신 상태를 가져온다.
-- **`() => selector(api.getInitialState())`**: 서버 사이드 렌더링 시 사용할 초기 스냅샷이다. hydration 과정에서 서버와 클라이언트의 상태 불일치를 방지한다.
+이 훅을 쓰는 이유가 하나 더 있다. React 18 부터는 렌더링을 중간에 멈췄다가 이어 갈 수 있다. 그 사이에 스토어 값이 바뀌면 먼저 그린 컴포넌트는 옛 값을, 나중에 그린 컴포넌트는 새 값을 보여 줄 수 있다. 이것을 **tearing** 이라고 한다.
 
-특히 `useSyncExternalStore`는 React의 동시성 모드(Concurrent Mode)에서 발생할 수 있는 **tearing 문제**를 해결한다. Tearing이란 같은 렌더 패스 안에서 서로 다른 컴포넌트가 동일한 데이터 소스의 서로 다른 스냅샷을 보여주는 현상이다.
+`useSyncExternalStore` 는 렌더링 도중 스토어 값이 바뀐 것을 알아채면 다시 그려서, 모든 컴포넌트가 같은 값을 보게 한다.
 
-구체적인 시나리오를 보면 이해가 쉽다. 컴포넌트 A가 `store.value`(= 10)를 읽고 렌더링을 시작한다. 이때 React가 동시성 모드에서 렌더링을 일시 중단(yield) 하고 브라우저에게 제어권을 넘긴다. 그 틈에 WebSocket 메시지가 도착하여 `store.value`가 11로 변경된다. React가 렌더링을 재개하면서 컴포넌트 B가 `store.value`(= 11)를 읽는다. 결과적으로 같은 프레임에 A는 10을, B는 11을 보여주는 찢어진(teared) UI가 만들어지는 것이다.
-
-React 18 이전에는 렌더링이 항상 동기적이었기 때문에 이 문제가 발생하지 않았다.
-
-`useSyncExternalStore`는 렌더링 시작 시점의 스냅샷(`getSnapshot`)을 기록해 두고, 렌더링 도중 외부 스토어가 변경되어 스냅샷이 달라지면 이를 감지하여 렌더링을 처음부터 다시 시작한다. 그래서 모든 컴포넌트가 같은 스냅샷으로 렌더링된다.
-
-그리고 `createImpl` 함수가 이 모든 것을 하나로 묶는다.
+우리가 쓰는 `create` 는 이 둘을 묶은 것이다.
 
 ```typescript
 const createImpl = <T>(createState: StateCreator<T, [], []>) => {
@@ -233,55 +173,35 @@ const createImpl = <T>(createState: StateCreator<T, [], []>) => {
 }
 ```
 
-`createStore`로 vanilla 스토어를 생성하고, `useBoundStore`라는 커스텀 훅으로 감싼 뒤, `Object.assign`으로 스토어 API의 메서드들(`setState`, `getState`, `subscribe` 등)을 훅 함수 자체에 붙여버린다. 그 결과 반환되는 `useBoundStore`는 React 훅이면서 동시에 스토어 API라는 이중적인 성격을 가지게 된다. (함수인데 메서드도 있는, 꽤나 JavaScript스러운 패턴이다.)
+vanilla 스토어를 만들고, `useStore` 를 부르는 훅으로 감싼 뒤, 스토어의 `getState`, `setState`, `subscribe` 를 그 훅에 붙인다. 그래서 `create` 가 돌려준 함수는 컴포넌트에서 훅으로 부를 수도 있고, `useStore.getState()` 처럼 스토어로 쓸 수도 있다. (함수인데 메서드도 있는, 꽤나 JavaScript 다운 모양이다)
 
-## 다른 상태관리 라이브러리는 어떨까?
+## Provider 가 없어서 생기는 한계
 
-Jotai, Recoil, MobX, Xstate, Redux 등 다양한 상태관리 라이브러리가 존재하겠지만, 필자가 직접 사용해본 라이브러리 위주로 비교해보려고 한다.
+스토어가 모듈에 하나뿐이라는 점은 그대로 한계가 된다. [TkDodo 의 글](https://tkdodo.eu/blog/zustand-and-react-context)이 세 가지를 꼽는다.
 
-> 참고로, Jotai와 자주 비교되던 **Recoil**(Meta)은 2025년 1월 저장소가 아카이브되면서 사실상 개발이 중단되었다. React 19 지원도 이루어지지 않은 상태이다. 원자적 상태 모델을 원한다면 현시점에서는 Jotai가 유일한 현실적 선택지라고 할 수 있다.
+- **props 로 초기화할 수 없다**: 스토어가 모듈을 불러올 때 만들어지므로, 서버에서 받은 데이터나 부모의 props 를 초기값으로 넣을 수 없다
+- **테스트끼리 상태가 섞인다**: 앞 테스트가 바꾼 상태가 다음 테스트에 남는다
+- **같은 컴포넌트를 두 번 쓰면 상태를 같이 쓴다**: 같은 구조의 컴포넌트 두 개를 한 페이지에 그리면 둘이 한 스토어를 본다
 
-### Redux
+테스트는 매번 스토어를 처음 상태로 되돌려서 버틸 수 있다.
 
-Redux도 내부적으로는 모듈 레벨의 스토어를 사용한다. 그런데 왜 Provider가 필요할까?
+```typescript
+beforeEach(() => {
+  useStore.setState(useStore.getInitialState());
+});
+```
 
-Redux의 `<Provider store={store}>`는 React Context를 통해 스토어 인스턴스를 컴포넌트 트리에 주입(inject) 한다. `useSelector`나 `useDispatch`는 내부적으로 `useContext`를 호출하여 Provider가 제공하는 스토어에 접근하는 구조이다.
+서버에서는 문제가 하나 더 있다. Node.js 서버는 여러 사용자의 요청을 한 프로세스에서 처리하고, 모듈은 그 프로세스에서 한 번만 실행된다. 그래서 서로 다른 사용자의 요청이 같은 스토어를 볼 수 있다. 앞에서 본 서버용 초기값은 hydration 결과를 맞추는 장치라서 이 문제는 풀어 주지 않는다.
 
-Redux는 Context를 **상태 전파 채널이 아니라 의존성 주입(Dependency Injection) 수단**으로 쓴다. Context에는 상태 값 대신 상태를 관리하는 스토어 객체의 참조가 실린다. 실제 상태 구독과 업데이트는 스토어 내부의 Pub/Sub으로 처리된다.
+## Context 로 내려 주는 스토어
 
-테스트 시 다른 스토어 인스턴스를 Provider로 감싸면 완벽한 격리가 되고, 하나의 앱에서 `context` prop을 통해 여러 독립적인 스토어 트리를 구성할 수도 있다. Mark Erikson(Redux 메인테이너)이 강조하듯, "Context는 전송 메커니즘(transport mechanism)이지 상태 관리 도구가 아니다."
-
-### Jotai
-
-Jotai는 Redux나 Zustand와 근본적으로 다른 **원자적(atomic) 상태 모델**을 채택한다. 하나의 큰 스토어 객체에 상태를 모으지 않고, 각각의 상태 조각을 독립적인 atom으로 분리한다. (Jotai 공식 문서에서도 "Zustand가 Redux와 유사하다면, Jotai는 Recoil과 유사하다"고 설명한다.)
-
-두 라이브러리는 렌더링 최적화 방식이 다르다. Zustand는 하나의 스토어에서 selector를 통해 필요한 부분만 추출하는 **하향식(top-down)** 접근이다. 개발자가 `useStore((state) => state.count)`처럼 selector를 직접 작성해야 하고, 참조 동일성(referential equality)을 유지하기 위해 때로는 메모이제이션이 필요하다.
-
-반면 Jotai는 atom 간의 의존성 그래프(dependency graph)를 자동으로 구축하여, 특정 atom이 변경되면 그 atom에 의존하는 컴포넌트만 정확히 리렌더링하는 **상향식(bottom-up)** 전파를 수행한다. 스프레드시트나 캔버스 에디터처럼 수십 개의 상태가 서로 얽혀 있는 경우에 이 자동 의존성 추적이 큰 힘을 발휘한다.
-
-Provider 측면에서 Jotai는 흥미로운 중간 지점에 위치한다. 기본적으로 전역 스토어를 사용하여 Provider 없이 동작하지만, 필요하다면 `<Provider>`로 감싸서 격리된 스토어 스코프를 만들 수 있다. Jotai 공식 문서의 표현을 빌리면, Jotai는 "context first, module second" 이고, Zustand는 "module first, context second" 인 것이다.
-
-### Zustand의 선택
-
-Zustand는 가장 급진적인 선택을 했다. 기본적으로 모듈 레벨 싱글톤이며, Provider가 아예 없다. 그래서 API가 극도로 단순하다. `create`로 스토어를 만들고, 컴포넌트에서 훅을 호출하면 끝이다.
-
-다만 "Provider가 아예 없다"는 말은 정확히는 기본 설계에 대한 이야기이다. v4부터는 `createStore`(vanilla 스토어)와 React의 `createContext`를 조합하여 **스코프드 스토어(Scoped Store)** 패턴을 구현할 수 있다.
-
-[TkDodo(React Query 메인테이너)의 블로그](https://tkdodo.eu/blog/zustand-and-react-context)에서 이 패턴을 깊이 있게 다루고 있는데, 그는 전역 싱글톤 스토어에 세 가지 한계가 있다고 본다.
-
-- **Props로 초기화할 수 없다**: 모듈 로드 시점에 스토어가 생성되므로, 서버에서 내려온 데이터나 부모 컴포넌트의 props를 초기값으로 넣을 방법이 없다.
-- **테스트 격리가 어렵다**: 테스트마다 스토어를 수동으로 리셋해야 한다.
-- **재사용이 불가능하다**: 같은 구조의 스토어가 필요한 컴포넌트를 페이지에 두 개 렌더링하면, 둘이 상태를 공유해버린다.
-
-스코프드 스토어 패턴은 이 세 가지를 모두 해결한다. Context로 상태 값 대신 스토어 인스턴스의 참조를 전달한다. (Redux의 Provider가 하는 일과 같은 구조이다.)
-
-구체적인 구현을 보면 이렇다.
+이런 경우에는 Zustand 도 Provider 를 쓴다. `createStore` 로 스토어를 만드는 함수를 두고, React Context 로 그 스토어를 내려 주는 방법이다. 흔히 스코프드 스토어(scoped store) 라고 부른다.
 
 ```typescript
 import { createStore, useStore } from 'zustand';
 import { createContext, useContext, useState } from 'react';
 
-// 1. 스토어 팩토리 함수 — props를 받아 스토어를 생성
+// 1. 스토어 팩토리 함수: props를 받아 스토어를 생성
 const createSelectionStore = (initialItems: string[]) =>
   createStore<SelectionState>((set) => ({
     items: initialItems,
@@ -298,7 +218,7 @@ const createSelectionStore = (initialItems: string[]) =>
 type SelectionStore = ReturnType<typeof createSelectionStore>;
 const SelectionContext = createContext<SelectionStore | null>(null);
 
-// 3. Provider — useState로 스토어를 한 번만 생성
+// 3. Provider: useState로 스토어를 한 번만 생성
 const SelectionProvider = ({
   children,
   initialItems,
@@ -314,7 +234,7 @@ const SelectionProvider = ({
   );
 };
 
-// 4. 커스텀 훅 — Context에서 스토어를 꺼내 useStore로 구독
+// 4. 커스텀 훅: Context에서 스토어를 꺼내 useStore로 구독
 const useSelectionStore = <T,>(selector: (state: SelectionState) => T) => {
   const store = useContext(SelectionContext);
   if (!store) throw new Error('SelectionProvider가 필요합니다');
@@ -322,7 +242,7 @@ const useSelectionStore = <T,>(selector: (state: SelectionState) => T) => {
 };
 ```
 
-이제 같은 페이지에 독립적인 멀티셀렉트 컴포넌트를 원하는 만큼 렌더링할 수 있다.
+Provider 마다 스토어를 따로 만들므로, 같은 컴포넌트를 한 페이지에 여러 번 그려도 서로 상태가 섞이지 않는다.
 
 ```tsx
 // 각 SelectionProvider가 자신만의 스토어 인스턴스를 가진다
@@ -335,71 +255,37 @@ const useSelectionStore = <T,>(selector: (state: SelectionState) => T) => {
 </SelectionProvider>
 ```
 
-Context에 실리는 것은 상태 값이 아니라 스토어 객체다. 상태 값이 변경되어도 Context의 `value`(= 스토어 참조)는 바뀌지 않으므로, **Context의 값 변경으로 인한 불필요한 리렌더링이 발생하지 않는다.** 실제 리렌더링은 `useStore` 내부의 `useSyncExternalStore`가 selector 기반으로 처리한다. Context는 스토어를 전달하는 일만 하고, 구독은 Zustand가 맡는다.
+앞의 세 한계도 같이 풀린다. props 로 초기값을 넣을 수 있고, 테스트마다 새 스토어를 넣으면 되고, 서버에서도 요청마다 새 스토어를 만들 수 있다.
 
-TkDodo는 디자인 시스템의 멀티셀렉트 컴포넌트에서 이 패턴을 실제로 적용한 사례를 소개했다. 기존에 `useState` + Context로 내부 상태를 관리하던 구조가 50개 이상의 항목에서 성능 저하를 보였고, Zustand의 selector 기반 구독으로 전환하여 해결했다고 한다.
+이때 Context 에는 상태 값 대신 스토어 객체가 실린다. 상태가 바뀌어도 스토어 객체는 그대로이므로, Context 때문에 다시 그려지는 컴포넌트는 없다. 무엇을 다시 그릴지는 여전히 `useStore` 가 selector 로 판단한다.
 
-이 패턴은 v3에서 `zustand/context`로 제공되던 `createContext` 헬퍼가 v4에서 제거된 이후, React의 네이티브 `createContext` + Zustand의 `createStore`/`useStore`를 직접 조합하는 방식으로 정착했다. v5에서도 이 API는 그대로 유지되고 있으며, [Zustand 공식 문서](https://github.com/pmndrs/zustand/blob/main/docs/previous-versions/zustand-v3-create-context.md)에서도 v4+ 마이그레이션 가이드로 이 패턴을 안내하고 있다.
+Redux 의 Provider 도 같은 일을 한다. Redux 스토어도 모듈에서 만들지만, `<Provider store={store}>` 가 Context 로 스토어 객체를 내려 주고 `useSelector` 가 그 Context 에서 스토어를 꺼낸다. 상태 구독은 스토어 안에서 따로 처리한다.
 
-## ProviderLess의 그림자
+Jotai 는 그 중간쯤이다. 기본은 Provider 없이 전역 스토어를 쓰고, 필요하면 `<Provider>` 로 감싸서 따로 떨어진 스토어를 만든다.
 
-물론 Provider가 없다는 것이 장점만 있는 것은 아니다. 필자가 생각하는 주의해야 할 지점들을 정리해보겠다.
+## 정리
 
-### SSR에서의 상태 공유 문제
+Zustand 가 Provider 없이 동작하는 것은 스토어를 React 트리 밖 모듈에 두기 때문이다. 모듈은 한 번만 실행되니 어디서 import 해도 같은 스토어를 보고, 스토어가 구독자 목록을 직접 들고 있으니 트리를 거치지 않고 바뀐 것을 알릴 수 있다. React 와는 `useSyncExternalStore` 하나로 연결한다.
 
-모듈 레벨 싱글톤은 서버 환경에서 위험할 수 있다. Node.js 서버는 여러 요청을 하나의 프로세스에서 처리하는데, 모듈은 프로세스 내에서 한 번만 로드된다. 이는 서로 다른 사용자의 요청이 같은 스토어 인스턴스를 공유할 수 있다는 뜻이다.
+대신 스토어가 하나뿐이라 초기값, 테스트, 여러 인스턴스, 서버 요청에서 한계가 생긴다. 그때는 Context 로 스토어를 내려 주는 Provider 를 다시 쓴다. Redux 는 처음부터 그 방식을 골랐고, Zustand 는 필요할 때만 쓰게 한 것이다.
 
-Zustand가 `getInitialState`를 제공하고 `useSyncExternalStore`의 세 번째 인자로 서버 스냅샷을 넘기는 이유가 여기에 있다. 하지만 이것만으로는 요청 간 상태 격리가 완벽하지 않을 수 있어, SSR 환경에서는 앞서 언급한 스코프드 스토어 패턴(`createStore` + React Context)을 활용하여 요청마다 새로운 스토어를 생성하는 것이 권장된다.
-
-### 테스트 격리의 어려움
-
-Provider 기반 라이브러리는 테스트마다 다른 Provider로 감싸면 스토어가 자연스럽게 격리된다. 반면 Zustand의 모듈 레벨 싱글톤은 테스트 간에 상태가 누수될 수 있다. 각 테스트의 `beforeEach`에서 스토어를 명시적으로 리셋해야 하는 것이다. (필자도 이 문제로 한 번 고생한 적이 있다.)
-
-```typescript
-// 테스트 파일에서의 스토어 리셋 예시
-beforeEach(() => {
-  useStore.setState(useStore.getInitialState());
-});
-```
-
-여기서도 스코프드 스토어 패턴이 해결책이 된다. Provider로 감싸는 방식이라면 각 테스트에서 새로운 스토어를 생성하여 주입하면 되므로, 리셋 로직 없이 완벽한 격리가 가능하다.
-
-### 다중 인스턴스의 부재
-
-하나의 애플리케이션에서 같은 구조의 독립적인 스토어 두 개가 필요한 경우, Provider 패턴이라면 각각 다른 Provider로 감싸면 된다. 하지만 모듈 레벨 싱글톤에서는 스토어 생성 함수를 별도로 호출하여 서로 다른 스토어 인스턴스를 만들어야 한다. 예를 들어, 같은 페이지에 독립적인 탭 패널 두 개가 있고 각각의 선택 상태를 별도로 관리해야 한다면, 전역 싱글톤으로는 자연스럽게 표현하기 어렵다.
-
-이런 경우에도 `createStore` + Context 패턴을 쓴다. 각 탭 패널 컴포넌트가 자신만의 Provider를 렌더링하면, 동일한 스토어 구조를 가진 완전히 독립적인 인스턴스가 만들어진다. Zustand 공식 문서에서도 "재사용 가능한 컴포넌트에 스토어가 필요한 경우"에 이 패턴을 권장하고 있다.
-
-## 결론
-
-Zustand의 ProviderLess 설계는 아래 네 가지 메커니즘이 있기에 가능하다.
-
-- **모듈 레벨 싱글톤**: 스토어가 React 컴포넌트 트리 외부, JavaScript 모듈의 스코프 내에 생성된다.
-- **클로저를 통한 상태 캡슐화**: `vanilla.ts`의 `createStoreImpl`에서 `state` 변수와 `listeners` Set이 클로저에 갇혀 외부 접근이 차단된다.
-- **자체 Pub/Sub 시스템**: Fiber 트리 순회 대신 `Set<Listener>`를 직접 관리하여 상태 변경을 구독자에게 알린다.
-- **`useSyncExternalStore`를 통한 React 통합**: 외부 스토어의 상태 변경을 React의 렌더링 사이클에 안전하게 동기화한다.
-
-Zustand는 상태를 React 밖에 두고, 상태가 필요한 컴포넌트만 `useSyncExternalStore`로 연결한다.
-
-물론 이 접근 방식이 모든 상황에서 최선인 것은 아니다. SSR, 테스트 격리, 다중 인스턴스 같은 상황에서는 Provider 기반의 설계가 더 적합할 수 있다. 정답은 없지만, 각 라이브러리가 어떤 설계적 트레이드오프를 선택했는지 이해하고 있다면 상황에 맞는 도구를 고를 수 있을 것이다.
-
-이 글을 읽는 분들도 한 번쯤 사용하고 있는 라이브러리의 소스 코드를 직접 열어보기를 권한다. 공식 문서에는 없는 깊이를 발견할 수 있을 것이다.
+쓰고 있는 라이브러리의 소스 코드를 한 번쯤 열어 보길 권한다. 문서만 봐서는 몰랐던 구조가 보인다.
 
 !["여기서 잠깐!!" 이라고 말하는 손그림 캐릭터](7.jpeg)
 
 ## Zustand v5
 
-위 내용을 찾아보다 알게 된 사실인데, **Zustand v5.0.0이 2024년 10월에 정식 릴리스**되었다.
+위 내용을 찾아보다 알게 된 사실인데, Zustand v5.0.0 이 2024년 10월에 정식 릴리스됐다.
 
-흥미로운 점은 v5에 새로운 기능이 거의 없다는 것이다. v4.x에서 이미 새로운 기능들을 추가하면서 기존 API를 deprecated 처리해왔고, v5는 그 정리(cleanup) 릴리스의 성격이 강하다. 주요 변경사항은 아래와 같다. (자세한 내용은 [릴리스 페이지](https://github.com/pmndrs/zustand/releases)와 [마이그레이션 가이드](https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5)를 참고하기 바란다.)
+v5 에는 새 기능이 거의 없다. v4 에서 deprecated 로 표시해 둔 API 를 정리한 릴리스에 가깝다. 주요 변경은 아래와 같다. (자세한 내용은 [릴리스 페이지](https://github.com/pmndrs/zustand/releases)와 [마이그레이션 가이드](https://zustand.docs.pmnd.rs/reference/migrations/migrating-to-v5)에 있다)
 
-- React 18, TypeScript 4.5 이상으로 최소 요구사항이 상향되었다.
-- `getServerState`가 삭제되었다. (`useSyncExternalStore`의 세 번째 인자로 대체)
-- ES5 지원이 중단되었다.
-- `create` 함수에서 커스텀 equality 함수 지정이 제거되었다.
-- 반복 가능한 객체를 지원하도록 `shallow` 함수가 개선되었다.
+- React 18, TypeScript 4.5 이상이 필요하다
+- `getServerState` 가 없어졌다. `useSyncExternalStore` 의 세 번째 인자가 그 일을 한다
+- ES5 지원이 끝났다
+- `create` 에 비교 함수를 직접 넘기는 기능이 없어졌다
+- `shallow` 가 반복 가능한 객체도 비교한다
 
-v4에서 v5로 마이그레이션할 때는 먼저 v4 최신 버전으로 업데이트하는 것이 권장된다. v4 최신 버전에서 deprecation 경고가 표시되므로, 이를 먼저 해결한 뒤 v5로 올리면 무리 없이 전환할 수 있다.
+v4 에서 올릴 때는 먼저 v4 최신 버전으로 올려 deprecation 경고를 없앤 뒤 v5 로 가면 무리 없이 옮길 수 있다.
 
 :::ref
 - [docs] [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore)
