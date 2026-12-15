@@ -8,6 +8,8 @@
  * - 결제 계정이 없는 sandbox 라 테이블은 60일 뒤 사라진다. 그래서 4주 전 비교는 56일치가 쌓인 뒤에만 나온다
  * - CLS 는 WebVitalsReporter 가 1000 을 곱해 보낸다. 여기서 되돌린다
  * - 같은 페이지 경험(metric_id)이 두 번 보고되면 큰 값 하나만 센다
+ * - 전체와 한국만 두 벌을 낸다. 독자의 97% 가 한국인데 해외 데스크톱 봇(2026-12 싱가포르 Windows Chrome
+ *   50명이 한 번씩)이 전체 LCP p75 를 "개선 필요"로 끌어올렸다. 전체를 버리면 실제 해외 독자도 사라지므로 둘 다 둔다
  *
  * monitor.yml 은 패키지를 설치하지 않으므로 인증은 node:crypto 로 직접 서명한다.
  */
@@ -58,6 +60,7 @@ export const VITALS_SQL = `
 WITH raw AS (
   SELECT
     user_pseudo_id,
+    geo.country = 'South Korea' AS korea,
     PARSE_DATE('%Y%m%d', event_date) AS day,
     (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'event_label') AS metric,
     (SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'metric_id') AS metric_id,
@@ -69,19 +72,25 @@ WITH raw AS (
                           AND FORMAT_DATE('%Y%m%d', @end_day)
 ),
 experiences AS (
-  SELECT metric, MAX(day) AS day, MAX(v) AS v
+  SELECT metric, MAX(day) AS day, MAX(v) AS v, LOGICAL_OR(korea) AS korea
   FROM raw
   WHERE metric IN ('LCP', 'INP', 'CLS') AND v IS NOT NULL
   GROUP BY user_pseudo_id, metric_id, metric
+),
+scoped AS (
+  SELECT 'all' AS scope, * FROM experiences
+  UNION ALL
+  SELECT 'korea' AS scope, * FROM experiences WHERE korea
 )
 SELECT
   metric,
   IF(day > DATE_SUB(@end_day, INTERVAL 28 DAY), 'latest', 'before') AS win,
   COUNT(*) AS n,
   APPROX_QUANTILES(v, 100)[OFFSET(75)] AS p75,
-  FORMAT_DATE('%Y-%m-%d', MAX(day)) AS last_day
-FROM experiences
-GROUP BY metric, win
+  FORMAT_DATE('%Y-%m-%d', MAX(day)) AS last_day,
+  scope
+FROM scoped
+GROUP BY scope, metric, win
 `
 
 /** 데이터 세트가 아직 없으면(첫 내보내기 전) null 을 돌려준다 */
@@ -108,12 +117,17 @@ export async function queryVitals({ token, endDay, fetchImpl = fetch }) {
     n: Number(f[2].v),
     p75: Number(f[3].v),
     lastDay: f[4].v,
+    scope: f[5]?.v ?? 'all',
   }))
 }
 
+const SCOPE_SOURCE = { all: 'GA4', korea: 'GA4 한국' }
+
 /** crux.mjs 의 summarizeCrux 와 같은 모양으로 만든다. 표본 수를 함께 싣는다 */
-export function summarizeVitals(origin, rows) {
-  if (!rows?.length) return { origin, source: 'GA4', lastDate: null, metrics: [] }
+export function summarizeVitals(origin, allRows, scope = 'all') {
+  const source = SCOPE_SOURCE[scope]
+  const rows = allRows?.filter(row => (row.scope ?? 'all') === scope)
+  if (!rows?.length) return { origin, source, lastDate: null, metrics: [] }
   const metrics = []
   let lastDate = null
   for (const [label, metric] of Object.entries(LABEL_TO_METRIC)) {
@@ -133,7 +147,7 @@ export function summarizeVitals(origin, rows) {
       samples: latest.n,
     })
   }
-  return { origin, source: 'GA4', lastDate, metrics }
+  return { origin, source, lastDate, metrics }
 }
 
 /** 한국 시각 기준 어제. 매일 내보내기는 하루가 끝난 뒤에 들어온다 */
