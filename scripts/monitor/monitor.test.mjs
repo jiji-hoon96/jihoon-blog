@@ -149,6 +149,19 @@ test('GA4 rows become the same row shape, with CLS scaled back and sample counts
   assert.equal(report.actionable, 0)
 })
 
+test('the Korea row counts only Korea rows and old rows without a scope stay in the full row', () => {
+  const rows = [
+    { metric: 'LCP', win: 'latest', n: 228, p75: 3124, lastDay: '2026-12-13' },
+    { metric: 'LCP', win: 'latest', n: 116, p75: 2400, lastDay: '2026-12-13', scope: 'korea' },
+  ]
+  const all = summarizeVitals('https://hooninedev.com', rows)
+  const korea = summarizeVitals('https://hooninedev.com', rows, 'korea')
+  assert.deepEqual([all.source, all.metrics[0].samples, all.metrics[0].rating], ['GA4', 228, 'needs-improvement'])
+  assert.deepEqual([korea.source, korea.metrics[0].samples, korea.metrics[0].rating], ['GA4 한국', 116, 'good'])
+  const report = renderReport({ problems: [], checkedAt: 'now', pageCount: 1, crux: [all, korea] })
+  assert.match(report.body, /\| https:\/\/hooninedev.com \| GA4 한국 \| 2026-12-13 \| 2,400 ms 좋음 n=116 \| 없음 \| 없음 \|/u)
+})
+
 test('before the first export the dataset is missing and the row says no data', async () => {
   const fetchImpl = async () => ({ status: 404, ok: false })
   assert.equal(await queryVitals({ token: 't', endDay: '2026-12-03', fetchImpl }), null)
@@ -159,12 +172,12 @@ test('the BigQuery query runs in Seoul with the end day as a DATE parameter', as
   let sent
   const fetchImpl = async (url, init) => {
     sent = JSON.parse(init.body)
-    return { status: 200, ok: true, json: async () => ({ jobComplete: true, rows: [{ f: [{ v: 'INP' }, { v: 'latest' }, { v: '12' }, { v: '96' }, { v: '2026-12-03' }] }] }) }
+    return { status: 200, ok: true, json: async () => ({ jobComplete: true, rows: [{ f: [{ v: 'INP' }, { v: 'latest' }, { v: '12' }, { v: '96' }, { v: '2026-12-03' }, { v: 'korea' }] }] }) }
   }
   const rows = await queryVitals({ token: 't', endDay: '2026-12-03', fetchImpl })
   assert.equal(sent.location, 'asia-northeast3')
   assert.deepEqual(sent.queryParameters[0].parameterValue, { value: '2026-12-03' })
-  assert.deepEqual(rows, [{ metric: 'INP', win: 'latest', n: 12, p75: 96, lastDay: '2026-12-03' }])
+  assert.deepEqual(rows, [{ metric: 'INP', win: 'latest', n: 12, p75: 96, lastDay: '2026-12-03', scope: 'korea' }])
 })
 
 test('yesterday is computed in Seoul time, not UTC', () => {

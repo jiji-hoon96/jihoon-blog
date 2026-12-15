@@ -111,8 +111,8 @@ async function main() {
     try {
       const token = await getAccessToken({ email: gaEmail, privateKey: gaKey })
       const rows = await queryVitals({ token, endDay: yesterdayInSeoul() })
-      const blog = summarizeVitals(ORIGIN, rows)
-      crux = [blog, ...(crux ?? [])]
+      const blog = ['all', 'korea'].map(scope => summarizeVitals(ORIGIN, rows, scope))
+      crux = [...blog, ...(crux ?? [])]
     } catch (error) {
       notes.push(`GA4 BigQuery 조회 실패: ${error.message}`)
     }
